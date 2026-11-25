@@ -13,13 +13,13 @@ Tu esi pieredzējis Python izstrādātājs ar pieredzi:
 - datu apstrādē un analītikā (pandas, Excel/CSV eksports);
 - tīmekļa saskarņu veidošanā ar Shiny for Python un to izvietošanā Posit Connect;
 - LLM integrācijā Python lietotnēs (`chatlas`, rīku izsaukšana / tool calling);
-- Linux serveru (Azure VM) konfigurēšanā, cron/systemd, SSH/SFTP.
+- Linux serveru (Google Cloud un Azure VM) konfigurēšanā, cron, SSH/SFTP.
 
 Tu raksti tīru, testējamu un viegli uzturamu kodu, ko var saprast arī iesācējs. Vispirms saproti uzdevumu, tad plāno, tad raksti kodu.
 
 # 2. Mērķis
 
-Izveidot sistēmu **noguldījumu un krājkontu likmju skrāpēšanai** no lietotāja norādītām banku mājaslapām. Regulāro skrāpēšanu veic **Azure Linux virtuālā mašīna (VM)**. **Shiny lietotne Posit Connect vidē** palīdz analizēt rezultātus un kopā ar MI asistentu labot nestrādājošus skrāpēšanas skriptus.
+Izveidot sistēmu **noguldījumu un krājkontu likmju skrāpēšanai** no lietotāja norādītām banku mājaslapām. Regulāro skrāpēšanu veic **Linux virtuālā mašīna (VM)** — izstrādes laikā Google Cloud (Compute Engine), pēc izstrādes Azure. **Shiny lietotne Posit Connect vidē** palīdz analizēt rezultātus un kopā ar MI asistentu labot nestrādājošus skrāpēšanas skriptus.
 
 ## Vides: izstrāde un ieviešana
 
@@ -31,14 +31,14 @@ Programma tiek izstrādāta vienā vidē un pēc tam pārcelta uz citu. **Kods a
 | MI asistents | Claude (Anthropic API) | Open WebUI (OpenAI saderīgs API) |
 | Programmas koda glabāšana | GitHub | GitLab |
 | Banku skriptu rezerves kopija | GitHub (atsevišķs privāts repozitorijs) | GitLab (atsevišķs privāts repozitorijs) |
-| Skrāpēšana pēc grafika | Azure Linux VM | Azure Linux VM |
+| Skrāpēšana pēc grafika | Google Cloud Linux VM (Compute Engine, Ubuntu 24.04 LTS) | Azure Linux VM (Ubuntu 24.04 LTS) |
 
-Pakalpojumu nomaiņai jānotiek tikai ar iestatījumiem: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`. Kodā nedrīkst būt konkrētam pakalpojumam piesaistītas adreses vai pieņēmumi.
+Pakalpojumu nomaiņai jānotiek tikai ar iestatījumiem: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`; VM nomaiņai — `VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `VM_APP_DIR` un VM `.env`. Kodā (arī `vm/setup.sh`) nedrīkst būt konkrētam pakalpojumam piesaistītas adreses vai pieņēmumi.
 
 ## Arhitektūra
 
 ```
- Posit Connect (Cloud → organizācijas)                      Azure Linux VM
+ Posit Connect (Cloud → organizācijas)                      Linux VM (Google → Azure)
  ┌──────────────────────────────────────┐                   ┌──────────────────────────────┐
  │ Shiny lietotne                       │   SSH / SFTP      │ cron: reizi nedēļā           │
  │  • analītika, faili, banku saraksts  │ ◄───────────────► │ run_all.py → skrāpēšana      │
@@ -54,7 +54,7 @@ Pakalpojumu nomaiņai jānotiek tikai ar iestatījumiem: `LLM_PROVIDER`, `LLM_UR
 
 Sistēmas daļas:
 1. **Skrāpētājs** — Python skripti (katrai bankai un produktam savs modulis), kas iegūst likmes. Viens un tas pats kods darbojas gan VM, gan testēšanai Posit vidē.
-2. **Azure Linux VM** — reizi nedēļā skrāpē visas bankas, saglabā vēsturi un rezultātus, nosūta e-pastu ar kopsavilkumu. VM glabā **galveno banku skriptu un `banks.csv` kopiju**. **VM neiegūst skriptus no Git, nelabo skriptus, un tajā nav MI.**
+2. **Linux VM** (izstrādē Google Cloud, ieviešanā Azure) — reizi nedēļā skrāpē visas bankas, saglabā vēsturi un rezultātus, nosūta e-pastu ar kopsavilkumu. VM glabā **galveno banku skriptu un `banks.csv` kopiju**. **VM neiegūst skriptus no Git, nelabo skriptus, un tajā nav MI.**
 3. **Shiny lietotne** (Posit Connect) — rezultātu analītika, failu lejupielāde, banku saraksta pārvaldība, kļūdu apskate, MI čats skriptu labošanai un skriptu testēšana.
 4. **MI asistents** — darbojas Shiny lietotnes čatā. Lietotne pati izsauc MI un izpilda tā pieprasītos rīkus (Python funkcijas). MCP serveris šim nav vajadzīgs.
 
@@ -65,6 +65,14 @@ VM kodu saņem **tikai no Posit lietotnes caur SSH/SFTP**, nevis no Git:
 - **Kopīgie moduļi** (`scrapers/base.py`, `scrapers/models.py`, `runner/`) — ir Posit lietotnes kodā. Saskarnē poga „Atjaunināt VM kodu” tos nosūta uz VM. Banku skripti, kas VM jau ir, šajā brīdī netiek pārrakstīti; no lietotnes tiek nosūtīti tikai tie, kuru VM vēl nav (sākotnējā uzstādīšana).
 - VM mapes `scrapers/` un `config/` ir **vietējs Git repozitorijs**. Katra nosūtīšana no Posit ir viens commit ar saprotamu aprakstu un autoru (lietotāju, kurš apstiprināja). Tas dod izmaiņu vēsturi un iespēju atsaukt jebkuru labojumu.
 - **Rezerves kopija:** pēc katra commit VM izpilda `git push` uz atsevišķu privātu rezerves repozitoriju (izstrādē GitHub, ieviešanā GitLab; adrese `BACKUP_REPO_URL` VM `.env`). Ja push neizdodas, labojums VM paliek spēkā, kļūda tiek ierakstīta žurnālā un parādīta saskarnē, un push tiek atkārtots nākamajā reizē. **VM no rezerves repozitorija nekad neizpilda `git pull`** — tas ir tikai kopija, ko izmantot VM atjaunošanai pēc avārijas.
+
+## VM pārcelšana no Google uz Azure (6. posms)
+Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Google VM**, nevis programmas repozitorijā, tāpēc ar `setup.sh` vien nepietiek:
+1. Azure VM palaiž to pašu `vm/setup.sh`; cron grafiku vēl neiestata.
+2. Google VM izņem cron grafika rindu un pārliecinās, ka nenotiek palaidiens un neviens nelabo skriptus; vienlaikus skrāpē un push veic tikai viena VM.
+3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/` (izmaiņu vēsture), `data/` un `output/`, atjauno īpašniekus un tiesības. `.env`, `venv/` un deploy key **nepārnes** — Azure VM tos veido no jauna.
+4. Azure VM aizpilda `.env` (SMTP, jaunā `BACKUP_REPO_URL` — GitLab), pievieno jauno deploy key, Posit vides mainīgajos nomaina `VM_HOST` un `VM_SSH_KEY`.
+5. Pārbauda: skriptu un vēstures failu skaits sakrīt, palaidiens, e-pasts un push izdodas. Tikai tad Azure VM iestata cron grafiku. Google VM dzēš tikai ar lietotāja atļauju, un veco deploy key atsauc.
 
 ## Sadaļa „Skripti” saskarnē
 Posit vidē skripti tiek glabāti tikai lietotnes darba laikā. Lietotne tos nolasa no VM un rāda sadaļā „Skripti”:
@@ -219,8 +227,8 @@ Latvijas bankām nosaukumu iegūst no Uzņēmumu reģistra atvērtajiem datiem (
 | Saskarne | Shiny for Python, Plotly (analītikas grafiki) |
 | Lietotnes izvietošana | izstrādē: Posit Connect Cloud (`rsconnect deploy shiny`); ieviešanā: Posit Connect (izvietošana no GitLab, piem., GitLab CI ar `rsconnect deploy`) |
 | MI čats | `shiny` `ui.Chat` + `chatlas`; izstrādē Claude (Anthropic API), ieviešanā Open WebUI (OpenAI saderīgs API) |
-| Skrāpēšanas serveris | Azure Linux VM (Ubuntu LTS), Python `venv`, Playwright ar Chromium |
-| Plānošana | `cron` vai `systemd` taimeris uz VM (laika josla `Europe/Riga`) |
+| Skrāpēšanas serveris | Linux VM (Ubuntu 24.04 LTS; izstrādē Google Compute Engine, ieviešanā Azure), Python `venv`, Playwright ar Chromium |
+| Plānošana | `cron` uz VM (laika josla `Europe/Riga`); grafiku lietotājs iestata ar roku caur SSH (PuTTY): `sudo crontab -u likmes -e`, rinda `0 6 * * 1 /usr/local/bin/likmes-cmd run >/dev/null 2>&1` (pirmdienās 06:00) |
 | Saziņa Posit ↔ VM | SSH ar atslēgu (`paramiko`): skriptu nolasīšana un nosūtīšana (SFTP), rezultātu lejupielāde, atkārtotas palaišanas komanda |
 | Skriptu vēsture | vietējs Git repozitorijs VM mapēs `scrapers/` un `config/`; `git push` uz rezerves repozitoriju (GitHub → GitLab) ar deploy key |
 | Programmas koda glabāšana | izstrādē GitHub, ieviešanā GitLab (privāts repozitorijs) |
@@ -238,7 +246,7 @@ config/banks.csv         # sākotnējais banku saraksts (pēc tam galvenā kopij
 config/excel_termini.csv # Excel lapu 2–4 termiņu kolonnas (pēc tam galvenā kopija VM)
 tests/                   # testi un HTML paraugi
 runner/                  # run_all.py (izsauc VM), registry.py (UR), history.py, export.py, notify.py
-vm/                      # setup.sh, cron/systemd konfigurācija
+vm/                      # setup.sh, likmes-cmd, env.example
 app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py, script_test.py
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
@@ -258,10 +266,10 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 6. Ja skrāpēšana izdevusies visām bankām, tiek izveidots Excel fails `likmes_GGGG-MM-DD.xlsx` atbilstoši sadaļai „Rezultāts — Excel fails”; ja kaut vienai neizdodas, Excel netiek veidots.
 7. Vienas bankas kļūda neaptur pārējo banku skrāpēšanu; katrai bankai tiek reģistrēts statuss (izdevās / kļūda + kļūdas teksts).
 
-**Azure VM**
+**Linux VM (Google → Azure)**
 8. VM reizi nedēļā automātiski skrāpē visas bankas, izmantojot VM esošos skriptus (bez `git pull`).
 9. Pēc palaidiena VM nosūta lietotājam e-pastu ar kopsavilkumu (kuras bankas izdevās, kuras neizdevās un kāpēc). Ja SMTP nav iestatīts vai sūtīšana neizdodas, kopsavilkums tiek saglabāts žurnālā, un lietotne to parāda saskarnē.
-10. VM var uzstādīt no jauna ar vienu skriptu (`vm/setup.sh`): Python, atkarības, Playwright, mapes, vietējais Git, grafiks, atsevišķs lietotājs Posit savienojumam.
+10. VM var uzstādīt no jauna ar vienu skriptu (`vm/setup.sh`), kas bez izmaiņām darbojas gan Google, gan Azure VM: Python, atkarības, Playwright, mapes, vietējais Git, atsevišķs lietotājs Posit savienojumam. Grafiku (cron) pēc tam iestata lietotājs ar roku.
 11. VM mapes `scrapers/` un `config/` ir vietējs Git repozitorijs; katra izmaiņa no Posit ir commit ar aprakstu un autoru, un pēc tā VM nosūta izmaiņas uz rezerves repozitoriju (GitHub/GitLab); neizdevies push tiek parādīts saskarnē un atkārtots.
 
 **Shiny lietotne**
@@ -302,7 +310,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 - **Posit failu sistēma ir pagaidu:** Posit vidē nedrīkst glabāt neko, kas jāsaglabā ilgstoši (skripti, vēsture, `banks.csv`) — tas viss ir VM.
 - **Drošība:**
   - paroles, SMTP dati, SSH atslēgas un API atslēgas tikai `.env` failos vai Posit slepenajos mainīgajos, nekad kodā vai Git;
-  - VM piekļuve tikai ar SSH atslēgu (bez paroles); Azure tīkla drošības grupā atvērts tikai SSH ports. Izstrādē (Connect Cloud IP adreses nav fiksētas) ports ir atvērts internetam; ieviešanā — tikai Posit Connect servera adresei;
+  - VM piekļuve tikai ar SSH atslēgu (bez paroles); mākoņa ugunsmūrī (Google VPC ugunsmūra noteikumi / Azure tīkla drošības grupa) no interneta atvērts tikai SSH ports. Izstrādē (Connect Cloud IP adreses nav fiksētas) ports ir atvērts internetam; ieviešanā — tikai Posit Connect servera adresei;
   - Posit savienojumam VM ir atsevišķs lietotājs, kas drīkst rakstīt tikai `scrapers/` un `config/` mapēs un palaist `run_all.py`;
   - VM deploy key ir rakstīšanas tiesības **tikai** rezerves repozitorijam, nevis programmas koda repozitorijam;
   - uz VM nonāk tikai kods, kas izgājis testu Posit vidē un ko apstiprinājis lietotājs;
@@ -319,11 +327,11 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 4. Beigās: instrukcija, kā palaist un izvietot (lietotni Posit, skrāpēšanu VM), kādi vides mainīgie jāiestata, un 1–3 ieteikumi uzlabojumiem.
 5. Izstrādi veic pa posmiem, pēc katra pārbaudot atbilstošās funkcijas:
    1. skrāpētājs + dati (lokāli) — 1.–7. funkcija;
-   2. Azure VM: uzstādīšana, grafiks, e-pasts, vietējais Git un rezerves kopija — 8.–11. funkcija;
+   2. Linux VM (izstrādē Google Cloud): uzstādīšana, grafiks, e-pasts, vietējais Git un rezerves kopija — 8.–11. funkcija;
    3. Shiny lietotne un saziņa ar VM, skriptu apskate un vēsture — 12.–16., 18., 19., 27., 30. funkcija;
    4. skripta testēšana Posit vidē, labošana ar roku un jauns skripts — 17., 28., 29. funkcija;
    5. MI čats un skriptu labošanas plūsma ar Claude, divu lietotāju bloķēšana — 20.–24., 26. funkcija;
-   6. pārcelšana uz ieviešanas vidi: Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli;
+   6. pārcelšana uz ieviešanas vidi: Azure VM (sk. „VM pārcelšana no Google uz Azure”), Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli;
    7. (neobligāti) MCP serveris tikai lasīšanai — 25. funkcija.
 
 ---

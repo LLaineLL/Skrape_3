@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Azure Linux VM (Ubuntu 24.04 LTS) uzstādīšana banku likmju skrāpēšanai.
+# Linux VM (Ubuntu 24.04 LTS) uzstādīšana banku likmju skrāpēšanai.
+# Nav atkarīgs no mākoņa: izstrādē Google Cloud, ieviešanā Azure.
 #
 # Palaišana no nokopētās programmas mapes (sk. instrukciju):
 #   sudo bash vm/setup.sh --posit-key "ssh-ed25519 AAAA... posit"
@@ -27,12 +28,16 @@ as_run_user() { sudo -u "$RUN_USER" -H "$@"; }
 
 [[ $EUID -eq 0 ]] || { echo "Palaid ar sudo" >&2; exit 1; }
 [[ -f "$SRC/runner/run_all.py" && -f "$SRC/scrapers/base.py" ]] || { echo "Nav atrasts programmas kods mapē $SRC" >&2; exit 1; }
+cd /   # lietotājs likmes netiek administratora mājas mapē, no kuras skriptu palaiž
 
 step "Laika josla Europe/Riga un sistēmas pakotnes"
 timedatectl set-timezone Europe/Riga
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q python3 python3-venv python3-pip git acl util-linux openssh-server sudo
+apt-get install -y -q python3 python3-venv python3-pip git acl util-linux openssh-server sudo cron
+# cron laika joslu nolasa tikai startējot
+systemctl enable -q cron
+systemctl restart cron
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "Vajadzīgs Python 3.11+" >&2; exit 1; }
 
 step "Lietotāji un grupa"
@@ -110,7 +115,8 @@ chown root:root /usr/local/bin/likmes-cmd
 chmod 755 /usr/local/bin/likmes-cmd
 SUDOERS="/etc/sudoers.d/likmes"
 echo "$POSIT_USER ALL=($RUN_USER) NOPASSWD: /usr/local/bin/likmes-cmd" > "$SUDOERS.tmp"
-visudo -cf "$SUDOERS.tmp" >/dev/null && install -m 440 "$SUDOERS.tmp" "$SUDOERS"
+visudo -cf "$SUDOERS.tmp" >/dev/null || { rm -f "$SUDOERS.tmp"; echo "KĻŪDA: nederīgs sudo noteikums" >&2; exit 1; }
+install -m 440 "$SUDOERS.tmp" "$SUDOERS"
 rm -f "$SUDOERS.tmp"
 
 step "SSH piekļuve"
@@ -123,30 +129,28 @@ if [[ -n "$POSIT_KEY" ]]; then
     chmod 600 "$AUTH"
 fi
 ADMIN_KEYS="$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)/.ssh/authorized_keys"
-if [[ -s "$ADMIN_KEYS" ]]; then
+# Dažos mākoņos (piem., Google OS Login) atslēgas izsniedz sshd komanda, nevis authorized_keys
+KEYS_COMMAND="$(sshd -T 2>/dev/null | awk '$1 == "authorizedkeyscommand" && $2 != "none" {print $2}' || true)"
+if [[ -s "$ADMIN_KEYS" || -n "$KEYS_COMMAND" ]]; then
     # Pieteikšanās tikai ar atslēgu. Pārbauda, ka administratoram atslēga ir, lai neaizslēgtu sevi
     printf '%s\n' "PasswordAuthentication no" "KbdInteractiveAuthentication no" "PermitRootLogin no" \
         > /etc/ssh/sshd_config.d/10-likmes.conf
-    sshd -t && systemctl try-reload-or-restart ssh
+    install -d -m 755 /run/sshd   # bez šīs mapes sshd -t ziņo kļūdu, ja ssh.service nedarbojas
+    sshd -t || { rm -f /etc/ssh/sshd_config.d/10-likmes.conf; echo "KĻŪDA: nederīgi SSH iestatījumi, izmaiņa atcelta" >&2; exit 1; }
+    systemctl try-reload-or-restart ssh
 else
     echo "  BRĪDINĀJUMS: $ADMIN_KEYS nav atrasts — paroles pieteikšanās netika izslēgta"
 fi
 
-step "Grafiks (systemd taimeris)"
-for unit in likmes-scrape.service likmes-scrape.timer; do
-    sed "s|@APP_DIR@|$APP_DIR|g" "$SRC/vm/systemd/$unit" > "/etc/systemd/system/$unit"
-done
-systemctl daemon-reload
-systemctl enable --now likmes-scrape.timer
-
 echo
 echo "==================== Gatavs ===================="
-echo "Nākamais palaidiens:"
-systemctl list-timers likmes-scrape.timer --no-pager | sed -n '1,2p'
-echo
 echo "Deploy key (pievieno rezerves repozitorijam ar rakstīšanas tiesībām):"
 cat "$KEY.pub"
 echo
 [[ -n "$POSIT_KEY" ]] || echo "Posit atslēga nav dota — palaid vēlreiz ar --posit-key \"<publiskā atslēga>\""
 echo "Aizpildi $APP_DIR/.env:  sudo -u $RUN_USER nano $APP_DIR/.env"
 echo "Pārbaudes palaidiens:    sudo -u $RUN_USER /usr/local/bin/likmes-cmd run"
+echo
+echo "Grafiks jāiestata ar roku:  sudo crontab -u $RUN_USER -e"
+echo "Rinda (pirmdienās 06:00 pēc Rīgas laika):"
+echo "0 6 * * 1 /usr/local/bin/likmes-cmd run >/dev/null 2>&1"

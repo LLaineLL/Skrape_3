@@ -1,6 +1,5 @@
-# VM faili jāglabā ar Linux rindu beigām (LF), citādi bash un systemd tos nesaprot
+# VM faili jāglabā ar Linux rindu beigām (LF), citādi bash tos nesaprot
 *.sh text eol=lf
 vm/likmes-cmd text eol=lf
-vm/systemd/* text eol=lf
 vm/*.gitignore text eol=lf
 vm/env.example text eol=lf
