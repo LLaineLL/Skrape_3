@@ -1,0 +1,34 @@
+{
+ "lejupielādēts": "2026-11-20",
+ "saite": "https://www.swedbank.lv/business/invest/stocks/all?language=LAT",
+ "likmes": [
+  {
+   "termiņš_mēn": 1,
+   "likme": 1.7,
+   "min_summa": 0.01,
+   "maks_summa": null,
+   "spēkā_no": "2026-11-10"
+  },
+  {
+   "termiņš_mēn": 3,
+   "likme": 1.9,
+   "min_summa": 0.01,
+   "maks_summa": null,
+   "spēkā_no": "2026-11-10"
+  },
+  {
+   "termiņš_mēn": 6,
+   "likme": 2.3,
+   "min_summa": 0.01,
+   "maks_summa": null,
+   "spēkā_no": "2026-11-10"
+  },
+  {
+   "termiņš_mēn": 12,
+   "likme": 2.5,
+   "min_summa": 0.01,
+   "maks_summa": null,
+   "spēkā_no": "2026-11-10"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+# VM vietējais Git (VM_APP_DIR/.gitignore): seko tikai scrapers/ un config/.
+# setup.sh to nokopē uz VM; programmas repozitorijā šis fails ir tikai paraugs.
+/*
+!/.gitignore
+!/scrapers/
+!/config/
+/scrapers/.locks/
+/scrapers/esosie/
+__pycache__/
+*.pyc

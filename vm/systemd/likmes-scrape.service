@@ -1,0 +1,17 @@
+# Viens skrāpēšanas palaidiens. @APP_DIR@ aizvieto setup.sh.
+[Unit]
+Description=Banku likmju skrāpēšana
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=likmes
+Group=likmes
+WorkingDirectory=@APP_DIR@
+Environment=APP_DIR=@APP_DIR@
+# flock: ja tobrīd notiek palaidiens no lietotnes, šis gaida, kamēr tas beidzas
+ExecStart=/usr/bin/flock @APP_DIR@/data/.run.lock @APP_DIR@/venv/bin/python -m runner.run_all
+# Kļūdas kādai bankai (izejas kods 1) nav servisa kļūme — tās ir statusā un e-pastā
+SuccessExitStatus=1
+TimeoutStartSec=2h

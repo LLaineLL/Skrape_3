@@ -1,0 +1,69 @@
+{
+ "lejupielādēts": "2026-11-20",
+ "saite": "https://www.citadele.lv/lv/private/savings/rates/",
+ "likmes": [
+  {
+   "termiņš_mēn": 1,
+   "likme": 2.0,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 3,
+   "likme": 2.0,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 6,
+   "likme": 2.25,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 9,
+   "likme": 2.25,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 12,
+   "likme": 2.5,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 18,
+   "likme": 2.5,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 24,
+   "likme": 2.5,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 36,
+   "likme": 2.5,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  },
+  {
+   "termiņš_mēn": 60,
+   "likme": 2.6,
+   "min_summa": 100.0,
+   "maks_summa": null,
+   "spēkā_no": "2026-10-16"
+  }
+ ]
+}
