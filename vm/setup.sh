@@ -8,7 +8,7 @@
 # bet nepārraksta VM esošos banku skriptus, config/ failus un .env.
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/Laine}"
+APP_DIR="${APP_DIR:-/opt/likmes}"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_USER="likmes"        # skrāpēšana, Git, push
 POSIT_USER="posit"       # savienojums no Posit lietotnes

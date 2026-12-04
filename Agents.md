@@ -259,7 +259,7 @@ app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py,
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
 ```
-VM struktūra (`VM_APP_DIR`, piem., `/opt/Laine/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
+VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
 
 # 4. Funkcijas
 
