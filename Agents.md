@@ -215,6 +215,14 @@ CSV: UTF-8 ar BOM, atdalītājs komats, decimālais punkts. **Vienīgā pastāv�
 ## Bankas nosaukums
 Latvijas bankām nosaukumu iegūst no Uzņēmumu reģistra atvērtajiem datiem (data.gov.lv CKAN API) pēc `regcode`; atbildes kešo VM failā `data/registry_cache.json` (7 dienas). Ārzemju bankām — saites domēns bez `www.` (piemēram, `swedbank.lt`).
 
+## E-pasts (SMTP)
+Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojot Python standarta bibliotēku (`smtplib`, `email`). Tā nav piesaistīta konkrētam pakalpojumam: izstrādē un ieviešanā atšķiras tikai VM `.env` vērtības.
+- Iestatījumi VM `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `EMAIL_TO` (vairāki saņēmēji, atdalīti ar komatu).
+- Tikai šifrēts savienojums ar autentifikāciju: ports **587** (STARTTLS) vai **465** (SSL). Portu 25 neizmanto: Google Cloud un Azure izejošo savienojumu uz to bloķē.
+- Izstrādē var lietot, piemēram, atsevišķu Gmail kontu ar lietotnes paroli (app password); ieviešanā — organizācijas SMTP serveri vai releju, kura adresi un piekļuvi iedod IT.
+- E-pasta kļūda neaptur palaidienu: kopsavilkums vienmēr tiek saglabāts failā `data/pedejais_kopsavilkums.json` un žurnālā, un lietotne to parāda saskarnē (4. sadaļas 9. funkcija).
+- Ja organizācijas pasta serveris SMTP ar paroli neatļauj (piemēram, Microsoft 365, kur paroles autentifikācija SMTP tiek atslēgta), sūtīšanas veidu maina tikai modulī `runner/notify.py` (piem., Microsoft Graph API), nemainot pārējo kodu.
+
 # 3. Tehnoloģijas
 
 | Joma | Tehnoloģija |
@@ -232,7 +240,7 @@ Latvijas bankām nosaukumu iegūst no Uzņēmumu reģistra atvērtajiem datiem (
 | Saziņa Posit ↔ VM | SSH ar atslēgu (`paramiko`): skriptu nolasīšana un nosūtīšana (SFTP), rezultātu lejupielāde, atkārtotas palaišanas komanda |
 | Skriptu vēsture | vietējs Git repozitorijs VM mapēs `scrapers/` un `config/`; `git push` uz rezerves repozitoriju (GitHub → GitLab) ar deploy key |
 | Programmas koda glabāšana | izstrādē GitHub, ieviešanā GitLab (privāts repozitorijs) |
-| E-pasts | `smtplib` / `email` no VM; SMTP serveris, ports, lietotājs un parole VM `.env` failā |
+| E-pasts | SMTP (`smtplib` / `email`) no VM, ports 587 (STARTTLS) vai 465 (SSL); SMTP serveris, ports, lietotājs, parole un saņēmēji VM `.env` failā (sk. „E-pasts (SMTP)”) |
 | Testi | `pytest` (katram bankas skrāpētājam tests ar saglabātu HTML paraugu) |
 | Konfigurācija | VM: `.env` (`python-dotenv`); Posit: vides mainīgie (Vars / secrets). Paroles, atslēgas un adreses nekad netiek rakstītas kodā vai Git |
 
@@ -251,7 +259,7 @@ app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py,
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
 ```
-VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
+VM struktūra (`VM_APP_DIR`, piem., `/opt/Laine/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
 
 # 4. Funkcijas
 

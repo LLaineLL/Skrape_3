@@ -5,7 +5,7 @@ Palaišana no projekta mapes:
     python -m runner.run_all --regcode 40003074764 # viena banka (Excel netiek veidots)
     python -m runner.run_all --skripts citadele_krajkonts
 
-Mapes: APP_DIR vides mainīgais (VM, piem., /opt/likmes); ja nav — projekta mape.
+Mapes: APP_DIR vides mainīgais (VM, piem., /opt/Laine); ja nav — projekta mape.
 """
 import argparse
 import logging
