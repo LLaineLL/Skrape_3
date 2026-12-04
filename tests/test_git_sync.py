@@ -1,5 +1,4 @@
-"""VM vietējā Git un rezerves kopijas testi ar pagaidu repozitorijiem."""
-import json
+"""VM vietējā Git testi ar pagaidu repozitoriju."""
 import subprocess
 from pathlib import Path
 
@@ -30,14 +29,6 @@ def repo(tmp_path):
     return app
 
 
-@pytest.fixture
-def backup(tmp_path, monkeypatch):
-    remote = tmp_path / "backup.git"
-    git(tmp_path, "init", "-q", "--bare", str(remote))
-    monkeypatch.setenv("BACKUP_REPO_URL", str(remote))
-    return remote
-
-
 def test_commit_tracks_only_scrapers_and_config(repo):
     assert git_sync.commit(repo, "Laine", "Sākotnējā uzstādīšana")
     files = git(repo, "ls-files").splitlines()
@@ -55,33 +46,6 @@ def test_lock_files_are_ignored(repo):
     (repo / "scrapers" / ".locks" / "a_krajkonts.lock").write_text("Laine", encoding="utf-8")
     git_sync.commit(repo, "Laine", "pirmais")
     assert "scrapers/.locks/a_krajkonts.lock" not in git(repo, "ls-files")
-
-
-def test_push_ok(repo, backup, tmp_path):
-    git_sync.commit(repo, "Laine", "pirmais")
-    status = git_sync.push(repo, tmp_path / "status.json")
-    assert status["izdevās"]
-    assert git(backup, "log", "-1", "--format=%s", "main") == "pirmais"
-
-
-def test_failed_push_is_retried(repo, tmp_path, monkeypatch):
-    status_path = tmp_path / "status.json"
-    git_sync.commit(repo, "Laine", "pirmais")
-    monkeypatch.setenv("BACKUP_REPO_URL", str(tmp_path / "nav-tada.git"))
-    assert not git_sync.push(repo, status_path)["izdevās"]
-    assert json.loads(status_path.read_text(encoding="utf-8"))["kļūda"]
-
-    remote = tmp_path / "backup.git"
-    git(tmp_path, "init", "-q", "--bare", str(remote))
-    monkeypatch.setenv("BACKUP_REPO_URL", str(remote))
-    assert git_sync.push_pending(repo, status_path)["izdevās"]
-    assert git_sync.push_pending(repo, status_path) is None  # viss jau nosūtīts
-
-
-def test_push_without_url(repo, tmp_path, monkeypatch):
-    monkeypatch.delenv("BACKUP_REPO_URL", raising=False)
-    status = git_sync.push(repo, tmp_path / "status.json")
-    assert not status["izdevās"] and "nav iestatīts" in status["kļūda"]
 
 
 def test_empty_author_rejected(repo):

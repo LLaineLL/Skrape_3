@@ -2,8 +2,7 @@
 # Vienīgā komanda, ko Posit lietotājs drīkst palaist caur sudo (kā lietotājs likmes):
 #   sudo -u likmes /usr/local/bin/likmes-cmd run [--regcode 4000... ] [--skripts citadele_krajkonts]
 #   sudo -u likmes /usr/local/bin/likmes-cmd commit "<autors>" "<apraksts>"
-#   sudo -u likmes /usr/local/bin/likmes-cmd push
-# @APP_DIR@ aizvieto setup.sh.
+# @APP_DIR@ aizvieto setup.sh. Rezerves kopiju uz GitHub/GitLab sūta Posit lietotne, nevis VM.
 set -euo pipefail
 
 APP_DIR="@APP_DIR@"
@@ -12,7 +11,7 @@ export APP_DIR
 cd "$APP_DIR"
 
 usage() {
-    echo "Lietošana: likmes-cmd run [--regcode N ...] [--skripts NOSAUKUMS ...] | commit AUTORS APRAKSTS | push" >&2
+    echo "Lietošana: likmes-cmd run [--regcode N ...] [--skripts NOSAUKUMS ...] | commit AUTORS APRAKSTS" >&2
     exit 2
 }
 
@@ -30,10 +29,6 @@ case "${1:-}" in
         [[ $# -eq 3 ]] || usage
         [[ ${#2} -le 100 && ${#3} -le 500 ]] || { echo "Autors vai apraksts par garu" >&2; exit 2; }
         exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.git_sync commit --autors "$2" --apraksts "$3"
-        ;;
-    push)
-        [[ $# -eq 1 ]] || usage
-        exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.git_sync push
         ;;
     *)
         usage

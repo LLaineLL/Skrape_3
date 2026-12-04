@@ -20,7 +20,6 @@ from scrapers.base import load_banks, make_session, scrape_entry
 from scrapers.models import BankEntry, EntryResult
 
 from .export import TERMS_FILE, build_excel, load_excel_terms
-from .git_sync import STATUS_FILE, push_pending
 from .history import rates_frame, save_run
 from .notify import notify, summary_text
 from .registry import Registry
@@ -103,8 +102,6 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
 
     log.info("Kopsavilkums:\n%s", summary_text(results))
     notify(results, started, base / "data", excel_name, warnings, excel_error)
-    if os.getenv("BACKUP_REPO_URL"):  # iestatīts tikai VM .env
-        push_pending(base, base / "data" / STATUS_FILE)
     return 0 if all_ok and not excel_error else 1
 
 

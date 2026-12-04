@@ -64,22 +64,22 @@ VM kodu saņem **tikai no Posit lietotnes caur SSH/SFTP**, nevis no Git:
 - **Banku skripti** (`scrapers/<banka>_<produkts>.py`, `<banka>_common.py`) un **`config/` faili** (`banks.csv`, `excel_termini.csv`) — galvenā kopija ir VM. Posit lietotne tos nolasa no VM, labo, testē un pēc veiksmīga testa un lietotāja apstiprinājuma nosūta atpakaļ.
 - **Kopīgie moduļi** (`scrapers/base.py`, `scrapers/models.py`, `runner/`) — ir Posit lietotnes kodā. Saskarnē poga „Atjaunināt VM kodu” tos nosūta uz VM. Banku skripti, kas VM jau ir, šajā brīdī netiek pārrakstīti; no lietotnes tiek nosūtīti tikai tie, kuru VM vēl nav (sākotnējā uzstādīšana).
 - VM mapes `scrapers/` un `config/` ir **vietējs Git repozitorijs**. Katra nosūtīšana no Posit ir viens commit ar saprotamu aprakstu un autoru (lietotāju, kurš apstiprināja). Tas dod izmaiņu vēsturi un iespēju atsaukt jebkuru labojumu.
-- **Rezerves kopija:** pēc katra commit VM izpilda `git push` uz atsevišķu privātu rezerves repozitoriju (izstrādē GitHub, ieviešanā GitLab; adrese `BACKUP_REPO_URL` VM `.env`). Ja push neizdodas, labojums VM paliek spēkā, kļūda tiek ierakstīta žurnālā un parādīta saskarnē, un push tiek atkārtots nākamajā reizē. **VM no rezerves repozitorija nekad neizpilda `git pull`** — tas ir tikai kopija, ko izmantot VM atjaunošanai pēc avārijas.
+- **Rezerves kopija:** to veido **Posit lietotne, nevis VM**. Pēc katra veiksmīga commit VM lietotne pagaidu mapē klonē atsevišķu privātu rezerves repozitoriju (izstrādē GitHub, ieviešanā GitLab), ieliek tajā pašreizējo VM `scrapers/` un `config/` saturu (pilnu kopiju, nevis tikai izmaiņu), izveido commit ar to pašu autoru un aprakstu un izpilda `git push`. Tādēļ rezerves kopija vienmēr sakrīt ar VM. Iestatījumi ir Posit vides mainīgajos: `BACKUP_REPO_URL`, `BACKUP_SSH_KEY` (deploy key privātā atslēga). Ja push neizdodas, labojums VM paliek spēkā, kļūda tiek parādīta saskarnē, un nākamā nosūtīšana (vai poga „Nosūtīt rezerves kopiju”) nosūta visu kopā. Posit failu sistēmā rezerves kopija netiek glabāta (tā ir pagaidu). **VM rezerves repozitoriju neizmanto vispār** (nav ne push, ne `git pull`); to izmanto tikai VM atjaunošanai pēc avārijas.
 
 ## VM pārcelšana no Google uz Azure (6. posms)
 Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Google VM**, nevis programmas repozitorijā, tāpēc ar `setup.sh` vien nepietiek:
 1. Azure VM palaiž to pašu `vm/setup.sh`; cron grafiku vēl neiestata.
-2. Google VM izņem cron grafika rindu un pārliecinās, ka nenotiek palaidiens un neviens nelabo skriptus; vienlaikus skrāpē un push veic tikai viena VM.
-3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/` (izmaiņu vēsture), `data/` un `output/`, atjauno īpašniekus un tiesības. `.env`, `venv/` un deploy key **nepārnes** — Azure VM tos veido no jauna.
-4. Azure VM aizpilda `.env` (SMTP, jaunā `BACKUP_REPO_URL` — GitLab), pievieno jauno deploy key, Posit vides mainīgajos nomaina `VM_HOST` un `VM_SSH_KEY`.
-5. Pārbauda: skriptu un vēstures failu skaits sakrīt, palaidiens, e-pasts un push izdodas. Tikai tad Azure VM iestata cron grafiku. Google VM dzēš tikai ar lietotāja atļauju, un veco deploy key atsauc.
+2. Google VM izņem cron grafika rindu un pārliecinās, ka nenotiek palaidiens un neviens nelabo skriptus; vienlaikus skrāpē tikai viena VM.
+3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/` (izmaiņu vēsture), `data/` un `output/`, atjauno īpašniekus un tiesības. `.env` un `venv/` **nepārnes** — Azure VM tos veido no jauna.
+4. Azure VM aizpilda `.env` (SMTP). Posit vides mainīgajos nomaina `VM_HOST`, `VM_SSH_KEY` un rezerves kopijai `BACKUP_REPO_URL` (GitLab), `BACKUP_SSH_KEY` (jaunais GitLab deploy key).
+5. Pārbauda: skriptu un vēstures failu skaits sakrīt, palaidiens, e-pasts un rezerves kopijas push no Posit izdodas. Tikai tad Azure VM iestata cron grafiku. Google VM dzēš tikai ar lietotāja atļauju, un veco GitHub deploy key atsauc.
 
 ## Sadaļa „Skripti” saskarnē
 Posit vidē skripti tiek glabāti tikai lietotnes darba laikā. Lietotne tos nolasa no VM un rāda sadaļā „Skripti”:
 - **Saraksts:** visi banku skripti (`<banka>_<produkts>.py`, `<banka>_common.py`), katram `banks.csv` rindas, kas to izmanto, un pēdējā VM palaidiena statuss.
 - **Apskate:** skripta saturs koda redaktorā (krāsu izcelšana, rindu numuri), tikai lasīšanai, kamēr lietotājs nav nospiedis „Labot”.
 - **Vēsture:** VM vietējā Git izmaiņu saraksts (kas, kad, apraksts), divu versiju salīdzinājums un poga „Atjaunot šo versiju”.
-- **Labošana ar roku:** pēc „Labot” redaktors kļūst rediģējams (tiek izveidota bloķēšanas atzīme, sk. „Divi lietotāji”). Labojumi iet caur to pašu ceļu kā MI labojumi: **tests Posit vidē → koda izmaiņu un noskrāpēto likmju apskate → „Apstiprināt” → nosūtīšana uz VM** (rezerves kopija, commit, push uz rezerves repozitoriju). Lietotājs var jebkurā brīdī pārslēgties uz MI čatu, un čats saņem pašreizējo, vēl nenosūtīto redaktora saturu.
+- **Labošana ar roku:** pēc „Labot” redaktors kļūst rediģējams (tiek izveidota bloķēšanas atzīme, sk. „Divi lietotāji”). Labojumi iet caur to pašu ceļu kā MI labojumi: **tests Posit vidē → koda izmaiņu un noskrāpēto likmju apskate → „Apstiprināt” → nosūtīšana uz VM** (commit VM, pēc tam Posit lietotne nosūta rezerves kopiju uz rezerves repozitoriju). Lietotājs var jebkurā brīdī pārslēgties uz MI čatu, un čats saņem pašreizējo, vēl nenosūtīto redaktora saturu.
 - **Jauns skripts:** poga „Jauns skripts” prasa banku, produktu un saiti, izveido skriptu no veidnes `scrapers/_veidne.py` (ar `PRODUCT`, `PAVEIDS`, `fetch`, `parse`) un piedāvā to aizpildīt ar roku vai ar MI. Pēc veiksmīga testa un apstiprinājuma uz VM tiek nosūtīts skripts un jaunā `banks.csv` rinda vienā commit.
 - Koda redaktors ir JavaScript komponents (piemēram, CodeMirror), kas iegults Shiny lapā bez ārējiem pakalpojumiem. Pirms testa lietotne pārbauda Python sintaksi un parāda kļūdas rindu.
 
@@ -238,13 +238,13 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 | Skrāpēšanas serveris | Linux VM (Ubuntu 24.04 LTS; izstrādē Google Compute Engine, ieviešanā Azure), Python `venv`, Playwright ar Chromium |
 | Plānošana | `cron` uz VM (laika josla `Europe/Riga`); grafiku lietotājs iestata ar roku caur SSH (PuTTY): `sudo crontab -u likmes -e`, rinda `0 6 * * 1 /usr/local/bin/likmes-cmd run >/dev/null 2>&1` (pirmdienās 06:00) |
 | Saziņa Posit ↔ VM | SSH ar atslēgu (`paramiko`): skriptu nolasīšana un nosūtīšana (SFTP), rezultātu lejupielāde, atkārtotas palaišanas komanda |
-| Skriptu vēsture | vietējs Git repozitorijs VM mapēs `scrapers/` un `config/`; `git push` uz rezerves repozitoriju (GitHub → GitLab) ar deploy key |
+| Skriptu vēsture | vietējs Git repozitorijs VM mapēs `scrapers/` un `config/`; rezerves kopiju ar `git push` uz rezerves repozitoriju (GitHub → GitLab) sūta Posit lietotne ar deploy key |
 | Programmas koda glabāšana | izstrādē GitHub, ieviešanā GitLab (privāts repozitorijs) |
 | E-pasts | SMTP (`smtplib` / `email`) no VM, ports 587 (STARTTLS) vai 465 (SSL); SMTP serveris, ports, lietotājs, parole un saņēmēji VM `.env` failā (sk. „E-pasts (SMTP)”) |
 | Testi | `pytest` (katram bankas skrāpētājam tests ar saglabātu HTML paraugu) |
 | Konfigurācija | VM: `.env` (`python-dotenv`); Posit: vides mainīgie (Vars / secrets). Paroles, atslēgas un adreses nekad netiek rakstītas kodā vai Git |
 
-Galvenie Posit vides mainīgie: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`, `VM_HOST`, `VM_USER`, `VM_SSH_KEY` (privātā atslēga), `VM_APP_DIR`.
+Galvenie Posit vides mainīgie: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`, `VM_HOST`, `VM_USER`, `VM_SSH_KEY` (privātā atslēga), `VM_APP_DIR`, `BACKUP_REPO_URL`, `BACKUP_SSH_KEY` (rezerves repozitorija deploy key privātā atslēga).
 
 Ieteicamā mapju struktūra (programmas repozitorijā):
 ```
@@ -278,7 +278,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 8. VM reizi nedēļā automātiski skrāpē visas bankas, izmantojot VM esošos skriptus (bez `git pull`).
 9. Pēc palaidiena VM nosūta lietotājam e-pastu ar kopsavilkumu (kuras bankas izdevās, kuras neizdevās un kāpēc). Ja SMTP nav iestatīts vai sūtīšana neizdodas, kopsavilkums tiek saglabāts žurnālā, un lietotne to parāda saskarnē.
 10. VM var uzstādīt no jauna ar vienu skriptu (`vm/setup.sh`), kas bez izmaiņām darbojas gan Google, gan Azure VM: Python, atkarības, Playwright, mapes, vietējais Git, atsevišķs lietotājs Posit savienojumam. Grafiku (cron) pēc tam iestata lietotājs ar roku.
-11. VM mapes `scrapers/` un `config/` ir vietējs Git repozitorijs; katra izmaiņa no Posit ir commit ar aprakstu un autoru, un pēc tā VM nosūta izmaiņas uz rezerves repozitoriju (GitHub/GitLab); neizdevies push tiek parādīts saskarnē un atkārtots.
+11. VM mapes `scrapers/` un `config/` ir vietējs Git repozitorijs; katra izmaiņa no Posit ir commit ar aprakstu un autoru, un pēc tā Posit lietotne nosūta VM `scrapers/` un `config/` kopiju uz rezerves repozitoriju (GitHub/GitLab); neizdevies push tiek parādīts saskarnē un atkārtots.
 
 **Shiny lietotne**
 12. Lietotne nolasa no VM jaunākos rezultātus, vēsturi un kļūdas.
@@ -320,7 +320,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
   - paroles, SMTP dati, SSH atslēgas un API atslēgas tikai `.env` failos vai Posit slepenajos mainīgajos, nekad kodā vai Git;
   - VM piekļuve tikai ar SSH atslēgu (bez paroles); mākoņa ugunsmūrī (Google VPC ugunsmūra noteikumi / Azure tīkla drošības grupa) no interneta atvērts tikai SSH ports. Izstrādē (Connect Cloud IP adreses nav fiksētas) ports ir atvērts internetam; ieviešanā — tikai Posit Connect servera adresei;
   - Posit savienojumam VM ir atsevišķs lietotājs, kas drīkst rakstīt tikai `scrapers/` un `config/` mapēs un palaist `run_all.py`;
-  - VM deploy key ir rakstīšanas tiesības **tikai** rezerves repozitorijam, nevis programmas koda repozitorijam;
+  - rezerves repozitorija deploy key (Posit slepenais mainīgais `BACKUP_SSH_KEY`) ir rakstīšanas tiesības **tikai** rezerves repozitorijam, nevis programmas koda repozitorijam; VM šīs atslēgas nav;
   - uz VM nonāk tikai kods, kas izgājis testu Posit vidē un ko apstiprinājis lietotājs;
   - testējamais skripts darbojas atsevišķā procesā bez piekļuves slepenajiem mainīgajiem;
   - MI rīki drīkst mainīt tikai `scrapers/` un `config/` saturu.
@@ -335,8 +335,8 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 4. Beigās: instrukcija, kā palaist un izvietot (lietotni Posit, skrāpēšanu VM), kādi vides mainīgie jāiestata, un 1–3 ieteikumi uzlabojumiem.
 5. Izstrādi veic pa posmiem, pēc katra pārbaudot atbilstošās funkcijas:
    1. skrāpētājs + dati (lokāli) — 1.–7. funkcija;
-   2. Linux VM (izstrādē Google Cloud): uzstādīšana, grafiks, e-pasts, vietējais Git un rezerves kopija — 8.–11. funkcija;
-   3. Shiny lietotne un saziņa ar VM, skriptu apskate un vēsture — 12.–16., 18., 19., 27., 30. funkcija;
+   2. Linux VM (izstrādē Google Cloud): uzstādīšana, grafiks, e-pasts, vietējais Git — 8.–10. funkcija un 11. funkcijas VM daļa;
+   3. Shiny lietotne un saziņa ar VM, skriptu apskate un vēsture, rezerves kopijas push no Posit — 11.–16., 18., 19., 27., 30. funkcija;
    4. skripta testēšana Posit vidē, labošana ar roku un jauns skripts — 17., 28., 29. funkcija;
    5. MI čats un skriptu labošanas plūsma ar Claude, divu lietotāju bloķēšana — 20.–24., 26. funkcija;
    6. pārcelšana uz ieviešanas vidi: Azure VM (sk. „VM pārcelšana no Google uz Azure”), Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli;

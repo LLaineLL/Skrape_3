@@ -10,7 +10,7 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/likmes}"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_USER="likmes"        # skrāpēšana, Git, push
+RUN_USER="likmes"        # skrāpēšana un vietējais Git
 POSIT_USER="posit"       # savienojums no Posit lietotnes
 EDIT_GROUP="likmes-edit" # drīkst rakstīt scrapers/ un config/
 COMMON_MODULES="__init__.py base.py models.py _veidne.py"
@@ -47,7 +47,7 @@ id "$POSIT_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$PO
 passwd -l "$POSIT_USER" >/dev/null   # tikai SSH atslēga, bez paroles
 usermod -aG "$EDIT_GROUP" "$RUN_USER"
 usermod -aG "$EDIT_GROUP" "$POSIT_USER"
-chmod 750 "/home/$RUN_USER"           # posit nedrīkst lasīt deploy key
+chmod 750 "/home/$RUN_USER"           # posit nedrīkst lasīt likmes mājas mapi
 
 step "Mapes un tiesības ($APP_DIR)"
 install -d -o "$RUN_USER" -g "$RUN_USER" -m 755 "$APP_DIR" "$APP_DIR/runner" "$APP_DIR/data" \
@@ -91,14 +91,7 @@ as_run_user "$APP_DIR/venv/bin/playwright" install chromium
 step ".env fails"
 if [[ ! -e "$APP_DIR/.env" ]]; then
     install -o "$RUN_USER" -g "$RUN_USER" -m 600 "$SRC/vm/env.example" "$APP_DIR/.env"
-    echo "  izveidots $APP_DIR/.env — aizpildi SMTP_* un BACKUP_REPO_URL"
-fi
-
-step "Deploy key rezerves repozitorijam"
-KEY="/home/$RUN_USER/.ssh/id_ed25519"
-if [[ ! -e "$KEY" ]]; then
-    install -d -o "$RUN_USER" -g "$RUN_USER" -m 700 "/home/$RUN_USER/.ssh"
-    as_run_user ssh-keygen -q -t ed25519 -N "" -C "likmes-vm-rezerve" -f "$KEY"
+    echo "  izveidots $APP_DIR/.env — aizpildi SMTP_*"
 fi
 
 step "Vietējais Git (scrapers/ un config/)"
@@ -144,9 +137,6 @@ fi
 
 echo
 echo "==================== Gatavs ===================="
-echo "Deploy key (pievieno rezerves repozitorijam ar rakstīšanas tiesībām):"
-cat "$KEY.pub"
-echo
 [[ -n "$POSIT_KEY" ]] || echo "Posit atslēga nav dota — palaid vēlreiz ar --posit-key \"<publiskā atslēga>\""
 echo "Aizpildi $APP_DIR/.env:  sudo -u $RUN_USER nano $APP_DIR/.env"
 echo "Pārbaudes palaidiens:    sudo -u $RUN_USER /usr/local/bin/likmes-cmd run"
