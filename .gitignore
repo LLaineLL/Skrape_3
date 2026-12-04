@@ -8,6 +8,7 @@
 id_rsa*
 id_ed25519*
 secrets.toml
+T1.md
 
 # --- Programmas radītie dati (galvenā kopija ir VM) ---
 /data/
