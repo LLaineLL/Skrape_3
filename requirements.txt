@@ -6,3 +6,7 @@ openpyxl>=3.1
 playwright>=1.45
 python-dotenv>=1.0
 pytest>=8.0
+# Shiny lietotne (VM tās neizmanto, bet viens saraksts ir vienkāršāks)
+shiny>=1.0
+paramiko>=3.4
+plotly>=5.20

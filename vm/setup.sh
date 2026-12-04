@@ -50,9 +50,10 @@ usermod -aG "$EDIT_GROUP" "$POSIT_USER"
 chmod 750 "/home/$RUN_USER"           # posit nedrīkst lasīt likmes mājas mapi
 
 step "Mapes un tiesības ($APP_DIR)"
-install -d -o "$RUN_USER" -g "$RUN_USER" -m 755 "$APP_DIR" "$APP_DIR/runner" "$APP_DIR/data" \
+install -d -o "$RUN_USER" -g "$RUN_USER" -m 755 "$APP_DIR" "$APP_DIR/data" \
     "$APP_DIR/data/vesture" "$APP_DIR/output" "$APP_DIR/logs"
-for dir in scrapers config; do
+# runner/ — arī rakstāms Posit lietotājam, jo poga „Atjaunināt VM kodu” to nosūta
+for dir in scrapers config runner; do
     install -d -o "$RUN_USER" -g "$EDIT_GROUP" -m 2775 "$APP_DIR/$dir"
     # Jauni faili vienmēr rakstāmi grupai neatkarīgi no SFTP umask
     setfacl -R -m "g:$EDIT_GROUP:rwX" "$APP_DIR/$dir"
@@ -60,7 +61,7 @@ for dir in scrapers config; do
 done
 
 step "Programmas kods"
-install -o "$RUN_USER" -g "$RUN_USER" -m 644 "$SRC"/runner/*.py "$APP_DIR/runner/"
+install -o "$RUN_USER" -g "$EDIT_GROUP" -m 664 "$SRC"/runner/*.py "$APP_DIR/runner/"
 install -o "$RUN_USER" -g "$RUN_USER" -m 644 "$SRC/requirements.txt" "$APP_DIR/"
 install -o "$RUN_USER" -g "$RUN_USER" -m 644 "$SRC/vm/vm.gitignore" "$APP_DIR/.gitignore"
 for file in "$SRC"/scrapers/*.py; do

@@ -27,7 +27,7 @@ Programma tiek izstrādāta vienā vidē un pēc tam pārcelta uz citu. **Kods a
 
 | Slānis | Izstrādes laikā | Pēc izstrādes (ieviešana) |
 |---|---|---|
-| Lietotne (Shiny) | Posit Connect Cloud | Posit Connect (organizācijas serveris) |
+| Lietotne (Shiny) | lokāli izstrādātāja datorā (`shiny run`, iestatījumi `.env` failā) | Posit Connect (organizācijas serveris) |
 | MI asistents | Claude (Anthropic API) | Open WebUI (OpenAI saderīgs API) |
 | Programmas koda glabāšana | GitHub | GitLab |
 | Banku skriptu rezerves kopija | GitHub (atsevišķs privāts repozitorijs) | GitLab (atsevišķs privāts repozitorijs) |
@@ -103,7 +103,7 @@ Skriptu var labot arī ar roku (bez MI) sadaļā „Skripti”. Šādam labojuma
 
 ## MI lietojums
 - Čats ir Shiny lietotnē (`shiny` `ui.Chat` + `chatlas`). Pakalpojumu izvēlas `.env`:
-  - izstrādē: `LLM_PROVIDER=anthropic`, Claude modelis, `LLM_API_KEY` = Anthropic API atslēga (Posit Connect Cloud slepenajos mainīgajos);
+  - izstrādē: `LLM_PROVIDER=anthropic`, Claude modelis, `LLM_API_KEY` = Anthropic API atslēga (lokālajā `.env` failā, kas netiek pievienots Git);
   - ieviešanā: `LLM_PROVIDER=openwebui`, `LLM_URL` = Open WebUI adrese, `LLM_API_KEY` = Open WebUI API atslēga, `LLM_MODEL` = Open WebUI pieejams modelis, kas atbalsta rīku izsaukšanu.
 - Ieviestajā versijā programma nedrīkst būt atkarīga no Anthropic API.
 - **Rīkiem jābūt vienkāršiem** (īsi apraksti, maz parametru, skaidri rezultāti), lai ar tiem tiktu galā arī mazāks modelis Open WebUI vidē. Piemēram, „aizvietot visu skripta saturu”, nevis daļēji labojumi.
@@ -233,7 +233,7 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 | Eksports | `openpyxl` (Excel), CSV |
 | Vēstures glabāšana | CSV faili VM mapē `data/vesture/` |
 | Saskarne | Shiny for Python, Plotly (analītikas grafiki) |
-| Lietotnes izvietošana | izstrādē: Posit Connect Cloud (`rsconnect deploy shiny`); ieviešanā: Posit Connect (izvietošana no GitLab, piem., GitLab CI ar `rsconnect deploy`) |
+| Lietotnes izvietošana | izstrādē: lokāli (`shiny run app/app.py`); ieviešanā: Posit Connect (izvietošana no GitLab, piem., GitLab CI ar `rsconnect deploy`) |
 | MI čats | `shiny` `ui.Chat` + `chatlas`; izstrādē Claude (Anthropic API), ieviešanā Open WebUI (OpenAI saderīgs API) |
 | Skrāpēšanas serveris | Linux VM (Ubuntu 24.04 LTS; izstrādē Google Compute Engine, ieviešanā Azure), Python `venv`, Playwright ar Chromium |
 | Plānošana | `cron` uz VM (laika josla `Europe/Riga`); grafiku lietotājs iestata ar roku caur SSH (PuTTY): `sudo crontab -u likmes -e`, rinda `0 6 * * 1 /usr/local/bin/likmes-cmd run >/dev/null 2>&1` (pirmdienās 06:00) |
@@ -314,12 +314,12 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 - **Koda apjoms:** katrs modulis kompakts (orientējoši līdz ~200 rindām); neraksti funkcijas, kas netika prasītas.
 - **Koda kvalitāte:** nosaukumi angliski `snake_case` (PEP 8), tipu anotācijas, kopējā loģika bāzes modulī, nevis dublēta katrā bankas skriptā.
 - **Vienots kods:** skrāpētājs nedrīkst būt atkarīgs no Windows vai Linux specifikas (ceļiem izmanto `pathlib`), lai tas pats kods strādātu lokāli, Posit un VM.
-- **Pārnesamība:** nekādu izstrādes vides (Connect Cloud, Claude, GitHub) pieņēmumu kodā; viss, kas atšķiras starp vidēm, ir vides mainīgajos.
+- **Pārnesamība:** nekādu izstrādes vides (lokālais dators, Claude, GitHub) pieņēmumu kodā; viss, kas atšķiras starp vidēm, ir vides mainīgajos.
 - **Posit failu sistēma ir pagaidu:** Posit vidē nedrīkst glabāt neko, kas jāsaglabā ilgstoši (skripti, vēsture, `banks.csv`) — tas viss ir VM.
 - **Drošība:**
   - paroles, SMTP dati, SSH atslēgas un API atslēgas tikai `.env` failos vai Posit slepenajos mainīgajos, nekad kodā vai Git;
-  - VM piekļuve tikai ar SSH atslēgu (bez paroles); mākoņa ugunsmūrī (Google VPC ugunsmūra noteikumi / Azure tīkla drošības grupa) no interneta atvērts tikai SSH ports. Izstrādē (Connect Cloud IP adreses nav fiksētas) ports ir atvērts internetam; ieviešanā — tikai Posit Connect servera adresei;
-  - Posit savienojumam VM ir atsevišķs lietotājs, kas drīkst rakstīt tikai `scrapers/` un `config/` mapēs un palaist `run_all.py`;
+  - VM piekļuve tikai ar SSH atslēgu (bez paroles); mākoņa ugunsmūrī (Google VPC ugunsmūra noteikumi / Azure tīkla drošības grupa) no interneta atvērts tikai SSH ports. Izstrādē (lietotne darbojas izstrādātāja datorā ar mainīgu IP adresi) ports ir atvērts internetam; ieviešanā — tikai Posit Connect servera adresei;
+  - Posit savienojumam VM ir atsevišķs lietotājs, kas drīkst rakstīt tikai `scrapers/`, `config/` un `runner/` mapēs (`runner/` — tikai pogai „Atjaunināt VM kodu”) un palaist `likmes-cmd` (skrāpēšana, commit);
   - rezerves repozitorija deploy key (Posit slepenais mainīgais `BACKUP_SSH_KEY`) ir rakstīšanas tiesības **tikai** rezerves repozitorijam, nevis programmas koda repozitorijam; VM šīs atslēgas nav;
   - uz VM nonāk tikai kods, kas izgājis testu Posit vidē un ko apstiprinājis lietotājs;
   - testējamais skripts darbojas atsevišķā procesā bez piekļuves slepenajiem mainīgajiem;

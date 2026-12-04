@@ -31,7 +31,7 @@ def _git(repo: Path, *args: str, timeout: int = 60) -> str:
     return result.stdout.strip()
 
 
-def _author(name: str) -> str:
+def author_line(name: str) -> str:
     # Git autoram vajag e-pastu; lietotājiem to neglabājam, tāpēc vietējs aizvietotājs
     slug = re.sub(r"[^a-z0-9]+", ".", name.lower()).strip(".") or "lietotajs"
     return f"{name} <{slug}@likmes.local>"
@@ -44,7 +44,7 @@ def commit(repo: Path, author: str, message: str) -> str | None:
     _git(repo, "add", "--all", "--", *TRACKED)
     if not _git(repo, "status", "--porcelain", "--", *TRACKED):
         return None
-    _git(repo, "commit", "--author", _author(author.strip()), "-m", message.strip())
+    _git(repo, "commit", "--author", author_line(author.strip()), "-m", message.strip())
     return _git(repo, "rev-parse", "--short", "HEAD")
 
 
