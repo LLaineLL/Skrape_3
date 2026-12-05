@@ -10,3 +10,7 @@ pytest>=8.0
 shiny>=1.0
 paramiko>=3.4
 plotly>=5.20
+# MI čats (Claude / Open WebUI)
+chatlas>=0.23
+anthropic>=0.50
+openai>=1.60

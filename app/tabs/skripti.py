@@ -7,7 +7,7 @@ from shiny import module, reactive, render, ui
 import vm_data
 import vm_files
 import vm_git
-from . import skripti_labot
+from . import skripti_labot, skripti_mi
 from .common import Ctx, call, need_vm, show_backup
 
 
@@ -27,13 +27,14 @@ def tab_ui():
                      ui.output_ui("diff")),
         id="viewer",
     )
-    return ui.layout_columns(
+    main = ui.layout_columns(
         ui.card(ui.card_header("Banku skripti VM"), ui.output_ui("no_vm"),
                 ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
                 ui.output_data_frame("scripts")),
         viewer,
         col_widths=[4, 8],
     )
+    return ui.layout_sidebar(skripti_mi.chat_sidebar(), main, fillable=False)
 
 
 @module.server
@@ -117,7 +118,8 @@ def tab_server(input, output, session, ctx: Ctx):
         return ui.p("Atvērts: ", ui.code(rel), " — tikai apskatei; lai labotu, spied „Labot”.",
                     class_="status-muted")
 
-    skripti_labot.edit_server(input, session, ctx, current, content, editing, editor_id)
+    api = skripti_labot.edit_server(input, session, ctx, current, editing, editor_id)
+    skripti_mi.chat_server(input, session, ctx, api, current, editing)
 
     @render.data_frame
     def history():

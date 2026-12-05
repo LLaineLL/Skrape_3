@@ -4,9 +4,12 @@ Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā �
 apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.
 """
 import asyncio
+from dataclasses import dataclass
+from typing import Awaitable, Callable
 
 import pandas as pd
 from shiny import reactive, render, ui
+from shiny.types import SilentException
 
 import script_edit
 import script_test
@@ -21,9 +24,20 @@ from .common import Ctx, call, show_backup
 BANKS = "config/banks.csv"
 
 
+@dataclass
+class EditApi:
+    """Labošanas darbības, ko izmanto MI čats (skripti_mi.py) — tās pašas, ko pogas."""
+    open_existing: Callable[..., None]
+    open_new: Callable[..., str]
+    set_text: Callable[[str], Awaitable[None]]
+    text: Callable[[], str]
+    test: Callable[[], Awaitable[tuple]]
+
+
 def edit_buttons():
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("new_script", "Jauns skripts", class_="btn-outline-primary btn-sm"),
+                  ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm"),
                   class_="d-flex gap-2 mb-2")
 
 
@@ -44,33 +58,117 @@ def new_script_modal():
     )
 
 
-def edit_server(input, session, ctx: Ctx, current: reactive.Value, content, editing: reactive.Value,
-                editor_id: str):
-    """editing — None vai {rel, name, base, original, banks_df, banks, new_row}."""
-    last_test = reactive.Value(None)  # {rel, text, result, diff}
+def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reactive.Value,
+                editor_id: str) -> EditApi:
+    """editing — None vai {rel, name, base, original, banks_df, banks, new_row, start}."""
+    last_test = reactive.Value(None)  # {rel, text, result, diff} vai {rel, text, syntax}
     conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
+    pending = reactive.Value(None)     # MI ierakstītais teksts, kamēr pārlūks vēl nav atsūtījis redaktora saturu
 
     def start(state: dict) -> None:
         last_test.set(None)
         conflict.set("")
+        pending.set(state.get("start"))
         editing.set(state)
 
+    @reactive.effect
+    def _browser_text():
+        input.editor_text()  # pārlūks atsūtījis redaktora saturu — tas tagad ir aktuālais
+        pending.set(None)
+
+    def editor_text() -> str:
+        with reactive.isolate():
+            return pending() if pending() is not None else (input.editor_text() or "")
+
     def read_banks():
-        data = call(vm_files.read_file, ctx.vm, BANKS)
-        return (data, script_edit.read_banks(data[0])) if data else (None, None)
+        text, checksum = vm_files.read_file(ctx.vm, BANKS)
+        return (text, checksum), script_edit.read_banks(text)
+
+    def busy_error() -> None:
+        with reactive.isolate():
+            ed = editing()
+        if ed:
+            raise ValueError(f"Pašlaik tiek labots {ed['rel']} — vispirms apstiprini vai atcel labošanu")
+
+    def open_existing(rel: str, start_text: str | None = None) -> None:
+        busy_error()
+        text, checksum = vm_files.read_file(ctx.vm, rel)
+        banks, df = read_banks()
+        current.set(rel)
+        start({"rel": rel, "name": rel.removeprefix("scrapers/")[:-3], "base": checksum, "original": text,
+               "banks_df": df, "banks": banks, "new_row": False,
+               "start": text if start_text is None else start_text})
+
+    def open_new(bank: str, product: str, paveids: str, row: dict) -> str:
+        busy_error()
+        name = script_edit.script_name(bank, product)
+        text = script_edit.new_script_text(bank, product, paveids)
+        if name in vm_files.bank_scripts(ctx.vm):
+            raise ValueError(f"Skripts {name}.py VM jau ir — to var labot, nevis veidot no jauna")
+        banks, df = read_banks()
+        row = {**row, "produkts": product, "skripts": name}
+        df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+        error = vm_files.validate_text(load_banks, script_edit.banks_text(df))
+        if error:
+            raise ValueError(error)
+        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "",
+               "banks_df": df, "banks": banks, "new_row": True, "start": text})
+        return name
+
+    async def set_text(text: str) -> None:
+        """Aizvieto redaktora saturu (labošanas laikā)."""
+        with reactive.isolate():
+            if text != (input.editor_text() or ""):
+                pending.set(text)
+        await session.send_custom_message("cm_set", {"id": editor_id, "text": text, "readOnly": False})
+
+    async def check_syntax(ed: dict, text: str) -> str:
+        problem = script_test.syntax_error(text, ed["name"])
+        await session.send_custom_message("cm_mark", {"id": editor_id, "line": problem[0] if problem else None})
+        if problem:
+            last_test.set({"rel": ed["rel"], "text": text, "syntax": problem[1]})
+        return problem[1] if problem else ""
+
+    def test_args(ed: dict, text: str):
+        """(skripts, faili, banks.csv rinda testam, koda izmaiņas)."""
+        rows = script_edit.test_rows(ed["banks_df"], ed["name"])
+        if rows.empty:
+            raise ValueError("Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu")
+        try:
+            with reactive.isolate():
+                choice = input.test_row()
+        except SilentException:  # izvēlne vēl nav parādīta (piem., MI tikko atvēra skriptu)
+            choice = None
+        row = ed["banks_df"].loc[int(choice)] if choice and int(choice) in rows.index else rows.iloc[0]
+        files = script_test.collect_files(ctx.vm, row["skripts"], {ed["name"]: text})
+        diff = vm_git.diff_html(ed["original"], text, "VM versija", "labotā versija") if text != ed["original"] else ""
+        return row["skripts"], files, script_edit.entry_from_row(row), diff
+
+    async def test_now() -> tuple[str, script_test.TestResult | None]:
+        """Tests MI čatam: (sintakses kļūda vai "", rezultāts). Rezultāts redzams arī lietotājam."""
+        with reactive.isolate():
+            ed = editing()
+        if not ed:
+            raise ValueError("Neviens skripts netiek labots — vispirms write_script vai new_script")
+        text = editor_text()
+        problem = await check_syntax(ed, text)
+        if problem:
+            return problem, None
+        script, files, entry, diff = test_args(ed, text)
+        result = await asyncio.to_thread(script_test.run_test, files, script, entry)
+        last_test.set({"rel": ed["rel"], "text": text, "result": result, "diff": diff})
+        return "", result
 
     @reactive.effect
     @reactive.event(input.edit)
     def _edit():
-        rel, data = current(), content()
-        if editing() or not rel or not data:
-            ui.notification_show("Vispirms izvēlies skriptu sarakstā" if not editing()
-                                 else "Labošana jau notiek", type="warning")
+        if not current():
+            ui.notification_show("Vispirms izvēlies skriptu sarakstā", type="warning")
             return
-        banks, df = read_banks()
-        if banks:
-            start({"rel": rel, "name": rel.removeprefix("scrapers/")[:-3], "base": data[1],
-                   "original": data[0], "banks_df": df, "banks": banks, "new_row": False})
+        try:
+            open_existing(current())
+        except (ValueError, VMError, OSError) as e:
+            ui.notification_show(str(e), type="warning")
 
     @reactive.effect
     @reactive.event(input.new_script)
@@ -83,30 +181,14 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, content, edit
     @reactive.effect
     @reactive.event(input.create_new)
     def _create_new():
-        try:
-            name = script_edit.script_name(input.new_bank(), input.new_product())
-            text = script_edit.new_script_text(input.new_bank(), input.new_product(), input.new_paveids())
-        except ValueError as e:
-            ui.notification_show(str(e), type="error")
-            return
-        if name in (call(vm_files.bank_scripts, ctx.vm) or []):
-            ui.notification_show(f"Skripts {name}.py VM jau ir — izvēlies to sarakstā un spied „Labot”",
-                                 type="error", duration=10)
-            return
-        banks, df = read_banks()
-        if not banks:
-            return
         row = {"regcode": input.new_regcode().strip(), "url": input.new_url().strip(),
-               "segments": input.new_segment(), "valsts": input.new_country().strip().upper(),
-               "produkts": input.new_product(), "skripts": name}
-        df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
-        error = vm_files.validate_text(load_banks, script_edit.banks_text(df))
-        if error:
-            ui.notification_show(error, type="error", duration=12)
+               "segments": input.new_segment(), "valsts": input.new_country().strip().upper()}
+        try:
+            open_new(input.new_bank(), input.new_product(), input.new_paveids(), row)
+        except (ValueError, VMError, OSError) as e:
+            ui.notification_show(str(e), type="error", duration=12)
             return
         ui.modal_remove()
-        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "",
-               "banks_df": df, "banks": banks, "new_row": True, "start": text})
 
     @reactive.effect
     @reactive.event(input.cancel_edit)
@@ -145,23 +227,16 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, content, edit
     @reactive.effect
     @reactive.event(input.run_test)
     async def _run_test():
-        ed, text = editing(), input.editor_text() or ""
-        if not ed or not input.test_row():
-            ui.notification_show("Nav izvēlēta testa rinda", type="warning")
+        ed, text = editing(), editor_text()
+        if not ed or await check_syntax(ed, text):
             return
-        problem = script_test.syntax_error(text, ed["name"])
-        await session.send_custom_message("cm_mark", {"id": editor_id, "line": problem[0] if problem else None})
-        if problem:
-            last_test.set({"rel": ed["rel"], "text": text, "syntax": problem[1]})
-            return
-        row = ed["banks_df"].loc[int(input.test_row())]
-        files = call(script_test.collect_files, ctx.vm, row["skripts"], {ed["name"]: text})
-        if files is None:
+        try:
+            script, files, entry, diff = test_args(ed, text)
+        except (ValueError, VMError, OSError) as e:
+            ui.notification_show(str(e), type="warning")
             return
         last_test.set(None)
-        diff = (vm_git.diff_html(ed["original"], text, "VM versija", "labotā versija")
-                if text != ed["original"] else "")
-        test_task.invoke(ed["rel"], text, files, row["skripts"], script_edit.entry_from_row(row), diff)
+        test_task.invoke(ed["rel"], text, files, script, entry, diff)
 
     @reactive.effect
     def _store_result():
@@ -204,7 +279,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, content, edit
     @reactive.effect
     @reactive.event(input.approve)
     def _approve():
-        ed, t, text = editing(), last_test(), input.editor_text() or ""
+        ed, t, text = editing(), last_test(), editor_text()
         if not ed or not t or t["rel"] != ed["rel"] or "result" not in t or not t["result"].ok:
             ui.notification_show("Vispirms skriptam jāiziet tests", type="warning")
             return
@@ -239,3 +314,5 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, content, edit
             last_test.set(None)
             current.set(ed["rel"])
             ctx.bump()
+
+    return EditApi(open_existing, open_new, set_text, editor_text, test_now)
