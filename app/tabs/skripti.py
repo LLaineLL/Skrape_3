@@ -1,19 +1,22 @@
 """Cilne „Skripti”: saraksts ar statusu, saturs redaktorā, Git vēsture, salīdzinājums, atjaunošana (27.).
 
-Labošana ar roku un jauns skripts — 4. posmā (pēc testēšanas Posit vidē).
+Labošana ar roku, tests un jauns skripts — modulī skripti_labot.py (17., 28., 29.).
 """
 from shiny import module, reactive, render, ui
 
 import vm_data
 import vm_files
+import vm_git
+from . import skripti_labot
 from .common import Ctx, call, need_vm, show_backup
 
 
 @module.ui
 def tab_ui():
     viewer = ui.navset_card_underline(
-        ui.nav_panel("Saturs", ui.output_ui("file_info"),
-                     ui.div(id=module.resolve_id("editor"), class_="code-editor")),
+        ui.nav_panel("Saturs", ui.output_ui("file_info"), skripti_labot.edit_buttons(),
+                     ui.div(id=module.resolve_id("editor"), class_="code-editor"),
+                     ui.output_ui("edit_panel")),
         ui.nav_panel("Vēsture",
                      ui.p("Izvēlies vienu versiju (salīdzināt ar pašreizējo vai atjaunot) vai divas versijas "
                           "(salīdzināt savā starpā).", class_="status-muted"),
@@ -38,6 +41,7 @@ def tab_server(input, output, session, ctx: Ctx):
     editor_id = module.resolve_id("editor")
     diff_html = reactive.Value("")
     current = reactive.Value(None)  # izvēlētais skripts paliek izvēlēts arī pēc saraksta pārlādes
+    editing = reactive.Value(None)  # labošanas stāvoklis (sk. skripti_labot.edit_server)
 
     @reactive.calc
     def overview():
@@ -52,8 +56,15 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.effect
     def _remember_selection():
         df, sel = overview(), scripts.cell_selection()
-        if df is not None and sel and sel["rows"]:
-            current.set(f"scrapers/{df.iloc[sel['rows'][0]]['skripts']}")
+        if df is None or not sel or not sel["rows"]:
+            return
+        rel = f"scrapers/{df.iloc[sel['rows'][0]]['skripts']}"
+        with reactive.isolate():
+            busy = editing() is not None and rel != current()
+        if busy:  # labošanas laikā citu skriptu neatver
+            ui.notification_show(f"Vispirms apstiprini vai atcel {current()} labošanu", type="warning")
+            return
+        current.set(rel)
 
     def selected_rel() -> str | None:
         return current()
@@ -68,10 +79,15 @@ def tab_server(input, output, session, ctx: Ctx):
     def log_df():
         ctx.refresh()
         rel = selected_rel()
-        return call(vm_files.git_log, ctx.vm, rel) if rel else None
+        return call(vm_git.git_log, ctx.vm, rel) if rel else None
 
     @reactive.effect
     async def _show_in_editor():
+        ed = editing()
+        if ed:  # labošanas sākumā; content() šeit nenolasa, lai pārlāde nepārrakstītu labojumus
+            await session.send_custom_message("cm_set", {"id": editor_id, "readOnly": False,
+                                                         "text": ed.get("start", ed["original"])})
+            return
         data = content()
         diff_html.set("")
         await session.send_custom_message("cm_set", {"id": editor_id, "text": data[0] if data else "",
@@ -92,11 +108,16 @@ def tab_server(input, output, session, ctx: Ctx):
 
     @render.ui
     def file_info():
-        rel = selected_rel()
+        rel, ed = selected_rel(), editing()
+        if ed:
+            return ui.p("Labo: ", ui.code(ed["rel"]), " — izmaiņas nonāks VM tikai pēc testa un apstiprināšanas.",
+                        class_="status-error")
         if not rel:
-            return ui.p("Izvēlies skriptu sarakstā.", class_="status-muted")
-        return ui.p("Atvērts: ", ui.code(rel), " — tikai apskatei. Labošana ar roku būs pieejama 4. posmā.",
+            return ui.p("Izvēlies skriptu sarakstā vai spied „Jauns skripts”.", class_="status-muted")
+        return ui.p("Atvērts: ", ui.code(rel), " — tikai apskatei; lai labotu, spied „Labot”.",
                     class_="status-muted")
+
+    skripti_labot.edit_server(input, session, ctx, current, content, editing, editor_id)
 
     @render.data_frame
     def history():
@@ -117,13 +138,13 @@ def tab_server(input, output, session, ctx: Ctx):
             ui.notification_show("Izvēlies vienu vai divas versijas", type="warning")
             return
         if len(versions) == 1:
-            old = call(vm_files.git_show, ctx.vm, versions[0], rel)
+            old = call(vm_git.git_show, ctx.vm, versions[0], rel)
             new, labels = (content() or ("", ""))[0], (versions[0], "pašreizējā VM")
         else:
-            old = call(vm_files.git_show, ctx.vm, versions[1], rel)
-            new, labels = call(vm_files.git_show, ctx.vm, versions[0], rel), (versions[1], versions[0])
+            old = call(vm_git.git_show, ctx.vm, versions[1], rel)
+            new, labels = call(vm_git.git_show, ctx.vm, versions[0], rel), (versions[1], versions[0])
         if old is not None and new is not None:
-            diff_html.set(vm_files.diff_html(old, new, *labels))
+            diff_html.set(vm_git.diff_html(old, new, *labels))
 
     @render.ui
     def diff():
@@ -148,14 +169,14 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.event(input.confirm_restore)
     def _restore():
         ui.modal_remove()
-        rel, versions, current = selected_rel(), selected_versions(), content()
-        if not rel or len(versions) != 1 or current is None:
+        rel, versions, now = selected_rel(), selected_versions(), content()
+        if not rel or len(versions) != 1 or now is None:
             return
-        old = call(vm_files.git_show, ctx.vm, versions[0], rel)
+        old = call(vm_git.git_show, ctx.vm, versions[0], rel)
         if old is None:
             return
         name = rel.removeprefix("scrapers/")
-        result = call(vm_files.save_files, ctx.vm, {rel: (old, current[1])}, ctx.user(),
+        result = call(vm_files.save_files, ctx.vm, {rel: (old, now[1])}, ctx.user(),
                       f"{name}: atjaunota versija {versions[0]}")
         if result:
             ui.notification_show(f"{name}: versija {versions[0]} atjaunota", type="message")

@@ -5,6 +5,7 @@ import shutil
 from shiny import module, reactive, render, ui
 
 import vm_files
+from sync.vm import VMError
 from .common import Ctx, call, need_vm, show_backup
 
 
@@ -37,10 +38,12 @@ def tab_server(input, output, session, ctx: Ctx):
         vm = ctx.vm
         rows = [ui.p(f"VM: {vm.user}@{vm.host}:{vm.port}, mape {vm.app_dir}")]
         if input.check():
-            result = call(vm.run, ["test", "-d", "scrapers"])
-            ok = result is not None and result.ok
-            rows.append(ui.p("Savienojums ar VM darbojas." if ok else "VM mape nav atrasta vai VM nav sasniedzama.",
-                             class_="status-ok" if ok else "status-error"))
+            try:
+                ok = vm.run(["test", "-d", "scrapers"]).ok
+                text = "Savienojums ar VM darbojas." if ok else f"VM nav atrasta mape {vm.app_dir}/scrapers."
+            except VMError as e:  # īstais iemesls (atslēga, IP, ugunsmūris), nevis vispārīgs teksts
+                ok, text = False, str(e)
+            rows.append(ui.p(text, class_="status-ok" if ok else "status-error"))
         return ui.div(*rows)
 
     @render.ui

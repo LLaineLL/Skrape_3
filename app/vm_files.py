@@ -3,9 +3,8 @@
 Funkcijas 11, 14, 19, 27, 30. Pirms rakstīšanas salīdzina kontrolsummu, lai nepārrakstītu
 cita lietotāja izmaiņas, kas VM notikušas kopš faila nolasīšanas.
 """
-import difflib
+import ast
 import hashlib
-import html
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,12 +12,12 @@ from typing import Callable
 
 import pandas as pd
 
+from scrapers import models
 from sync.backup import BackupResult, push_snapshot
 from sync.vm import VMError
 
 COMMON_MODULES = ("__init__.py", "base.py", "models.py", "_veidne.py")  # atjaunina „Atjaunināt VM kodu”
 ROOT = Path(__file__).resolve().parents[1]
-GIT_SEP = "\x1f"
 
 last_backup: BackupResult | None = None  # rāda sadaļā „Iestatījumi”
 
@@ -73,6 +72,46 @@ def scripts_overview(scripts: list[str], status: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["skripts", "statuss", "banks.csv rindas"])
 
 
+def script_product(source: str) -> str | None:
+    """Skripta konstante PRODUCT, nolasīta no teksta (skripts netiek izpildīts)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "PRODUCT" for t in node.targets):
+            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                return node.value.value
+            if isinstance(node.value, ast.Name):  # piem., PRODUCT = PRODUCT_SAVINGS
+                value = getattr(models, node.value.id, None)
+                return value if isinstance(value, str) else None
+    return None
+
+
+def product_problems(vm, banks: pd.DataFrame, overrides: dict[str, str] | None = None) -> str:
+    """Pārbauda, vai katras banks.csv rindas skripts paredzēts tieši šīs rindas produktam.
+
+    overrides — {skripts: teksts} vēl nenosūtītiem skriptiem (labotiem vai jauniem).
+    """
+    problems = []
+    products = {name: script_product(text) for name, text in (overrides or {}).items()}
+    for n, row in enumerate(banks.itertuples(index=False), start=2):  # 1. rinda ir galvene
+        if row.skripts not in products:
+            try:
+                products[row.skripts] = script_product(vm.read_text(f"scrapers/{row.skripts}.py"))
+            except FileNotFoundError:
+                products[row.skripts] = FileNotFoundError
+        product = products[row.skripts]
+        if product is FileNotFoundError:
+            problems.append(f"{n}. rinda: skripts {row.skripts}.py VM nav atrasts")
+        elif product is None:
+            problems.append(f"{n}. rinda: skriptā {row.skripts}.py nav konstantes PRODUCT — tas nav bankas skripts")
+        elif product != row.produkts:
+            problems.append(f"{n}. rinda: skripts {row.skripts}.py paredzēts produktam „{product}”, "
+                            f"bet rindā norādīts „{row.produkts}”")
+    return "; ".join(problems)
+
+
 def validate_text(loader: Callable[[Path], object], text: str) -> str:
     """Pārbauda CSV saturu ar to pašu funkciju, ko izmanto skrāpētājs. Atgriež kļūdu vai ""."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -125,30 +164,6 @@ def save_files(vm, files: dict[str, tuple[str, str | None]], author: str, messag
         vm.write_text(rel, text)
     commit_id = commit(vm, author, message)
     return SaveResult(commit_id, backup_now(vm, author, message) if commit_id else None)
-
-
-def git_log(vm, rel: str) -> pd.DataFrame:
-    result = vm.run(["git", "log", "--date=format:%Y-%m-%d %H:%M",
-                     f"--format=%h{GIT_SEP}%ad{GIT_SEP}%an{GIT_SEP}%s", "--", rel], timeout=60)
-    rows = [line.split(GIT_SEP) for line in result.out.splitlines() if line.count(GIT_SEP) == 3]
-    return pd.DataFrame(rows, columns=["versija", "laiks", "autors", "apraksts"])
-
-
-def git_show(vm, rev: str, rel: str) -> str:
-    result = vm.run(["git", "show", f"{rev}:{rel}"], timeout=60)
-    if not result.ok:
-        raise VMError(f"Versiju {rev} nevar nolasīt: {result.err}")
-    return result.out
-
-
-def diff_html(old: str, new: str, old_label: str, new_label: str) -> str:
-    """Divu versiju salīdzinājums blakus (tikai mainītās vietas ar 3 rindu kontekstu)."""
-    if old == new:
-        return "<p>Versijas ir vienādas.</p>"
-    table = difflib.HtmlDiff(tabsize=4).make_table(  # garās rindas lauž pārlūks (styles.css)
-        old.splitlines(), new.splitlines(), html.escape(old_label), html.escape(new_label),
-        context=True, numlines=3)
-    return f'<div class="diff-wrap">{table}</div>'
 
 
 def update_vm_code(vm, author: str) -> tuple[list[str], BackupResult | None]:

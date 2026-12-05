@@ -1,6 +1,7 @@
 // Koda redaktors (CodeMirror 5) Shiny lapā.
 // Python puse sūta ziņu "cm_set" ar {id, text, readOnly}; redaktors tiek izveidots pirmajā reizē.
-// Rediģējot satura izmaiņas tiek nodotas Shiny ievadei <id>_text (izmantos 4. posmā).
+// Rediģējot satura izmaiņas tiek nodotas Shiny ievadei <id>_text.
+// Ziņa "cm_mark" {id, line} iekrāso sintakses kļūdas rindu (line=null — noņem).
 (function () {
   const editors = {};
 
@@ -25,6 +26,19 @@
     cm.getWrapperElement().classList.toggle("cm-editable", msg.readOnly === false);
     cm.clearHistory();
     setTimeout(() => cm.refresh(), 50);  // ja redaktors bija paslēptā cilnē
+  });
+
+  const marked = {};
+  Shiny.addCustomMessageHandler("cm_mark", function (msg) {
+    const cm = getEditor(msg.id);
+    if (!cm) return;
+    if (marked[msg.id]) cm.removeLineClass(marked[msg.id], "background", "cm-error-line");
+    marked[msg.id] = null;
+    if (msg.line) {
+      marked[msg.id] = cm.addLineClass(msg.line - 1, "background", "cm-error-line");
+      cm.scrollIntoView({ line: msg.line - 1, ch: 0 }, 100);
+      cm.setCursor({ line: msg.line - 1, ch: 0 });
+    }
   });
 
   // Pārslēdzot cilnes, redaktoram jāpārzīmē sevi, citādi tas paliek tukšs

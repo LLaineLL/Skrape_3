@@ -16,6 +16,9 @@
 /* Koda redaktors */
 .code-editor .CodeMirror { height: 32rem; border: 1px solid #dee2e6; font-size: .85rem; }
 .code-editor .CodeMirror:not(.cm-editable) { background: #fafafa; }
+.code-editor .CodeMirror.cm-editable { border-color: #0d6efd; }
+.code-editor .cm-error-line { background: #f8d7da; }
+.trace-box { white-space: pre-wrap; font-size: .8rem; background: #f8f9fa; padding: .5rem; }
 
 /* Versiju salīdzinājums (difflib.HtmlDiff) */
 .diff-wrap { overflow: auto; max-height: 34rem; font-size: .8rem; }

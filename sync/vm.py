@@ -47,6 +47,8 @@ def secret_key_text(value: str) -> str:
         return Path(value).expanduser().read_text(encoding="utf-8")
     if "BEGIN" in value:
         return value.replace("\\n", "\n") + "\n"
+    if "\\" in value or value.startswith(("~", ".")) or value.count("/") > 1:  # izskatās pēc ceļa
+        raise VMError(f"SSH atslēgas fails nav atrasts: {value}")
     try:
         return base64.b64decode(value).decode("utf-8")
     except ValueError as e:

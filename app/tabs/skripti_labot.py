@@ -1,0 +1,241 @@
+"""Cilnes „Skripti” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
+
+Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā → koda izmaiņu un likmju
+apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.
+"""
+import asyncio
+
+import pandas as pd
+from shiny import reactive, render, ui
+
+import script_edit
+import script_test
+import vm_files
+import vm_git
+from scrapers.base import load_banks
+from scrapers.models import PRODUCTS, SEGMENTS
+from sync.vm import VMError
+from vm_files import ConflictError
+from .common import Ctx, call, show_backup
+
+BANKS = "config/banks.csv"
+
+
+def edit_buttons():
+    return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
+                  ui.input_action_button("new_script", "Jauns skripts", class_="btn-outline-primary btn-sm"),
+                  class_="d-flex gap-2 mb-2")
+
+
+def new_script_modal():
+    return ui.modal(
+        ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
+        ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS)),
+                          ui.input_select("new_segment", "Segments", choices=list(SEGMENTS)),
+                          ui.input_text("new_country", "Valsts", value="LV"), col_widths=[4, 5, 3]),
+        ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods)", width="100%"),
+        ui.input_text("new_url", "Saite uz likmju lapu", width="100%"),
+        ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", width="100%"),
+        ui.p("Skripts tiek izveidots no veidnes; uz VM tas kopā ar jauno banks.csv rindu nonāks tikai pēc "
+             "veiksmīga testa un apstiprināšanas.", class_="status-muted"),
+        title="Jauns skripts",
+        footer=ui.div(ui.modal_button("Atcelt"),
+                      ui.input_action_button("create_new", "Izveidot", class_="btn-primary")),
+    )
+
+
+def edit_server(input, session, ctx: Ctx, current: reactive.Value, content, editing: reactive.Value,
+                editor_id: str):
+    """editing — None vai {rel, name, base, original, banks_df, banks, new_row}."""
+    last_test = reactive.Value(None)  # {rel, text, result, diff}
+    conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
+
+    def start(state: dict) -> None:
+        last_test.set(None)
+        conflict.set("")
+        editing.set(state)
+
+    def read_banks():
+        data = call(vm_files.read_file, ctx.vm, BANKS)
+        return (data, script_edit.read_banks(data[0])) if data else (None, None)
+
+    @reactive.effect
+    @reactive.event(input.edit)
+    def _edit():
+        rel, data = current(), content()
+        if editing() or not rel or not data:
+            ui.notification_show("Vispirms izvēlies skriptu sarakstā" if not editing()
+                                 else "Labošana jau notiek", type="warning")
+            return
+        banks, df = read_banks()
+        if banks:
+            start({"rel": rel, "name": rel.removeprefix("scrapers/")[:-3], "base": data[1],
+                   "original": data[0], "banks_df": df, "banks": banks, "new_row": False})
+
+    @reactive.effect
+    @reactive.event(input.new_script)
+    def _ask_new():
+        if editing():
+            ui.notification_show("Vispirms pabeidz vai atcel pašreizējo labošanu", type="warning")
+        elif ctx.vm:
+            ui.modal_show(new_script_modal())
+
+    @reactive.effect
+    @reactive.event(input.create_new)
+    def _create_new():
+        try:
+            name = script_edit.script_name(input.new_bank(), input.new_product())
+            text = script_edit.new_script_text(input.new_bank(), input.new_product(), input.new_paveids())
+        except ValueError as e:
+            ui.notification_show(str(e), type="error")
+            return
+        if name in (call(vm_files.bank_scripts, ctx.vm) or []):
+            ui.notification_show(f"Skripts {name}.py VM jau ir — izvēlies to sarakstā un spied „Labot”",
+                                 type="error", duration=10)
+            return
+        banks, df = read_banks()
+        if not banks:
+            return
+        row = {"regcode": input.new_regcode().strip(), "url": input.new_url().strip(),
+               "segments": input.new_segment(), "valsts": input.new_country().strip().upper(),
+               "produkts": input.new_product(), "skripts": name}
+        df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+        error = vm_files.validate_text(load_banks, script_edit.banks_text(df))
+        if error:
+            ui.notification_show(error, type="error", duration=12)
+            return
+        ui.modal_remove()
+        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "",
+               "banks_df": df, "banks": banks, "new_row": True, "start": text})
+
+    @reactive.effect
+    @reactive.event(input.cancel_edit)
+    def _cancel():
+        editing.set(None)
+        last_test.set(None)
+
+    @render.ui
+    def edit_panel():
+        ed = editing()
+        if not ed:
+            return None
+        rows = script_edit.test_rows(ed["banks_df"], ed["name"])
+        choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
+        note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
+                "Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu (cilne „Bankas”)."
+                if not choices else "")
+        return ui.div(
+            ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
+            ui.p(note, class_="status-muted") if note else None,
+            ui.div(ui.input_task_button("run_test", "Pārbaudīt un testēt", label_busy="Testē…"),
+                   ui.input_action_button("cancel_edit", "Atcelt labošanu", class_="btn-outline-secondary"),
+                   class_="d-flex gap-2"),
+            ui.output_ui("test_out"),
+            class_="mt-3")
+
+    @ui.bind_task_button(button_id="run_test")
+    @reactive.extended_task
+    async def test_task(rel, text, files, script, entry, diff):
+        try:
+            result = await asyncio.to_thread(script_test.run_test, files, script, entry)
+        except Exception as e:  # neparedzēta kļūda nedrīkst apturēt lietotni
+            result = script_test.TestResult(False, pd.DataFrame(), f"Testu neizdevās palaist: {e}")
+        return {"rel": rel, "text": text, "result": result, "diff": diff}
+
+    @reactive.effect
+    @reactive.event(input.run_test)
+    async def _run_test():
+        ed, text = editing(), input.editor_text() or ""
+        if not ed or not input.test_row():
+            ui.notification_show("Nav izvēlēta testa rinda", type="warning")
+            return
+        problem = script_test.syntax_error(text, ed["name"])
+        await session.send_custom_message("cm_mark", {"id": editor_id, "line": problem[0] if problem else None})
+        if problem:
+            last_test.set({"rel": ed["rel"], "text": text, "syntax": problem[1]})
+            return
+        row = ed["banks_df"].loc[int(input.test_row())]
+        files = call(script_test.collect_files, ctx.vm, row["skripts"], {ed["name"]: text})
+        if files is None:
+            return
+        last_test.set(None)
+        diff = (vm_git.diff_html(ed["original"], text, "VM versija", "labotā versija")
+                if text != ed["original"] else "")
+        test_task.invoke(ed["rel"], text, files, row["skripts"], script_edit.entry_from_row(row), diff)
+
+    @reactive.effect
+    def _store_result():
+        last_test.set(test_task.result())
+
+    @render.ui
+    def test_out():
+        t, ed = last_test(), editing()
+        if not t or not ed or t["rel"] != ed["rel"]:
+            return None
+        if "syntax" in t:
+            return ui.div(ui.strong("Sintakses kļūda: "), t["syntax"], class_="error-box mt-2")
+        res = t["result"]
+        head = (ui.p(f"Tests izdevās: {len(res.rates)} likmes, {res.seconds} s.", class_="status-ok mt-2")
+                if res.ok else ui.div(ui.strong("Tests neizdevās: "), res.error, class_="error-box mt-2"))
+        return ui.div(
+            head,
+            ui.pre(res.trace, class_="trace-box") if res.trace else None,
+            ui.tags.details(ui.tags.summary("Skripta izvade"), ui.pre(res.output, class_="trace-box"))
+            if res.output.strip() else None,
+            ui.output_data_frame("test_rates") if res.ok else None,
+            ui.h6("Koda izmaiņas", class_="mt-3"),
+            ui.HTML(t["diff"]) if t["diff"] else ui.p("Kods nav mainīts.", class_="status-muted"),
+            ui.div(ui.input_text("commit_msg", "Izmaiņu apraksts (commit)", width="100%",
+                                 placeholder="piem., mainīta tabulas atrašana"),
+                   ui.input_action_button("approve", "Apstiprināt un nosūtīt uz VM", class_="btn-primary"),
+                   class_="mt-3") if res.ok else None,
+            ui.output_ui("conflict_out"))
+
+    @render.data_frame
+    def test_rates():
+        t = last_test()
+        return render.DataGrid(t["result"].rates, width="100%") if t and "result" in t else None
+
+    @render.ui
+    def conflict_out():
+        return ui.div(ui.h6("Versija VM (pa kreisi) un tava versija (pa labi)"), ui.HTML(conflict()),
+                      class_="error-box mt-2") if conflict() else None
+
+    @reactive.effect
+    @reactive.event(input.approve)
+    def _approve():
+        ed, t, text = editing(), last_test(), input.editor_text() or ""
+        if not ed or not t or t["rel"] != ed["rel"] or "result" not in t or not t["result"].ok:
+            ui.notification_show("Vispirms skriptam jāiziet tests", type="warning")
+            return
+        if t["text"] != text:
+            ui.notification_show("Kods mainīts pēc testa — notestē vēlreiz", type="warning")
+            return
+        message = input.commit_msg().strip()
+        if not message:
+            ui.notification_show("Ievadi izmaiņu aprakstu", type="warning")
+            return
+        problems = call(vm_files.product_problems, ctx.vm, ed["banks_df"], {ed["name"]: text})
+        if problems:
+            ui.notification_show(f"Nevar nosūtīt: {problems}", type="error", duration=12)
+            return
+        files = {ed["rel"]: (text, ed["base"])}
+        if ed["new_row"]:
+            files[BANKS] = (script_edit.banks_text(ed["banks_df"]), ed["banks"][1])
+        try:
+            result = vm_files.save_files(ctx.vm, files, ctx.user(), f"{ed['name']}.py: {message}")
+        except ConflictError as e:  # lietotājs redz abas versijas
+            ui.notification_show(str(e), type="error", duration=None)
+            conflict.set(vm_git.diff_html(e.vm_text, files[e.rel][0], "VM versija", "tava versija"))
+            return
+        except (VMError, OSError) as e:
+            ui.notification_show(str(e), type="error", duration=12)
+            return
+        if result:
+            ui.notification_show(f"{ed['name']}.py nosūtīts uz VM" + (f" (commit {result.commit})"
+                                 if result.commit else " (izmaiņu nebija)"), type="message")
+            show_backup(result.backup)
+            editing.set(None)
+            last_test.set(None)
+            current.set(ed["rel"])
+            ctx.bump()

@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / "app"))
 import analytics  # noqa: E402
 import vm_data  # noqa: E402
 import vm_files  # noqa: E402
+import vm_git  # noqa: E402
 from runner.history import save_run  # noqa: E402
 from scrapers.base import load_banks  # noqa: E402
 from scrapers.models import EntryResult, Rate  # noqa: E402
@@ -108,13 +110,13 @@ def test_history_show_and_restore(vm):
     rel = "scrapers/citadele_krajkonts.py"
     original, checksum = vm_files.read_file(vm, rel)
     vm_files.save_files(vm, {rel: (original + "# labots\n", checksum)}, "Laine", "labojums")
-    log = vm_files.git_log(vm, rel)
+    log = vm_git.git_log(vm, rel)
     assert list(log["apraksts"]) == ["labojums", "sākums"]
     old_version = log.iloc[1]["versija"]
-    assert vm_files.git_show(vm, old_version, rel) == original
-    assert "labots" in vm_files.diff_html(original, original + "# labots\n", "a", "b")
+    assert vm_git.git_show(vm, old_version, rel) == original
+    assert "labots" in vm_git.diff_html(original, original + "# labots\n", "a", "b")
     _, current = vm_files.read_file(vm, rel)
-    vm_files.save_files(vm, {rel: (vm_files.git_show(vm, old_version, rel), current)}, "Laine", "atjaunota")
+    vm_files.save_files(vm, {rel: (vm_git.git_show(vm, old_version, rel), current)}, "Laine", "atjaunota")
     assert vm.read_text(rel) == original
 
 
@@ -145,6 +147,19 @@ def test_validate_banks_text():
     bad = "regcode,url,segments,valsts,produkts,skripts\n1,https://x,Citi,LV,noguldījums,a\n"
     assert "segments" in vm_files.validate_text(load_banks, bad)
     assert vm_files.validate_text(load_banks, (ROOT / "config" / "banks.csv").read_text(encoding="utf-8")) == ""
+
+
+def test_product_problems(vm):
+    banks = vm_data.read_banks(vm)
+    assert vm_files.product_problems(vm, banks) == ""  # esošās rindas ir pareizas
+    bigbank = {"regcode": "40103200513", "url": "https://www.bigbank.lv/privatpersonam/noguldijumi/",
+               "segments": "Mājsaimniecība", "valsts": "LV", "produkts": "noguldījums"}
+    wrong = pd.concat([banks, pd.DataFrame([{**bigbank, "skripts": "citadele_krajkonts"}])], ignore_index=True)
+    assert "7. rinda: skripts citadele_krajkonts.py paredzēts produktam „krājkonts”" in vm_files.product_problems(vm, wrong)
+    helper = pd.concat([banks, pd.DataFrame([{**bigbank, "skripts": "swedbank_common"}])], ignore_index=True)
+    assert "nav konstantes PRODUCT" in vm_files.product_problems(vm, helper)
+    missing = pd.concat([banks, pd.DataFrame([{**bigbank, "skripts": "bigbank_noguldijums"}])], ignore_index=True)
+    assert "VM nav atrasts" in vm_files.product_problems(vm, missing)
 
 
 def test_start_run_arguments(vm):

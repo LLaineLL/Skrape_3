@@ -57,7 +57,8 @@ def tab_server(input, output, session, ctx: Ctx):
         if result:
             loaded.set(result)
             work.set(pd.read_csv(io.StringIO(result[0]), dtype=str, keep_default_na=False))
-        ui.update_selectize("skripts", choices=call(vm_files.bank_scripts, ctx.vm) or [])
+        scripts = [s for s in call(vm_files.bank_scripts, ctx.vm) or [] if not s.endswith("_common")]
+        ui.update_selectize("skripts", choices=scripts)
 
     def as_text(df: pd.DataFrame) -> str:
         return df.reindex(columns=BANKS_COLUMNS).to_csv(index=False, lineterminator="\n")
@@ -67,8 +68,15 @@ def tab_server(input, output, session, ctx: Ctx):
                 "valsts": input.valsts().strip().upper(), "produkts": input.produkts(),
                 "skripts": input.skripts()}
 
-    def set_work(df: pd.DataFrame) -> None:
+    def check(df: pd.DataFrame) -> str:
+        """Faila formāts (kā skrāpētājam) un vai skripts paredzēts rindas produktam."""
         error = vm_files.validate_text(load_banks, as_text(df))
+        if not error and ctx.vm:
+            error = call(vm_files.product_problems, ctx.vm, df) or ""
+        return error
+
+    def set_work(df: pd.DataFrame) -> None:
+        error = check(df)
         if error:
             ui.notification_show(f"Rinda netika saglabāta: {error}", type="error", duration=10)
         else:
@@ -138,9 +146,9 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.event(input.send)
     def _send():
         text, message = as_text(work()), input.message().strip()
-        error = vm_files.validate_text(load_banks, text)
+        error = check(work())
         if error or not message:
-            ui.notification_show(error or "Ievadi izmaiņu aprakstu", type="error")
+            ui.notification_show(error or "Ievadi izmaiņu aprakstu", type="error", duration=12)
             return
         result = call(vm_files.save_files, ctx.vm, {FILE: (text, loaded()[1])}, ctx.user(),
                       f"banks.csv: {message}")
