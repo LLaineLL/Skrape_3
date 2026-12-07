@@ -19,7 +19,7 @@ EE_HH_DEP = BankEntry("EE", "https://www.c.ee", "Mājsaimniecība", "EE", "nogul
 
 EXPECTED_SHEETS = [
     "Latvijas majsaimn kraj", "Latvijas uznem", "Latvija majsaimn. term", "Baltija majsaimn",
-    "Krājkonti Uzņēmumi LV", "Noguldījumi Uzņēmumi ārpus LV", "Krājkonti Mājsaimn. ārpus LV",
+    "Info", "Krājkonti Uzņēmumi LV", "Noguldījumi Uzņēmumi ārpus LV", "Krājkonti Mājsaimn. ārpus LV",
     "Krājkonti Uzņēmumi ārpus LV",
 ]
 LV_TERM_HEADER = ["KREDITIESTADE", "1 month", "3 months", "6 months", "9 months", "12 months",
@@ -42,7 +42,8 @@ def workbook(tmp_path):
     results = [
         EntryResult(LV_HH_DEP, "Banka A", [rate(LV_HH_DEP, 3, 2.0), rate(LV_HH_DEP, 12, 2.5),
                                            rate(LV_HH_DEP, 2, 1.5)]),  # 2 mēn. LV lapā nav kolonnas
-        EntryResult(LV_BIZ_DEP, "Banka A", [rate(LV_BIZ_DEP, 1, 1.7), rate(LV_BIZ_DEP, 48, 2.6)]),
+        EntryResult(LV_BIZ_DEP, "Banka A", [rate(LV_BIZ_DEP, 1, 1.7, min_amount=500),
+                                            rate(LV_BIZ_DEP, 48, 2.6, min_amount=1000)]),
         EntryResult(LV_HH_SAV, "Banka A", [rate(LV_HH_SAV, None, 2.0, variant="Krājrīks")]),
         EntryResult(LV_BIZ_SAV, "Banka A", [rate(LV_BIZ_SAV, None, 0.5, min_amount=100)]),
         EntryResult(LT_HH_DEP, "b.lt", [rate(LT_HH_DEP, 2, 1.1), rate(LT_HH_DEP, 120, 3.0)]),
@@ -81,6 +82,43 @@ def test_baltic_sheet(workbook):
     ee, lt = values(ws, 2), values(ws, 3)  # sakārtots pēc valsts: EE, LT
     assert ee[:2] == ["c.ee", "EE"] and ee[-2:] == [2.9, 1]
     assert lt[:2] == ["b.lt", "LT"] and lt[3] == 1.1 and lt[-1] == 2
+
+
+def test_info_sheet(workbook):
+    ws = workbook[0]["Info"]
+    assert values(ws, 1) == ["VEIDS", "KREDITIESTADE", "MIN_SUMMA", "SAIKNE"]
+    assert [values(ws, r) for r in range(2, ws.max_row + 1)] == [
+        ["Latvijas majsaimn kraj", "Banka A", "Krājkonti", "https://a.lv/k"],
+        ["Latvijas uznem", "Banka A", 500, "https://a.lv/b"],      # mazākā min. summa
+        ["Latvija majsaimn. term", "Banka A", None, "https://a.lv"],  # min. summa lapā nav norādīta
+        ["Baltija majsaimn", "c.ee", "EE", "https://www.c.ee"],
+        ["Baltija majsaimn", "b.lt", "LT", "https://www.b.lt"],
+    ]
+
+
+def test_baltic_checkbox(tmp_path):
+    """Ķeksītis banks.csv kolonnā "baltija": LV rindu var iekļaut, ārzemju — izslēgt."""
+    lv = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums", True)
+    lt = BankEntry("LT", "https://www.b.lt", "Mājsaimniecība", "LT", "noguldījums", "b_noguldijums", False)
+    results = [EntryResult(lv, "Banka A", [rate(lv, 12, 2.5)]), EntryResult(lt, "b.lt", [rate(lt, 12, 3.0)])]
+    path = tmp_path / "likmes.xlsx"
+    build_excel(rates_frame(results), path, load_excel_terms(CONFIG_TERMS))
+    wb = load_workbook(path)
+    assert [r[:2] for r in wb["Baltija majsaimn"].iter_rows(min_row=2, values_only=True)] == [("Banka A", "LV")]
+    assert values(wb["Latvija majsaimn. term"], 2)[0] == "Banka A"  # LV lapā paliek
+    assert ["Baltija majsaimn", "Banka A", "LV", "https://a.lv"] in [
+        list(r) for r in wb["Info"].iter_rows(min_row=2, values_only=True)]
+
+
+def test_old_history_without_baltic_column(tmp_path):
+    """Vecā vēsture bez kolonnas "baltija": lapā „Baltija majsaimn” — ārpus LV rindas."""
+    lv = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums", True)
+    results = [EntryResult(lv, "Banka A", [rate(lv, 12, 2.5)]),
+               EntryResult(LT_HH_DEP, "b.lt", [rate(LT_HH_DEP, 12, 3.0)])]
+    path = tmp_path / "likmes.xlsx"
+    build_excel(rates_frame(results).drop(columns="baltija"), path, load_excel_terms(CONFIG_TERMS))
+    rows = list(load_workbook(path)["Baltija majsaimn"].iter_rows(min_row=2, values_only=True))
+    assert [r[:2] for r in rows] == [("b.lt", "LT")]
 
 
 def test_terms_outside_columns_are_warned(workbook):

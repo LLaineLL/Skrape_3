@@ -1,4 +1,4 @@
-"""Cilnes „Skripti” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
+"""Cilnes „Darbības ar skriptiem” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
 
 Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā → koda izmaiņu un likmju
 apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.
@@ -29,6 +29,7 @@ class EditApi:
     """Labošanas darbības, ko izmanto MI čats (skripti_mi.py) — tās pašas, ko pogas."""
     open_existing: Callable[..., None]
     open_new: Callable[..., str]
+    create_for_ai: Callable[[], str | None]  # logs „Jauns skripts” → ziņa MI čatam
     set_text: Callable[[str], Awaitable[None]]
     text: Callable[[], str]
     test: Callable[[], Awaitable[tuple]]
@@ -38,6 +39,7 @@ def edit_buttons():
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("new_script", "Jauns skripts", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm"),
+                  ui.input_action_button("delete_script", "Dzēst skriptu", class_="btn-outline-danger btn-sm"),
                   class_="d-flex gap-2 mb-2")
 
 
@@ -50,11 +52,14 @@ def new_script_modal():
         ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods)", width="100%"),
         ui.input_text("new_url", "Saite uz likmju lapu", width="100%"),
         ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", width="100%"),
-        ui.p("Skripts tiek izveidots no veidnes; uz VM tas kopā ar jauno banks.csv rindu nonāks tikai pēc "
-             "veiksmīga testa un apstiprināšanas.", class_="status-muted"),
+        ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
+             "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
+             "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
         title="Jauns skripts",
         footer=ui.div(ui.modal_button("Atcelt"),
-                      ui.input_action_button("create_new", "Izveidot", class_="btn-primary")),
+                      ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
+                      ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary"),
+                      class_="d-flex gap-2"),
     )
 
 
@@ -99,10 +104,9 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
                "banks_df": df, "banks": banks, "new_row": False,
                "start": text if start_text is None else start_text})
 
-    def open_new(bank: str, product: str, paveids: str, row: dict) -> str:
+    def open_new(bank: str, product: str, row: dict) -> str:
         busy_error()
         name = script_edit.script_name(bank, product)
-        text = script_edit.new_script_text(bank, product, paveids)
         if name in vm_files.bank_scripts(ctx.vm):
             raise ValueError(f"Skripts {name}.py VM jau ir — to var labot, nevis veidot no jauna")
         banks, df = read_banks()
@@ -112,7 +116,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if error:
             raise ValueError(error)
         start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "",
-               "banks_df": df, "banks": banks, "new_row": True, "start": text})
+               "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.NEW_SCRIPT_TEXT})
         return name
 
     async def set_text(text: str) -> None:
@@ -178,17 +182,29 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         elif ctx.vm:
             ui.modal_show(new_script_modal())
 
+    def create_from_form(for_ai: bool) -> str | None:
+        """Izveido skriptu no loga „Jauns skripts”. for_ai — atgriež ziņu MI čatam."""
+        product, paveids = input.new_product(), input.new_paveids().strip()
+        row = {"regcode": input.new_regcode().strip(), "url": input.new_url().strip(),
+               "segments": input.new_segment(), "valsts": input.new_country().strip().upper()}
+        if for_ai and not paveids:
+            ui.notification_show("Ievadi paveidu — MI jāzina, kuru paveidu skrāpēt", type="warning")
+            return None
+        try:
+            name = open_new(input.new_bank(), product, row)
+        except (ValueError, VMError, OSError) as e:
+            ui.notification_show(str(e), type="error", duration=12)
+            return None
+        ui.modal_remove()
+        return script_edit.ai_request(name, product, paveids, row) if for_ai else name
+
+    def create_for_ai() -> str | None:
+        return create_from_form(True)
+
     @reactive.effect
     @reactive.event(input.create_new)
     def _create_new():
-        row = {"regcode": input.new_regcode().strip(), "url": input.new_url().strip(),
-               "segments": input.new_segment(), "valsts": input.new_country().strip().upper()}
-        try:
-            open_new(input.new_bank(), input.new_product(), input.new_paveids(), row)
-        except (ValueError, VMError, OSError) as e:
-            ui.notification_show(str(e), type="error", duration=12)
-            return
-        ui.modal_remove()
+        create_from_form(False)
 
     @reactive.effect
     @reactive.event(input.cancel_edit)
@@ -204,7 +220,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
         note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
-                "Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu (cilne „Bankas”)."
+                "Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu (cilne „Skriptu pārvaldība”)."
                 if not choices else "")
         return ui.div(
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
@@ -315,4 +331,4 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             current.set(ed["rel"])
             ctx.bump()
 
-    return EditApi(open_existing, open_new, set_text, editor_text, test_now)
+    return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now)

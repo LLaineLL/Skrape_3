@@ -67,6 +67,25 @@ def test_load_banks(tmp_path):
     assert e.segment == "Uzņēmums" and e.script == "a_noguldijums"
 
 
+def test_load_banks_baltic_column(tmp_path):
+    p = tmp_path / "banks.csv"
+    p.write_text("regcode,url,segments,valsts,produkts,skripts,baltija\n"
+                 "1,https://a.lv,Mājsaimniecība,LV,noguldījums,a_noguldijums,jā\n"
+                 "LT,https://b.lt,Mājsaimniecība,LT,noguldījums,b_noguldijums,nē\n"
+                 "EE,https://c.ee,Mājsaimniecība,EE,noguldījums,c_noguldijums,\n", encoding="utf-8")
+    lv, lt, ee = load_banks(p)
+    assert (lv.in_baltic, lt.in_baltic, ee.in_baltic) == (True, False, True)  # tukšs — ārpus LV
+
+
+@pytest.mark.parametrize("line", ["1,https://a.lv,Mājsaimniecība,LV,noguldījums,a,varbūt",
+                                  "1,https://a.lv,Mājsaimniecība,LV,krājkonts,a,jā"])
+def test_load_banks_bad_baltic(tmp_path, line):
+    p = tmp_path / "banks.csv"
+    p.write_text(f"regcode,url,segments,valsts,produkts,skripts,baltija\n{line}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="baltija"):
+        load_banks(p)
+
+
 def test_load_banks_bad_value(tmp_path):
     p = tmp_path / "banks.csv"
     p.write_text("regcode,url,segments,valsts,produkts,skripts\n"

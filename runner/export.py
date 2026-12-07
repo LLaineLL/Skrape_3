@@ -1,7 +1,8 @@
-"""Excel fails likmes_GGGG-MM-DD.xlsx: 8 lapas (sk. AGENTS.md „Rezultāts — Excel fails”).
+"""Excel fails likmes_GGGG-MM-DD.xlsx: 9 lapas (sk. AGENTS.md „Rezultāts — Excel fails”).
 
 Ievade — vēstures likmju tabula (history.rates_frame), lai Excel var izveidot arī no vēstures CSV.
-Lapu 1–4 nosaukumi un kolonnas ir lietotāja noteikti — tos nemainīt (arī bez garumzīmēm).
+Lapu 1–5 nosaukumi un kolonnas ir lietotāja noteikti — tos nemainīt (arī bez garumzīmēm).
+5. lapa „Info” apraksta lapu 1–4 rindas: min. summa un skrāpētā saite.
 Lapu 2–4 termiņu kolonnas ir failā config/excel_termini.csv, ko lietotājs labo bez koda izmaiņām.
 """
 import csv
@@ -20,6 +21,10 @@ BANK_HEADER = "KREDITIESTADE"
 OLD_HEADER = ["Banka", "Min. summa", "Maks. summa"]
 TERMS_FILE = "excel_termini.csv"
 MAX_TERM_MONTHS = 600
+INFO_TITLE = "Info"
+INFO_HEADER = ["VEIDS", BANK_HEADER, "MIN_SUMMA", "SAIKNE"]
+INFO_POSITION = 4        # Info ir 5. lapa (pēc lapām 1–4)
+INFO_SAVINGS = "Krājkonti"
 
 
 @dataclass(frozen=True)
@@ -27,7 +32,7 @@ class Sheet:
     title: str
     product: str
     segment: str
-    home: bool            # True — LV, False — ārpus LV
+    home: bool | None     # True — LV, False — ārpus LV, None — pēc banks.csv kolonnas "baltija"
     layout: str           # "named_savings" | "fixed_terms" | "baltic" | "deposit" | "savings"
 
 
@@ -35,7 +40,7 @@ SHEETS = [
     Sheet("Latvijas majsaimn kraj", PRODUCT_SAVINGS, SEGMENT_HOUSEHOLDS, True, "named_savings"),
     Sheet("Latvijas uznem", PRODUCT_DEPOSIT, SEGMENT_BUSINESS, True, "fixed_terms"),
     Sheet("Latvija majsaimn. term", PRODUCT_DEPOSIT, SEGMENT_HOUSEHOLDS, True, "fixed_terms"),
-    Sheet("Baltija majsaimn", PRODUCT_DEPOSIT, SEGMENT_HOUSEHOLDS, False, "baltic"),
+    Sheet("Baltija majsaimn", PRODUCT_DEPOSIT, SEGMENT_HOUSEHOLDS, None, "baltic"),
     Sheet("Krājkonti Uzņēmumi LV", PRODUCT_SAVINGS, SEGMENT_BUSINESS, True, "savings"),
     Sheet("Noguldījumi Uzņēmumi ārpus LV", PRODUCT_DEPOSIT, SEGMENT_BUSINESS, False, "deposit"),
     Sheet("Krājkonti Mājsaimn. ārpus LV", PRODUCT_SAVINGS, SEGMENT_HOUSEHOLDS, False, "savings"),
@@ -130,6 +135,47 @@ def _sheet_rows(sheet: Sheet, df: pd.DataFrame, terms: tuple[int, ...],
     return OLD_HEADER + ["Likme"], rows
 
 
+def _groups(sheet: Sheet, df: pd.DataFrame):
+    """Lapas rindu grupas tādā pašā secībā kā _sheet_rows (lapai Info)."""
+    keys = ["valsts", "banka"] if sheet.layout == "baltic" else ["banka"]
+    return (group for _, group in df.groupby(keys, sort=True))
+
+
+def _info_rows(sheet: Sheet, df: pd.DataFrame) -> list[list]:
+    """Lapas Info rindas vienai no lapām 1–4: VEIDS, KREDITIESTADE, MIN_SUMMA, SAIKNE."""
+    rows = []
+    for group in _groups(sheet, df):
+        if sheet.layout == "named_savings":
+            amount = INFO_SAVINGS
+        elif sheet.layout == "baltic":
+            amount = group["valsts"].iloc[0]
+        else:
+            amount = _amounts(group)[0]
+        links = ", ".join(dict.fromkeys(group["saite"].dropna()))
+        rows.append([sheet.title, group["banka"].iloc[0], amount, links])
+    return rows
+
+
+def _select(sheet: Sheet, rates: pd.DataFrame) -> pd.DataFrame:
+    """Lapas likmes; lapā „Baltija majsaimn” — rindas, kas banks.csv atzīmētas kolonnā "baltija"."""
+    part = rates[(rates["produkts"] == sheet.product) & (rates["segments"] == sheet.segment)]
+    abroad = part["valsts"] != HOME_COUNTRY
+    if sheet.home is not None:
+        return part[abroad != sheet.home]
+    if "baltija" not in part:  # vecs vēstures fails — tāpat kā agrāk: ārpus LV
+        return part[abroad]
+    flag = part["baltija"]
+    return part[flag.eq("jā") | (flag.isna() & abroad)]
+
+
+def _write(wb: Workbook, title: str, header: list, rows: list[list]) -> None:
+    ws = wb.create_sheet(title)
+    ws.append(header)
+    for row in rows:
+        ws.append(row)
+    _format(ws, header, rows)
+
+
 def _format(ws, header: list, rows: list[list]) -> None:
     for cell in ws[1]:
         cell.font = Font(bold=True)
@@ -147,16 +193,15 @@ def build_excel(rates: pd.DataFrame, path: Path, terms: dict[str, tuple[int, ...
     warnings: list[str] = []
     wb = Workbook()
     wb.remove(wb.active)
-    is_lv = rates["valsts"] == HOME_COUNTRY
-    for sheet in SHEETS:
-        part = rates[(rates["produkts"] == sheet.product) & (rates["segments"] == sheet.segment)
-                     & (is_lv == sheet.home)]
+    info: list[list] = []
+    for n, sheet in enumerate(SHEETS):
+        if n == INFO_POSITION:
+            _write(wb, INFO_TITLE, INFO_HEADER, info)
+        part = _select(sheet, rates)
         header, rows = _sheet_rows(sheet, part, terms.get(sheet.title, ()), warnings)
-        ws = wb.create_sheet(sheet.title)
-        ws.append(header)
-        for row in rows:
-            ws.append(row)
-        _format(ws, header, rows)
+        _write(wb, sheet.title, header, rows)
+        if n < INFO_POSITION:
+            info += _info_rows(sheet, part)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)

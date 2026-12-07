@@ -21,6 +21,7 @@ from scrapers.base import load_banks  # noqa: E402
 from scrapers.models import EntryResult, Rate  # noqa: E402
 from sync import backup  # noqa: E402
 from sync.vm import secret_key_text  # noqa: E402
+from tabs.bankas import check_cell  # noqa: E402
 from tests.fake_vm import FakeVM  # noqa: E402
 
 
@@ -183,3 +184,46 @@ def test_secret_key_text(tmp_path):
     assert secret_key_text(str(key_file)) == pem + "\n"
     assert secret_key_text(pem.replace("\n", "\\n")) == pem + "\n"
     assert secret_key_text(base64.b64encode(pem.encode()).decode()) == pem
+
+
+@pytest.mark.parametrize("column, value, expected", [
+    ("valsts", " lt ", "LT"), ("segments", "Uzņēmums", "Uzņēmums"), ("baltija", "", ""),
+    ("skripts", "a_noguldijums", "a_noguldijums"), ("url", "https://a.lv", "https://a.lv"),
+])
+def test_check_cell_ok(column, value, expected):
+    """Tabulas šūnas pārbaude cilnē „Skriptu pārvaldība”: derīga vērtība tiek normalizēta."""
+    assert check_cell(column, value, ["a_noguldijums"]) == expected
+
+
+@pytest.mark.parametrize("column, value", [
+    ("segments", "Firma"), ("produkts", "kredīts"), ("valsts", "LAT"), ("url", "a.lv"),
+    ("skripts", "nav_tada"), ("baltija", "varbūt"), ("regcode", " "),
+])
+def test_check_cell_rejects(column, value):
+    with pytest.raises(ValueError):
+        check_cell(column, value, ["a_noguldijums"])
+
+
+def test_delete_script_rules_and_commit(vm, monkeypatch):
+    """„Dzēst skriptu”: palīgfailu, ko importē, un kopīgos moduļus nedrīkst; dzēšana = viens commit,
+    kurā dzēsts skripts un banks.csv rindas, kas to izmanto."""
+    monkeypatch.setattr(vm_files, "backup_now", lambda *a: None)
+    assert "importē" in vm_files.delete_problem(vm, "swedbank_common")
+    assert "nav bankas skripts" in vm_files.delete_problem(vm, "base")
+    assert vm_files.delete_problem(vm, "citadele_krajkonts") == ""
+    rel = "scrapers/citadele_krajkonts.py"
+    rows, banks_checksum = vm_files.script_rows(vm, "citadele_krajkonts")
+    assert list(rows.index) == [6]  # 6. rinda failā
+    _, checksum = vm_files.read_file(vm, rel)
+    with pytest.raises(vm_files.ConflictError):  # skripts mainījies kopš nolasīšanas
+        vm_files.delete_script(vm, rel, "nepareiza", banks_checksum, "Tests", "dzēsts")
+    with pytest.raises(vm_files.ConflictError):  # banks.csv mainījies kopš apstiprinājuma
+        vm_files.delete_script(vm, rel, checksum, "nepareiza", "Tests", "dzēsts")
+    before = len(load_banks(vm.root / "config" / "banks.csv"))
+    result = vm_files.delete_script(vm, rel, checksum, banks_checksum, "Tests", "citadele_krajkonts.py: dzēsts")
+    assert result.commit and not (vm.root / rel).exists()
+    banks = load_banks(vm.root / "config" / "banks.csv")
+    assert len(banks) == before - 1 and all(e.script != "citadele_krajkonts" for e in banks)
+    changed = git(vm.root, "show", "--name-only", "--format=", "HEAD").split()
+    assert sorted(changed) == ["config/banks.csv", rel]  # abi vienā commit
+    assert git(vm.root, "status", "--porcelain") == ""

@@ -10,7 +10,7 @@ import pandas as pd
 from scrapers.models import EntryResult
 
 RATE_COLUMNS = ["banka", "regcode", "valsts", "segments", "produkts", "paveids", "valūta",
-                "termiņš_mēn", "likme", "min_summa", "maks_summa", "spēkā_no", "saite"]
+                "termiņš_mēn", "likme", "min_summa", "maks_summa", "spēkā_no", "saite", "baltija"]
 STATUS_COLUMNS = ["banka", "regcode", "valsts", "segments", "produkts", "skripts", "saite",
                   "statuss", "likmju_skaits", "kļūda"]
 TIME_FORMAT = "%Y-%m-%d_%H-%M-%S"
@@ -25,6 +25,7 @@ def rates_frame(results: list[EntryResult]) -> pd.DataFrame:
             "valūta": r.currency, "termiņš_mēn": r.term_months, "likme": r.rate,
             "min_summa": r.min_amount, "maks_summa": r.max_amount,
             "spēkā_no": r.valid_from, "saite": r.url,
+            "baltija": "jā" if res.entry.in_baltic else "nē",  # vai iekļauta lapā „Baltija majsaimn”
         }
         for res in results for r in res.rates
     ]

@@ -198,3 +198,16 @@ class VMClient:
 
     def write_text(self, rel: str, text: str) -> None:
         self.write_bytes(rel, text.encode("utf-8"))
+
+    def remove(self, rel: str) -> None:
+        """Dzēš failu (tikai rakstāmajās mapēs); vēsturē tas paliek VM Git."""
+        if not rel.startswith(WRITABLE):
+            raise VMError(f"VM drīkst dzēst tikai {', '.join(WRITABLE)}: {rel}")
+        with self._lock:
+            try:
+                self._sftp_client().remove(self._path(rel))
+            except FileNotFoundError:
+                raise
+            except (OSError, paramiko.SSHException) as e:
+                self.close()
+                raise VMError(f"Neizdevās dzēst {rel} VM: {e}") from e

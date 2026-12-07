@@ -33,11 +33,11 @@ PLOTLY_DIR = Path(tempfile.mkdtemp(prefix="likmes_plotly_"))
 (PLOTLY_DIR / "plotly.min.js").write_text(plotly.offline.get_plotlyjs(), encoding="utf-8")
 
 TABS = [  # (cilnes nosaukums, modulis, id)
+    ("Darbības ar skriptiem", skripti, "skripti"),
     ("Pārskats", parskats, "parskats"),
     ("Analītika", analitika, "analitika"),
     ("Faili", faili, "faili"),
-    ("Skripti", skripti, "skripti"),
-    ("Bankas", bankas, "bankas"),
+    ("Skriptu pārvaldība", bankas, "bankas"),
     ("Excel termiņi", termini, "termini"),
     ("Iestatījumi", iestatijumi, "iestatijumi"),
 ]

@@ -1,4 +1,4 @@
-"""MI čats cilnē „Skripti” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
+"""MI čats cilnē „Darbības ar skriptiem” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
 
 MI strādā ar to pašu redaktoru un testu kā lietotājs. Uz VM skriptu nosūta tikai lietotājs
 ar pogu „Apstiprināt un nosūtīt uz VM” — MI rīkiem šādas iespējas nav.
@@ -9,6 +9,7 @@ import functools
 from shiny import reactive, render, ui
 
 import llm
+import script_edit
 import tools
 import vm_data
 from .common import Ctx
@@ -46,8 +47,10 @@ uzkrājumu konts.
 
 Darba gaita:
 1. Esošam skriptam: read_script, vm_errors (kļūdas teksts), fetch_page(saite).
-   Jaunam skriptam: ja trūkst informācijas (saite, produkts, segments, valsts, regcode, paveids,
-   bankas īsais nosaukums), pajautā lietotājam; tad new_script, tad fetch_page.
+   Jaunam skriptam: ja lietotājs saka, ka skripts jau izveidots un atvērts redaktorā, new_script
+   neizsauc — uzreiz fetch_page. Citādi, ja trūkst informācijas (saite, produkts, segments, valsts,
+   regcode, paveids, bankas īsais nosaukums), pajautā lietotājam; tad new_script, tad fetch_page.
+   Jauns skripts redaktorā ir tukšs — uzraksti to pēc zemāk dotā parauga.
 2. Uzraksti visu skriptu un izsauc write_script ar pilnu tekstu (nevis daļu).
 3. Izsauc test_script. Ja tests neizdodas, izlabo un mēģini vēlreiz (ne vairāk kā 3 reizes).
 4. Beigās īsi pastāsti, kas mainīts un cik likmju atrasts, un aicini lietotāju apskatīt rezultātu
@@ -56,12 +59,12 @@ Nekad neizdomā likmes — tām jānāk no lapas. Neapej pieteikšanos vai aizsa
 """
 
 
-def chat_sidebar():
-    return ui.sidebar(
+def chat_card():
+    return ui.card(
+        ui.card_header("MI asistents"),
         ui.output_ui("chat_status"),
-        ui.chat_ui("chat", placeholder="Raksti MI asistentam…", height="calc(100vh - 220px)",
-                   show_history=False, width="100%"),
-        title="MI asistents", position="right", width="36%", open="desktop")
+        ui.chat_ui("chat", placeholder="Raksti MI asistentam…", height="650px",
+                   show_history=False, width="100%"))
 
 
 def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value, editing: reactive.Value):
@@ -81,9 +84,17 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         @chat.on_user_submit
         async def _no_llm(user_input: str):
             await chat.append_message(f"MI nevar atbildēt: {problem or ctx.vm_error}")
+
+        @reactive.effect
+        @reactive.event(input.create_new_ai)
+        def _no_llm_create():
+            ui.notification_show(f"MI nav pieejams ({problem or ctx.vm_error}) — izmanto „Izveidot”",
+                                 type="warning", duration=10)
         return
 
-    client = llm.make_client(SYSTEM_PROMPT)
+    sample = script_edit.template_text()
+    client = llm.make_client(f"{SYSTEM_PROMPT}\nSkripta paraugs (scrapers/_veidne.py; aizvieto PRODUCT, "
+                             f"PAVEIDS, fetch un parse saturu):\n```python\n{sample}```\n")
 
     def tool(fn):
         """Kļūdu atgriež modelim kā tekstu, lai tas var labot savu pieprasījumu."""
@@ -131,13 +142,14 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     @tool
     def new_script(bank: str, product: str, segment: str, country: str, regcode: str, url: str,
                    variant: str) -> str:
-        """Izveido jaunu skriptu no veidnes un jaunu banks.csv rindu (vēl nenosūta uz VM).
+        """Izveido jaunu tukšu skriptu un jaunu banks.csv rindu (vēl nenosūta uz VM).
         bank — bankas īsais nosaukums, piem. luminor; product — noguldījums vai krājkonts;
         segment — Mājsaimniecība vai Uzņēmums; country — LV, LT, EE…; regcode — LV bankām reģ. nr.,
         ārzemju — valsts kods; url — likmju lapa; variant — paveids (PAVEIDS)."""
         row = {"regcode": regcode.strip(), "url": url.strip(), "segments": segment, "valsts": country.strip().upper()}
-        name = api.open_new(bank, product, variant, row)
-        return f"Izveidots {name}.py no veidnes un atvērts redaktorā. Tagad uzraksti skriptu ar write_script."
+        name = api.open_new(bank, product, row)
+        return (f"Izveidots tukšs {name}.py un atvērts redaktorā. Tagad uzraksti skriptu ar write_script "
+                f"(PAVEIDS = {variant!r}).")
 
     @tool
     async def write_script(name: str, text: str) -> str:
@@ -161,6 +173,13 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         return f"Sintakses kļūda: {problem}" if problem else tools.describe_test(result)
 
     chat = ui.Chat("chat", client=client, history=False, greeting=GREETING)
+
+    @reactive.effect
+    @reactive.event(input.create_new_ai)
+    def _create_with_ai():
+        message = api.create_for_ai()
+        if message:
+            chat.update_user_input(value=message, submit=True)
 
     @reactive.effect
     @reactive.event(input.fix_ai)

@@ -5,6 +5,7 @@ cita lietotāja izmaiņas, kas VM notikušas kopš faila nolasīšanas.
 """
 import ast
 import hashlib
+import io
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,6 +111,62 @@ def product_problems(vm, banks: pd.DataFrame, overrides: dict[str, str] | None =
             problems.append(f"{n}. rinda: skripts {row.skripts}.py paredzēts produktam „{product}”, "
                             f"bet rindā norādīts „{row.produkts}”")
     return "; ".join(problems)
+
+
+def _imports(source: str) -> set[str]:
+    """Bankas palīgfaili, ko skripts importē (`from .<nosaukums> import ...`)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    return {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module}
+
+
+BANKS_FILE = "config/banks.csv"
+
+
+def delete_problem(vm, name: str) -> str:
+    """Kāpēc skriptu nedrīkst dzēst ("" — drīkst): kopīgais modulis vai cits skripts to importē."""
+    if f"{name}.py" in COMMON_MODULES or name not in bank_scripts(vm):
+        return f"{name}.py nav bankas skripts — to dzēst nevar"
+    users = [s for s in bank_scripts(vm) if s != name and name in _imports(vm.read_text(f"scrapers/{s}.py"))]
+    if users:
+        return f"{name}.py importē {', '.join(u + '.py' for u in users)} — to dzēst nevar"
+    return ""
+
+
+def script_rows(vm, name: str) -> tuple[pd.DataFrame, str]:
+    """banks.csv rindas, kas izmanto skriptu (indekss = rindas nr. failā), un faila kontrolsumma."""
+    text, banks_checksum = read_file(vm, BANKS_FILE)
+    banks = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
+    banks.index = banks.index + 2  # 1. rinda ir galvene
+    return banks[banks["skripts"] == name], banks_checksum
+
+
+def delete_script(vm, rel: str, expected: str, banks_expected: str, author: str, message: str) -> SaveResult:
+    """Dzēš skriptu un banks.csv rindas, kas to izmanto, — viens commit VM, pēc tam rezerves kopija.
+
+    expected, banks_expected — skripta un banks.csv kontrolsummas brīdī, kad lietotājs redzēja apstiprinājumu.
+    """
+    if not author.strip():
+        raise VMError("Ievadi savu vārdu (augšā labajā stūrī) — tas būs commit autors")
+    name = rel.removeprefix("scrapers/").removesuffix(".py")
+    problem = delete_problem(vm, name)
+    if problem:
+        raise VMError(problem)
+    current = vm.read_bytes(rel)
+    if checksum(current) != expected:
+        raise ConflictError(rel, current.decode("utf-8-sig"))
+    text, banks_checksum = read_file(vm, BANKS_FILE)
+    if banks_checksum != banks_expected:
+        raise ConflictError(BANKS_FILE, text)
+    banks = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
+    keep = banks[banks["skripts"] != name]
+    if len(keep) != len(banks):
+        vm.write_text(BANKS_FILE, keep.to_csv(index=False, lineterminator="\n"))
+    vm.remove(rel)
+    commit_id = commit(vm, author, message)
+    return SaveResult(commit_id, backup_now(vm, author, message) if commit_id else None)
 
 
 def validate_text(loader: Callable[[Path], object], text: str) -> str:

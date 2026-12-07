@@ -34,6 +34,11 @@ class FakeVM:
     def write_text(self, rel: str, text: str) -> None:
         self.write_bytes(rel, text.encode("utf-8"))
 
+    def remove(self, rel: str) -> None:
+        if not rel.startswith(WRITABLE):
+            raise VMError(f"Nedrīkst dzēst {rel}")
+        self._p(rel).unlink()
+
     def run(self, argv: list[str], timeout: int = 120) -> CmdResult:
         if argv[0] == "pgrep":
             return CmdResult(1, "", "")

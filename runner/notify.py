@@ -50,7 +50,7 @@ def body_text(results: list[EntryResult], started: datetime, excel_name: str | N
         parts.append(f"Excel fails netika izveidots: {excel_error}")
     elif any(not r.ok for r in results):
         parts.append("Excel fails netika izveidots, jo ne visām bankām izdevās. "
-                     "Lietotnē pieejams pēdējais veiksmīgais fails; kļūdas var labot sadaļā „Skripti”.")
+                     "Lietotnē pieejams pēdējais veiksmīgais fails; kļūdas var labot sadaļā „Darbības ar skriptiem”.")
     if warnings:
         parts += ["", "Brīdinājumi:", *(f"  ! {w}" for w in warnings)]
     return "\n".join(parts)

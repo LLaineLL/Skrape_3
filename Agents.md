@@ -1,5 +1,7 @@
 # Projekta instrukcijas — banku likmju skrāpētājs
 
+**Ja nesaproti, vai šaubies, nemini, bet prasi man!**
+
 Saistītie faili (jāievēro vienmēr):
 - `SINONIMI.md` — terminu sinonīmi, kas jāņem vērā, atpazīstot likmju nosaukumus.
 - `DATU_FORMATS.md` — likmju datu formāta noteikumi (klienta segmenti, produkti, termiņi mēnešos, summas); jāievēro visos skrāpēšanas rezultātos.
@@ -74,13 +76,19 @@ Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Go
 4. Azure VM aizpilda `.env` (SMTP). Posit vides mainīgajos nomaina `VM_HOST`, `VM_SSH_KEY` un rezerves kopijai `BACKUP_REPO_URL` (GitLab), `BACKUP_SSH_KEY` (jaunais GitLab deploy key).
 5. Pārbauda: skriptu un vēstures failu skaits sakrīt, palaidiens, e-pasts un rezerves kopijas push no Posit izdodas. Tikai tad Azure VM iestata cron grafiku. Google VM dzēš tikai ar lietotāja atļauju, un veco GitHub deploy key atsauc.
 
-## Sadaļa „Skripti” saskarnē
-Posit vidē skripti tiek glabāti tikai lietotnes darba laikā. Lietotne tos nolasa no VM un rāda sadaļā „Skripti”:
-- **Saraksts:** visi banku skripti (`<banka>_<produkts>.py`, `<banka>_common.py`), katram `banks.csv` rindas, kas to izmanto, un pēdējā VM palaidiena statuss.
+## Sadaļa „Darbības ar skriptiem” saskarnē
+Šī ir lietotnes **pirmā** cilne. Posit vidē skripti tiek glabāti tikai lietotnes darba laikā. Lietotne tos nolasa no VM un rāda sadaļā „Darbības ar skriptiem”.
+
+Izkārtojums: augšā skriptu saraksts pa visu platumu; zem tā blakus — pa kreisi skripta redaktors (cilnes „Saturs” un „Vēsture”), pa labi MI asistenta logs.
+- **Saraksts:** visi banku skripti (`<banka>_<produkts>.py`, `<banka>_common.py`), katram `banks.csv` rindas, kas to izmanto, un pēdējā VM palaidiena statuss. Rindas fons: zaļš — statuss „izdevās”, sarkans — „kļūda”, pārējām bez krāsas.
 - **Apskate:** skripta saturs koda redaktorā (krāsu izcelšana, rindu numuri), tikai lasīšanai, kamēr lietotājs nav nospiedis „Labot”.
 - **Vēsture:** VM vietējā Git izmaiņu saraksts (kas, kad, apraksts), divu versiju salīdzinājums un poga „Atjaunot šo versiju”.
 - **Labošana ar roku:** pēc „Labot” redaktors kļūst rediģējams (tiek izveidota bloķēšanas atzīme, sk. „Divi lietotāji”). Labojumi iet caur to pašu ceļu kā MI labojumi: **tests Posit vidē → koda izmaiņu un noskrāpēto likmju apskate → „Apstiprināt” → nosūtīšana uz VM** (commit VM, pēc tam Posit lietotne nosūta rezerves kopiju uz rezerves repozitoriju). Lietotājs var jebkurā brīdī pārslēgties uz MI čatu, un čats saņem pašreizējo, vēl nenosūtīto redaktora saturu.
-- **Jauns skripts:** poga „Jauns skripts” prasa banku, produktu un saiti, izveido skriptu no veidnes `scrapers/_veidne.py` (ar `PRODUCT`, `PAVEIDS`, `fetch`, `parse`) un piedāvā to aizpildīt ar roku vai ar MI. Pēc veiksmīga testa un apstiprinājuma uz VM tiek nosūtīts skripts un jaunā `banks.csv` rinda vienā commit.
+- **Dzēšana:** poga „Dzēst skriptu” dzēš izvēlēto skriptu no VM **kopā ar visām `banks.csv` rindām, kas to izmanto** (cilne „Skriptu pārvaldība”). Apstiprinājuma logā redzamas dzēšamās rindas, un var ierakstīt iemeslu. Skriptu nevar dzēst, ja to importē cits skripts (piem., `<banka>_common.py`); kopīgos moduļus (`base.py`, `models.py`, `_veidne.py`) dzēst nevar. Skripta un rindu dzēšana ir viens commit VM (ar autoru), pēc tam tiek nosūtīta rezerves kopija; tiek pārbaudītas abu failu kontrolsummas (ne skripts, ne `banks.csv` nav mainījies kopš apstiprinājuma loga). Skripta saturs paliek VM Git vēsturē un rezerves kopijas vēsturē.
+- **Jauns skripts:** poga „Jauns skripts” atver logu, kurā lietotājs ievada `banks.csv` rindas informāciju (bankas īsais nosaukums, produkts, segments, valsts, regcode, saite) un paveidu. Jaunais skripts redaktorā pēc noklusējuma ir tukšs — tikai rinda `# Lūdzu ieraksti Python skriptu šeit!`. Logā ir divas pogas:
+  - „Izveidot” — lietotājs raksta skriptu pats;
+  - „Izveidot ar MI” — tiek izveidots tas pats tukšais skripts, un loga informācija automātiski tiek nosūtīta MI čatam ar lūgumu uzrakstīt un notestēt skriptu.
+  Veidne `scrapers/_veidne.py` (ar `PRODUCT`, `PAVEIDS`, `fetch`, `parse`) redaktorā netiek ievietota; to MI saņem kā skripta uzbūves paraugu. Pēc veiksmīga testa un apstiprinājuma uz VM tiek nosūtīts skripts un jaunā `banks.csv` rinda vienā commit.
 - Koda redaktors ir JavaScript komponents (piemēram, CodeMirror), kas iegults Shiny lapā bez ārējiem pakalpojumiem. Pirms testa lietotne pārbauda Python sintaksi un parāda kļūdas rindu.
 
 ## Divi lietotāji
@@ -99,7 +107,7 @@ Programmu lieto divi cilvēki, tāpēc viens skripts nedrīkst tikt labots vienl
 7. Tikai pēc veiksmīga testa un lietotāja pogas „Apstiprināt” skripts tiek nosūtīts uz VM (ar rezerves kopiju un commit).
 8. Lietotājs var no lietotnes palaist atkārtotu skrāpēšanu VM (vienai bankai vai visām), negaidot nākamo nedēļu.
 
-Skriptu var labot arī ar roku (bez MI) sadaļā „Skripti”. Šādam labojumam ir tās pašas prasības: tests, apstiprinājums un nosūtīšana uz VM.
+Skriptu var labot arī ar roku (bez MI) sadaļā „Darbības ar skriptiem”. Šādam labojumam ir tās pašas prasības: tests, apstiprinājums un nosūtīšana uz VM.
 
 ## MI lietojums
 - Čats ir Shiny lietotnē (`shiny` `ui.Chat` + `chatlas`). Pakalpojumu izvēlas `.env`:
@@ -120,13 +128,14 @@ Skriptu var labot arī ar roku (bez MI) sadaļā „Skripti”. Šādam labojuma
 - Pārbaudīts (2026-11-20): Posit Connect Cloud vidē Playwright un Chromium darbojas, swedbank.lv atvērās ~9 s.
 
 ## Banku saraksts
-Banku saraksts ir failā `config/banks.csv`. Galvenā kopija ir VM; to labo Shiny lietotnē. Kolonnas:
+Banku saraksts ir failā `config/banks.csv`. Galvenā kopija ir VM; to labo Shiny lietotnes cilnē „Skriptu pārvaldība” — rediģējamā tabulā kā Excel lapā: dubultklikšķis uz šūnas labo vērtību (nepareizu vērtību uzreiz atraida ar paskaidrojumu), „Pievienot rindu” pievieno tukšu rindu, „Dzēst izvēlētās rindas” dzēš izvēlētās. Izmaiņas uz VM nonāk tikai ar „Nosūtīt uz VM” (pirms tam pārbauda visu failu). Kolonnas:
 - `regcode` — Latvijas bankām reģistrācijas numurs, pēc kura juridisko nosaukumu programma iegūst no Uzņēmumu reģistra (data.gov.lv API); ārzemju bankām reģistrācijas numura vietā raksta valsts kodu (piemēram, `LT`), un bankas nosaukumu nosaka no saites domēna (piemēram, `swedbank.lt`);
 - `url` — saite uz lapu ar likmju tabulu;
 - `segments` — `Mājsaimniecība` vai `Uzņēmums`;
 - `valsts` — valsts divu burtu kods, piemēram, `LV`, `LT`, `EE`;
 - `produkts` — `noguldījums` vai `krājkonts`;
-- `skripts` — skrāpēšanas skripta nosaukums bez `.py` mapē `scrapers/` (piemēram, `citadele_krajkonts`).
+- `skripts` — skrāpēšanas skripta nosaukums bez `.py` mapē `scrapers/` (piemēram, `citadele_krajkonts`);
+- `baltija` — `jā` / `nē`: vai šīs rindas likmes iekļaut Excel lapā `Baltija majsaimn`. Lietotājs to ieraksta tabulas šūnā sadaļā „Skriptu pārvaldība”. `jā` atļauts tikai mājsaimniecību noguldījumiem (arī LV bankām). Ja vērtība ir tukša vai kolonnas nav (vecs fails), iekļauj ārpus LV mājsaimniecību noguldījumus.
 
 Viena rinda = viena saite + viens produkts + viens skripts. Viena banka var būt vairākās rindās (dažādi produkti vai segmenti); viens skripts var tikt izmantots vairākās rindās (piemēram, tas pats noguldījumu skripts mājsaimniecību un uzņēmumu lapai).
 
@@ -157,20 +166,21 @@ Excel failu izveido **tikai tad, ja skrāpēšana izdevusies visām bankām**. J
 
 Faila nosaukums: `likmes_GGGG-MM-DD.xlsx` (skrāpēšanas datums).
 
-Katrs produkts katram segmentam un valstij ir **atsevišķā lapā** (8 lapas; nosaukumi ≤ 31 zīme — Excel ierobežojums). Lapu secība failā:
+Katrs produkts katram segmentam un valstij ir **atsevišķā lapā**, un 5. lapa `Info` apraksta lapas 1–4 (9 lapas; nosaukumi ≤ 31 zīme — Excel ierobežojums). Lapu secība failā:
 
 | # | Lapa | Produkts | Segments | Valsts |
 |---|---|---|---|---|
 | 1 | `Latvijas majsaimn kraj` | krājkonts | Mājsaimniecība | LV |
 | 2 | `Latvijas uznem` | noguldījums | Uzņēmums | LV |
 | 3 | `Latvija majsaimn. term` | noguldījums | Mājsaimniecība | LV |
-| 4 | `Baltija majsaimn` | noguldījums | Mājsaimniecība | ārpus LV |
-| 5 | `Krājkonti Uzņēmumi LV` | krājkonts | Uzņēmums | LV |
-| 6 | `Noguldījumi Uzņēmumi ārpus LV` | noguldījums | Uzņēmums | ārpus LV |
-| 7 | `Krājkonti Mājsaimn. ārpus LV` | krājkonts | Mājsaimniecība | ārpus LV |
-| 8 | `Krājkonti Uzņēmumi ārpus LV` | krājkonts | Uzņēmums | ārpus LV |
+| 4 | `Baltija majsaimn` | noguldījums | Mājsaimniecība | `banks.csv` rindas ar `baltija` = `jā` (jebkura valsts) |
+| 5 | `Info` | lapu 1–4 apraksts | — | — |
+| 6 | `Krājkonti Uzņēmumi LV` | krājkonts | Uzņēmums | LV |
+| 7 | `Noguldījumi Uzņēmumi ārpus LV` | noguldījums | Uzņēmums | ārpus LV |
+| 8 | `Krājkonti Mājsaimn. ārpus LV` | krājkonts | Mājsaimniecība | ārpus LV |
+| 9 | `Krājkonti Uzņēmumi ārpus LV` | krājkonts | Uzņēmums | ārpus LV |
 
-Lapu 1–4 un to kolonnu nosaukumi jāraksta **precīzi kā šeit** (bez garumzīmēm, ar angļu termiņu nosaukumiem) — tā ir lietotāja prasība un izņēmums no garumzīmju noteikuma.
+Lapu 1–5 un to kolonnu nosaukumi jāraksta **precīzi kā šeit** (bez garumzīmēm, ar angļu termiņu nosaukumiem) — tā ir lietotāja prasība un izņēmums no garumzīmju noteikuma.
 
 **1. `Latvijas majsaimn kraj`** — kolonnas `KREDITIESTADE | Nosaukums | Procentu likme`: bankas nosaukums, produkta nosaukums (skripta `PAVEIDS`, piem., `Krājrīks`), likme.
 
@@ -180,6 +190,13 @@ Lapu 1–4 un to kolonnu nosaukumi jāraksta **precīzi kā šeit** (bez garumz�
 **4. `Baltija majsaimn`** — kolonnas (sākotnējie termiņi):
 `KREDITIESTADE | Valsts | 1 month | 2 months | … | 12 months | 18 months | 24 months | 36 months | 60 months | Index`
 — `Valsts` ir valsts kods no `banks.csv`; `Index` ir rindas kārtas numurs (1, 2, 3, …). Rindas sakārtotas pēc valsts un bankas nosaukuma.
+— Lapā ir tikai tās mājsaimniecību noguldījumu rindas, kurām lietotājs `banks.csv` kolonnā `baltija` atzīmējis `jā` (sadaļā „Skriptu pārvaldība”). Tā var iekļaut arī LV bankas; tās paliek arī lapā 3.
+
+**5. `Info`** — kolonnas `VEIDS | KREDITIESTADE | MIN_SUMMA | SAIKNE`; viena rinda katrai lapu 1–4 rindai (tikai lapās 1–4 iekļautās bankas), lapu secībā:
+- `VEIDS` — lapas nosaukums: `Latvijas majsaimn kraj`, `Latvijas uznem`, `Latvija majsaimn. term` vai `Baltija majsaimn`;
+- `KREDITIESTADE` — bankas nosaukums (kā attiecīgajā lapā);
+- `MIN_SUMMA` — noguldījumiem (lapas 2–3) minimālā noguldījuma summa (skaitlis; ja termiņiem tā atšķiras — mazākā; ja lapā nav norādīta — tukšs); krājkontiem (lapa 1) teksts `Krājkonti`; lapai `Baltija majsaimn` — valsts kods;
+- `SAIKNE` — skrāpētā saite (`banks.csv` `url`).
 
 Lapās 2–4:
 - termiņu kolonnas nosaka fails `config/excel_termini.csv` (sk. „Excel termiņu kolonnas”), nevis kods; kolonnu nosaukums: `1 month`, pārējiem `<N> months`, augošā secībā;
@@ -187,11 +204,11 @@ Lapās 2–4:
 - ja bankai ir termiņš, kura failā nav, tas Excel failā netiek iekļauts (vēsturē paliek), un žurnālā un e-pastā ir brīdinājums ar ieteikumu to pievienot;
 - ja `excel_termini.csv` ir kļūdains, Excel netiek izveidots (vēsture tiek saglabāta), un e-pastā ir kļūdas teksts.
 
-**5.–8. lapa** (iepriekšējais formāts):
+**6.–9. lapa** (iepriekšējais formāts):
 - noguldījumu lapa: `Banka | Min. summa | Maks. summa | 1 | 3 | 6 | 12 | …` — kolonnās visi termiņi mēnešos, kas sastopami kaut vienai bankai šajā lapā, augošā secībā;
 - krājkontu lapas: `Banka | Min. summa | Maks. summa | Likme`.
 
-Visās lapās: šūnā ir likme procentos (skaitlis, piemēram, `2.75`); ja bankai šāda termiņa nav, šūna ir tukša; viena rinda = viena banka (katrs skripts atgriež tikai vienu paveidu). Lapas bez datiem tiek izveidotas ar galveni un tukšām rindām, lai faila struktūra vienmēr būtu vienāda.
+Visās likmju lapās: šūnā ir likme procentos (skaitlis, piemēram, `2.75`); ja bankai šāda termiņa nav, šūna ir tukša; viena rinda = viena banka (katrs skripts atgriež tikai vienu paveidu). Lapas bez datiem tiek izveidotas ar galveni un tukšām rindām, lai faila struktūra vienmēr būtu vienāda.
 
 ## Excel termiņu kolonnas
 Lapu 2–4 termiņu kolonnas ir failā `config/excel_termini.csv` (UTF-8, atdalītājs komats):
@@ -207,7 +224,7 @@ Baltija majsaimn,1;2;3;4;5;6;7;8;9;10;11;12;18;24;36;60
 
 ## Vēsture
 Katrs palaidiens saglabā VM mapē `data/vesture/` divus CSV failus, kuru nosaukumā ir palaišanas datums un laiks:
-- `likmes_GGGG-MM-DD_HH-MM-SS.csv` — visas noskrāpētās likmes (arī tad, ja kādai bankai neizdevās);
+- `likmes_GGGG-MM-DD_HH-MM-SS.csv` — visas noskrāpētās likmes (arī tad, ja kādai bankai neizdevās); kolonna `baltija` (`jā`/`nē`) saglabā, vai rinda bija atzīmēta lapai `Baltija majsaimn`, lai Excel var izveidot arī no vēstures;
 - `statuss_GGGG-MM-DD_HH-MM-SS.csv` — katras `banks.csv` rindas statuss (izdevās / kļūda + kļūdas teksts).
 
 CSV: UTF-8 ar BOM, atdalītājs komats, decimālais punkts. **Vienīgā pastāvīgā vēsture ir VM.** Posit failu sistēma ir pagaidu, tāpēc Shiny lietotne vēsturi nolasa no VM caur SFTP un glabā tikai pagaidu kešā. Testa palaišanas vēsturē neieraksta.
@@ -248,7 +265,7 @@ Galvenie Posit vides mainīgie: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API
 
 Ieteicamā mapju struktūra (programmas repozitorijā):
 ```
-scrapers/                # base.py, models.py, _veidne.py (jauna skripta veidne); sākotnējie <banka>_<produkts>.py
+scrapers/                # base.py, models.py, _veidne.py (skripta uzbūves paraugs MI); sākotnējie <banka>_<produkts>.py
 scrapers/esosie/         # lietotāja sākotnējie skripti — tikai salīdzināšanai, netiek palaisti
 config/banks.csv         # sākotnējais banku saraksts (pēc tam galvenā kopija VM)
 config/excel_termini.csv # Excel lapu 2–4 termiņu kolonnas (pēc tam galvenā kopija VM)
@@ -285,7 +302,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 13. Lietotājs redz katras bankas pēdējā VM palaidiena statusu un kļūdu tekstus.
 14. Lietotājs redz pilnu banku un saišu sarakstu un var pievienot, labot un dzēst bankas (izmaiņas tiek nosūtītas uz VM ar commit).
 30. Lietotājs var pievienot un noņemt Excel lapu 2–4 termiņu kolonnas (`config/excel_termini.csv`); pirms nosūtīšanas uz VM saraksts tiek pārbaudīts, izmaiņa tiek nosūtīta ar commit.
-15. Lietotājs var lejupielādēt pēdējo veiksmīgo Excel failu (8 lapas, termiņi mēnešos kā kolonnas) vai CSV.
+15. Lietotājs var lejupielādēt pēdējo veiksmīgo Excel failu (9 lapas, ieskaitot `Info`; termiņi mēnešos kā kolonnas) vai CSV.
 16. Analītikas sadaļa parāda, kuras likmes ir mainījušās salīdzinājumā ar iepriekšējo palaidienu (tabula + Plotly grafiks).
 17. Lietotājs var notestēt vienas bankas skriptu Posit vidē un redzēt rezultātu (bez ierakstīšanas vēsturē).
 18. Lietotājs var no saskarnes palaist atkārtotu skrāpēšanu VM (vienai bankai vai visām) un redzēt tās statusu.
@@ -299,8 +316,8 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 24. MI pakalpojumu (Claude / Open WebUI) maina tikai ar vides mainīgajiem, bez koda izmaiņām.
 26. Divi lietotāji nevar vienlaikus labot vienu skriptu, `banks.csv` vai `excel_termini.csv`: darbojas bloķēšanas atzīme (ar automātisku beigšanos) un kontrolsummas pārbaude pirms nosūtīšanas (sk. „Divi lietotāji”).
 
-**Sadaļa „Skripti”**
-27. Lietotājs redz visu banku skriptu sarakstu ar statusu, var apskatīt skripta saturu koda redaktorā un redzēt tā izmaiņu vēsturi ar divu versiju salīdzinājumu un atjaunošanu.
+**Sadaļa „Darbības ar skriptiem”**
+27. Lietotājs redz visu banku skriptu sarakstu ar statusu, var apskatīt skripta saturu koda redaktorā un redzēt tā izmaiņu vēsturi ar divu versiju salīdzinājumu un atjaunošanu, kā arī dzēst skriptu kopā ar tā `banks.csv` rindām (ar commit un rezerves kopiju).
 28. Lietotājs var labot skriptu ar roku koda redaktorā; labojums tiek nosūtīts uz VM tikai pēc sintakses pārbaudes, veiksmīga testa Posit vidē un apstiprinājuma.
 29. Lietotājs var izveidot jaunu skriptu no veidnes (ar roku vai ar MI) un kopā ar to pievienot `banks.csv` rindu.
 

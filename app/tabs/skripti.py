@@ -1,4 +1,4 @@
-"""Cilne „Skripti”: saraksts ar statusu, saturs redaktorā, Git vēsture, salīdzinājums, atjaunošana (27.).
+"""Cilne „Darbības ar skriptiem”: saraksts ar statusu, saturs redaktorā, Git vēsture, salīdzinājums, atjaunošana (27.).
 
 Labošana ar roku, tests un jauns skripts — modulī skripti_labot.py (17., 28., 29.).
 """
@@ -9,6 +9,8 @@ import vm_files
 import vm_git
 from . import skripti_labot, skripti_mi
 from .common import Ctx, call, need_vm, show_backup
+
+STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da"}  # saraksta rindu fons: zaļš / sarkans
 
 
 @module.ui
@@ -27,14 +29,12 @@ def tab_ui():
                      ui.output_ui("diff")),
         id="viewer",
     )
-    main = ui.layout_columns(
-        ui.card(ui.card_header("Banku skripti VM"), ui.output_ui("no_vm"),
-                ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
-                ui.output_data_frame("scripts")),
-        viewer,
-        col_widths=[4, 8],
-    )
-    return ui.layout_sidebar(skripti_mi.chat_sidebar(), main, fillable=False)
+    # Augšā saraksts pa visu platumu, zem tā blakus redaktors un MI logs
+    scripts_card = ui.card(ui.card_header("Banku skripti VM"), ui.output_ui("no_vm"),
+                           ui.div(ui.input_action_button("reload", "Pārlādēt",
+                                                         class_="btn-outline-secondary btn-sm")),
+                           ui.output_data_frame("scripts"))
+    return ui.div(scripts_card, ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]))
 
 
 @module.server
@@ -43,6 +43,7 @@ def tab_server(input, output, session, ctx: Ctx):
     diff_html = reactive.Value("")
     current = reactive.Value(None)  # izvēlētais skripts paliek izvēlēts arī pēc saraksta pārlādes
     editing = reactive.Value(None)  # labošanas stāvoklis (sk. skripti_labot.edit_server)
+    delete_banks = reactive.Value("")  # banks.csv kontrolsumma, kad parādīts dzēšanas apstiprinājums
 
     @reactive.calc
     def overview():
@@ -103,9 +104,12 @@ def tab_server(input, output, session, ctx: Ctx):
         df = overview()
         if df is None:
             return None
-        errors = [i for i, s in enumerate(df["statuss"]) if s == "kļūda"]
-        styles = [{"rows": errors, "style": {"background-color": "#fdecea"}}] if errors else None
-        return render.DataGrid(df, selection_mode="row", width="100%", styles=styles)
+        styles = []
+        for status, color in STATUS_COLORS.items():
+            rows = [i for i, s in enumerate(df["statuss"]) if s == status]
+            if rows:
+                styles.append({"rows": rows, "style": {"background-color": color}})
+        return render.DataGrid(df, selection_mode="row", width="100%", styles=styles or None)
 
     @render.ui
     def file_info():
@@ -166,6 +170,62 @@ def tab_server(input, output, session, ctx: Ctx):
             footer=ui.div(ui.modal_button("Atcelt"),
                           ui.input_action_button("confirm_restore", "Atjaunot", class_="btn-danger")),
         ))
+
+    @reactive.effect
+    @reactive.event(input.delete_script)
+    def _ask_delete():
+        rel = selected_rel()
+        if not rel:
+            ui.notification_show("Vispirms izvēlies skriptu sarakstā", type="warning")
+            return
+        if editing():
+            ui.notification_show("Vispirms apstiprini vai atcel labošanu", type="warning")
+            return
+        name = rel.removeprefix("scrapers/")
+        problem = call(vm_files.delete_problem, ctx.vm, name.removesuffix(".py"))
+        if problem is None:
+            return
+        if problem:
+            ui.notification_show(f"Nevar dzēst: {problem}", type="error", duration=12)
+            return
+        found = call(vm_files.script_rows, ctx.vm, name.removesuffix(".py"))
+        if found is None:
+            return
+        rows, banks_checksum = found
+        delete_banks.set(banks_checksum)
+        row_list = (ui.div(ui.strong("Tiks dzēstas arī banks.csv rindas (cilne „Skriptu pārvaldība”):"),
+                           ui.tags.ul(*[ui.tags.li(f"{n}. rinda: {r['url']} ({r['segments']}, {r['produkts']})")
+                                        for n, r in rows.iterrows()]))
+                    if not rows.empty else ui.p("banks.csv rindu, kas izmanto šo skriptu, nav.", class_="status-muted"))
+        ui.modal_show(ui.modal(
+            ui.p(f"Dzēst skriptu {name} no VM? Tiks izveidots viens commit, un tiks nosūtīta rezerves kopija. "
+                 "Skripta saturs paliks VM Git vēsturē un rezerves kopijas vēsturē."),
+            row_list,
+            ui.input_text("delete_reason", "Iemesls (commit aprakstam)", width="100%",
+                          placeholder="piem., banka vairs netiek skrāpēta"),
+            title="Dzēst skriptu",
+            footer=ui.div(ui.modal_button("Atcelt"),
+                          ui.input_action_button("confirm_delete", "Dzēst", class_="btn-danger")),
+        ))
+
+    @reactive.effect
+    @reactive.event(input.confirm_delete)
+    def _delete():
+        rel, now = selected_rel(), content()
+        if not rel or now is None:
+            ui.modal_remove()
+            return
+        name = rel.removeprefix("scrapers/")
+        reason = input.delete_reason().strip()
+        result = call(vm_files.delete_script, ctx.vm, rel, now[1], delete_banks(), ctx.user(),
+                      f"{name}: dzēsts skripts un tā banks.csv rindas" + (f" ({reason})" if reason else ""))
+        ui.modal_remove()
+        if result:
+            ui.notification_show(f"{name} dzēsts no VM" + (f" (commit {result.commit})" if result.commit else ""),
+                                 type="message")
+            show_backup(result.backup)
+            current.set(None)
+            ctx.bump()
 
     @reactive.effect
     @reactive.event(input.confirm_restore)

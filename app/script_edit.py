@@ -1,6 +1,5 @@
-"""Skripta labošanas palīgfunkcijas: jauns skripts no veidnes, testa rindas (28., 29. funkcija)."""
+"""Skripta labošanas palīgfunkcijas: jauns skripts, testa rindas (28., 29. funkcija)."""
 import io
-import json
 import re
 import unicodedata
 from pathlib import Path
@@ -11,7 +10,8 @@ from scrapers.base import BANKS_COLUMNS
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCT_SAVINGS
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = ROOT / "scrapers" / "_veidne.py"
+TEMPLATE = ROOT / "scrapers" / "_veidne.py"  # skripta uzbūves paraugs MI asistentam
+NEW_SCRIPT_TEXT = "# Lūdzu ieraksti Python skriptu šeit!\n"  # jauna skripta sākuma saturs redaktorā
 SUFFIX = {PRODUCT_DEPOSIT: "noguldijums", PRODUCT_SAVINGS: "krajkonts"}  # faila nosaukumā bez garumzīmēm
 
 
@@ -24,18 +24,16 @@ def script_name(bank: str, product: str) -> str:
     return f"{slug}_{SUFFIX[product]}"
 
 
-def new_script_text(bank: str, product: str, paveids: str, template: str | None = None) -> str:
-    """Veidnes teksts ar aizpildītu aprakstu, PRODUCT un PAVEIDS."""
-    if not paveids.strip():
-        raise ValueError("Ievadi paveida nosaukumu, piem., Termiņnoguldījums")
-    lines = (template or TEMPLATE.read_text(encoding="utf-8")).splitlines(keepends=True)
-    lines[0] = f'"""{bank.replace(chr(34), "")} — {product} (izveidots no veidnes scrapers/_veidne.py).\n'
-    for i, line in enumerate(lines):
-        if line.startswith("PRODUCT = "):
-            lines[i] = f"PRODUCT = {json.dumps(product, ensure_ascii=False)}\n"
-        elif line.startswith("PAVEIDS = "):
-            lines[i] = f"PAVEIDS = {json.dumps(paveids.strip(), ensure_ascii=False)}\n"
-    return "".join(lines)
+def template_text() -> str:
+    return TEMPLATE.read_text(encoding="utf-8")
+
+
+def ai_request(name: str, product: str, paveids: str, row: dict) -> str:
+    """Ziņa MI čatam: jaunā skripta informācija no loga „Jauns skripts”."""
+    return (f"Izveidoju jaunu tukšu skriptu {name}.py (tas jau atvērts redaktorā, banks.csv rinda pievienota). "
+            f"Produkts: {product}; paveids (PAVEIDS): {paveids}; segments: {row['segments']}; "
+            f"valsts: {row['valsts']}; regcode: {row['regcode']}; saite: {row['url']}. "
+            f"Lūdzu, atver lapu, uzraksti pilnu skriptu ar write_script (name={name}) un notestē to.")
 
 
 def read_banks(text: str) -> pd.DataFrame:

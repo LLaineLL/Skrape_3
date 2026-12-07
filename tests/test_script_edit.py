@@ -30,14 +30,19 @@ def test_script_name():
         script_edit.script_name("  ", "krājkonts")
 
 
-def test_new_script_from_template():
-    text = script_edit.new_script_text("Luminor", "krājkonts", 'Krājkonts "Plus"')
-    assert text.startswith('"""Luminor — krājkonts')
-    assert vm_files.script_product(text) == "krājkonts"
-    assert 'PAVEIDS = "Krājkonts \\"Plus\\""' in text
+def test_new_script_is_empty_comment():
+    text = script_edit.NEW_SCRIPT_TEXT
+    assert text.strip() == "# Lūdzu ieraksti Python skriptu šeit!"
     assert script_test.syntax_error(text, "x") is None
-    with pytest.raises(ValueError):
-        script_edit.new_script_text("Luminor", "krājkonts", " ")
+    assert vm_files.script_product(script_edit.template_text()) == "noguldījums"  # paraugs MI
+
+
+def test_ai_request_has_form_data():
+    row = {"regcode": "LT", "url": "https://www.b.lt", "segments": "Mājsaimniecība", "valsts": "LT"}
+    text = script_edit.ai_request("b_noguldijums", "noguldījums", "Termiņnoguldījums", row)
+    for part in ("b_noguldijums.py", "noguldījums", "Termiņnoguldījums", "Mājsaimniecība", "LT",
+                 "https://www.b.lt", "write_script"):
+        assert part in text
 
 
 def test_test_rows_for_script_and_helper():
@@ -59,5 +64,6 @@ def test_product_check_uses_unsent_script(tmp_path):
 
 def test_banks_text_roundtrip():
     text = script_edit.banks_text(BANKS)
-    assert text.splitlines()[0] == "regcode,url,segments,valsts,produkts,skripts"
-    assert script_edit.read_banks("﻿" + text).equals(BANKS)
+    assert text.splitlines()[0] == "regcode,url,segments,valsts,produkts,skripts,baltija"
+    # Rindām bez "baltija" vērtības kolonna paliek tukša (noklusējums, sk. BankEntry.in_baltic)
+    assert script_edit.read_banks("﻿" + text).equals(BANKS.assign(baltija=""))

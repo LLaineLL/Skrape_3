@@ -1,6 +1,6 @@
-regcode,url,segments,valsts,produkts,skripts
-40003074764,https://www.swedbank.lv/business/invest/stocks/all?language=LAT,Uzņēmums,LV,noguldījums,swedbank_noguldijums
-40003074764,https://www.swedbank.lv/private/investor/funds/my?language=LAT,Mājsaimniecība,LV,noguldījums,swedbank_noguldijums
-40003074764,https://www.swedbank.lv/private/investor/funds/easySaver?language=LAT,Mājsaimniecība,LV,krājkonts,swedbank_krajkonts
-40103303559,https://www.citadele.lv/lv/private/savings/rates/,Mājsaimniecība,LV,noguldījums,citadele_noguldijums
-40103303559,https://www.citadele.lv/lv/private/savings/rates/,Mājsaimniecība,LV,krājkonts,citadele_krajkonts
+regcode,url,segments,valsts,produkts,skripts,baltija
+40003074764,https://www.swedbank.lv/business/invest/stocks/all?language=LAT,Uzņēmums,LV,noguldījums,swedbank_noguldijums,nē
+40003074764,https://www.swedbank.lv/private/investor/funds/my?language=LAT,Mājsaimniecība,LV,noguldījums,swedbank_noguldijums,nē
+40003074764,https://www.swedbank.lv/private/investor/funds/easySaver?language=LAT,Mājsaimniecība,LV,krājkonts,swedbank_krajkonts,nē
+40103303559,https://www.citadele.lv/lv/private/savings/rates/,Mājsaimniecība,LV,noguldījums,citadele_noguldijums,nē
+40103303559,https://www.citadele.lv/lv/private/savings/rates/,Mājsaimniecība,LV,krājkonts,citadele_krajkonts,nē
