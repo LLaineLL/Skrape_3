@@ -73,17 +73,6 @@ def test_replace_locks_before_reading_status(base, monkeypatch):
     assert blocked
 
 
-def test_save_checks_checksum_and_exports_csv(base, monkeypatch):
-    monkeypatch.setattr("runner.git_sync.commit", lambda *a: "abc123")
-    conn = db.connect(base)
-    old_sum, text = db.checksum(conn), db.banks_csv(conn)
-    conn.close()
-    new_text = "\n".join(text.splitlines()[:-1]) + "\n"  # bez pēdējās rindas
-    assert db.save(base, new_text, old_sum, "Laine", "dzēsta rinda") == "COMMIT: abc123"
-    assert (base / "config" / "banks.csv").read_text(encoding="utf-8") == new_text
-    assert db.save(base, text, old_sum, "Kolēģis", "atpakaļ").startswith("KONFLIKTS\n" + new_text)
-
-
 OLD_CSV = ("regcode,url,segments,valsts,produkts,skripts,baltija\n"
            "1,https://a.lv,Mājsaimniecība,LV,noguldījums,a_noguldijums,jā\n"
            "LT,https://b.lt,Mājsaimniecība,LT,krājkonts,b_krajkonts,\n")

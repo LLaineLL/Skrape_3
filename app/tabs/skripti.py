@@ -11,8 +11,9 @@ import script_edit
 import vm_data
 import vm_files
 import vm_git
+import vm_locks
 from . import rinda, skripti_labot, skripti_mi
-from .common import Ctx, call, need_vm, show_backup
+from .common import Ctx, call, locked_call, need_vm, show_backup
 
 STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: zaļš / sarkans
                  bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
@@ -76,8 +77,9 @@ def tab_server(input, output, session, ctx: Ctx):
             sheets = vm_files.read_sheets(ctx.vm)[0]
         except (ValueError, FileNotFoundError) as e:
             sheets_error = str(e)
+        locks = call(vm_locks.list_locks, ctx.vm) or {}  # kurš pašlaik ko labo
         return {"table": found[0], "checksum": found[1], "scripts": names, "sheets": sheets,
-                "sheets_error": sheets_error, "latest": bank_rows.latest_rates(rates)}
+                "sheets_error": sheets_error, "latest": bank_rows.latest_rates(rates), "locks": locks}
 
     # Cilnes (lapas) un sarkanās cilnes; pārzīmē tikai tad, ja tās mainās, lai izvēle nepazūd
     tab_state = reactive.Value(None)
@@ -229,6 +231,11 @@ def tab_server(input, output, session, ctx: Ctx):
                         class_="status-error")
         if not rel:
             return ui.p("Izvēlies rindu tabulā vai spied „+ Jauna banka ar jaunu skriptu”.", class_="status-muted")
+        data = overview()
+        busy = vm_locks.other_holder(data["locks"], rel, ctx.user()) if data else ""
+        if busy:  # otrs lietotājs labo — šeit tikai apskate
+            return ui.div(f"{busy}. Tu vari to tikai skatīt; „Labot” būs pieejams, kad labošana būs pabeigta "
+                          "(vai pēc 60 min neaktivitātes). Spied „Pārlādēt”, lai pārbaudītu.", class_="error-box")
         return ui.p("Atvērts: ", ui.code(rel), " — tikai apskatei; lai labotu, spied „Labot”.",
                     class_="status-muted")
 
@@ -327,7 +334,7 @@ def tab_server(input, output, session, ctx: Ctx):
             return
         name = rel.removeprefix("scrapers/")
         reason = input.delete_reason().strip()
-        result = call(vm_files.delete_script, ctx.vm, rel, now[1], delete_banks(), ctx.user(),
+        result = locked_call(ctx, [rel, vm_locks.BANKS_OBJECT], vm_files.delete_script, ctx.vm, rel, now[1], delete_banks(), ctx.user(),
                       f"{name}: dzēsts skripts un tā banks.csv rindas" + (f" ({reason})" if reason else ""))
         ui.modal_remove()
         if result:
@@ -349,7 +356,7 @@ def tab_server(input, output, session, ctx: Ctx):
         if old is None:
             return
         name = rel.removeprefix("scrapers/")
-        result = call(vm_files.save_files, ctx.vm, {rel: (old, now[1])}, ctx.user(),
+        result = locked_call(ctx, [rel], vm_files.save_files, ctx.vm, {rel: (old, now[1])}, ctx.user(),
                       f"{name}: atjaunota versija {versions[0]}")
         if result:
             ui.notification_show(f"{name}: versija {versions[0]} atjaunota", type="message")

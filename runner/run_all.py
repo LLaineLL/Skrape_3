@@ -21,7 +21,6 @@ from scrapers.models import BankEntry, EntryResult
 
 from . import db
 from .export import build_excel
-from .sheets import SHEETS_FILE, load_sheets
 from .history import rates_frame, save_run
 from .notify import notify, summary_text
 from .registry import Registry
@@ -71,6 +70,7 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
 
     conn = db.connect(base)
     entries = db.read_entries(conn)
+    sheets = db.read_sheets(conn)  # Excel lapas — palaidiena sākumā (tāpat kā saraksts)
     conn.close()  # skrāpēšana var ilgt; statusu ieraksta ar jaunu savienojumu
     full_run = not regcodes and not scripts
     if regcodes:
@@ -93,7 +93,6 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
     if all_ok and full_run:
         xlsx = base / "output" / f"likmes_{started:%Y-%m-%d}.xlsx"
         try:
-            sheets = load_sheets(base / "config" / SHEETS_FILE)
             warnings = build_excel(rates_frame(results), xlsx, sheets)
             excel_name = xlsx.name
             log.info("Excel izveidots: %s", xlsx)

@@ -1,4 +1,4 @@
-"""Skripti un config/ faili VM: nolasīšana, Git vēsture, nosūtīšana ar commit un rezerves kopiju.
+"""Skripti, banku saraksts un Excel lapas VM: nolasīšana, nosūtīšana ar commit un rezerves kopiju.
 
 Funkcijas 11, 14, 19, 27, 30. Pirms rakstīšanas salīdzina kontrolsummu, lai nepārrakstītu
 cita lietotāja izmaiņas, kas VM notikušas kopš faila nolasīšanas.
@@ -6,6 +6,7 @@ cita lietotāja izmaiņas, kas VM notikušas kopš faila nolasīšanas.
 import ast
 import hashlib
 import io
+import json
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,12 +19,21 @@ from scrapers import models
 from scrapers.base import BANKS_COLUMNS
 from sync.backup import BackupResult, push_snapshot
 from sync.vm import VMError
+from vm_locks import list_locks
 
 COMMON_MODULES = ("__init__.py", "base.py", "models.py", "_veidne.py")  # atjaunina „Atjaunināt VM kodu”
 ROOT = Path(__file__).resolve().parents[1]
 SHEETS_PATH = f"config/{SHEETS_FILE}"
 
 last_backup: BackupResult | None = None  # rāda sadaļā „Iestatījumi”
+
+
+class BlockedError(VMError):
+    """Objektu pašlaik labo cits lietotājs (bloķēšanas atzīme VM)."""
+
+    def __init__(self, who: str, what: str = "Šo failu") -> None:
+        super().__init__(f"{what} pašlaik labo {who} — saglabāt nevar. Mēģini vēlāk vai sazinies ar {who}.")
+        self.who = who
 
 
 class ConflictError(Exception):
@@ -51,10 +61,18 @@ def read_file(vm, rel: str) -> tuple[str, str]:
     return data.decode("utf-8-sig"), checksum(data)
 
 
+def _with_checksum(result, what: str) -> tuple[str, str]:
+    """likmes-cmd izvade „KONTROLSUMMA: …\n<CSV>” → (CSV, kontrolsumma)."""
+    first, _, body = result.out.partition("\n")
+    if not result.ok or not first.startswith("KONTROLSUMMA:"):
+        raise VMError(f"Neizdevās nolasīt {what} no VM: {result.err or result.out}")
+    return body, first.removeprefix("KONTROLSUMMA:").strip()
+
+
 def read_sheets(vm) -> tuple[list[SheetDef], str]:
-    """Excel lapu saraksts (config/excel_lapas.csv) un kontrolsumma; ValueError, ja tas ir kļūdains."""
-    text, file_checksum = read_file(vm, SHEETS_PATH)
-    return parse_sheets(text), file_checksum
+    """Excel lapu saraksts no VM DB un kontrolsumma (pārbaudei pirms nosūtīšanas)."""
+    text, sheets_checksum = _with_checksum(vm.likmes_cmd("sheets", timeout=60), "Excel lapu sarakstu")
+    return parse_sheets(text), sheets_checksum
 
 
 def bank_scripts(vm) -> list[str]:
@@ -116,12 +134,8 @@ BANKS_FILE = "config/banks.csv"  # Git kopija; galvenā kopija ir VM data/likmes
 
 def banks_table(vm) -> tuple[pd.DataFrame, str]:
     """Banku saraksts ar pēdējo statusu no VM DB un saraksta kontrolsumma (pārbaudei pirms nosūtīšanas)."""
-    result = vm.likmes_cmd("banks", timeout=60)
-    first, _, body = result.out.partition("\n")
-    if not result.ok or not first.startswith("KONTROLSUMMA:"):
-        raise VMError(f"Neizdevās nolasīt banku sarakstu no VM: {result.err or result.out}")
-    df = pd.read_csv(io.StringIO(body), dtype=str, keep_default_na=False)
-    return df, first.removeprefix("KONTROLSUMMA:").strip()
+    body, banks_checksum = _with_checksum(vm.likmes_cmd("banks", timeout=60), "banku sarakstu")
+    return pd.read_csv(io.StringIO(body), dtype=str, keep_default_na=False), banks_checksum
 
 
 def read_banks_file(vm) -> tuple[str, str]:
@@ -137,11 +151,22 @@ def _commit_id(result) -> str | None:
     return None if "nav izmaiņu" in line else line.removeprefix("COMMIT:").strip()
 
 
-def save_banks(vm, text: str, expected: str, author: str, message: str) -> str | None:
-    """Nosūta sarakstu uz VM DB; VM pārbauda kontrolsummu, atjauno config/banks.csv un izveido commit."""
-    result = vm.likmes_cmd("banks-save", author, message, expected, input=text)
-    if result.out.startswith("KONFLIKTS"):
-        raise ConflictError(BANKS_FILE, result.out.partition("\n")[2])
+CONFIG_FILES = {BANKS_FILE: "banks", SHEETS_PATH: "lapas"}  # glabājas VM DB, nevis kā faili
+
+
+def save_config(vm, files: dict[str, tuple[str, str]], author: str, message: str) -> str | None:
+    """Nosūta banku sarakstu un/vai Excel lapas uz VM DB vienā transakcijā ar commit.
+
+    VM pārbauda kontrolsummas un bloķēšanas atzīmes, rindu un lapu atbilstību un pārraksta config/ kopijas.
+    """
+    payload = json.dumps({CONFIG_FILES[rel]: text for rel, (text, _) in files.items()}, ensure_ascii=False)
+    sums = [files[rel][1] if rel in files else "-" for rel in (BANKS_FILE, SHEETS_PATH)]
+    result = vm.likmes_cmd("save", author, message, *sums, input=payload)
+    first, _, rest = result.out.partition("\n")
+    if first.startswith("KONFLIKTS"):
+        raise ConflictError(first.removeprefix("KONFLIKTS").strip() or BANKS_FILE, rest)
+    if first.startswith("BLOĶĒTS:"):
+        raise BlockedError(first.removeprefix("BLOĶĒTS:").strip(), "Banku sarakstu vai Excel lapas")
     return _commit_id(result)
 
 
@@ -179,11 +204,12 @@ def delete_script(vm, rel: str, expected: str, banks_expected: str, author: str,
     text, banks_checksum = read_banks_file(vm)
     if banks_checksum != banks_expected:
         raise ConflictError(BANKS_FILE, text)
+    check_script_locks(vm, [rel], author)
     banks = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
     keep = banks[banks["skripts"] != name].to_csv(index=False, lineterminator="\n")
     vm.remove(rel)
     try:  # saraksta saglabāšanas commit iekļauj arī skripta dzēšanu
-        commit_id = save_banks(vm, keep, banks_expected, author, message)
+        commit_id = save_config(vm, {BANKS_FILE: (keep, banks_expected)}, author, message)
     except Exception:
         vm.write_bytes(rel, current)  # saraksts netika mainīts — skripts atpakaļ
         raise
@@ -223,21 +249,28 @@ def commit(vm, author: str, message: str) -> str | None:
     return _commit_id(vm.likmes_cmd("commit", author, message))
 
 
+def check_script_locks(vm, rels: list[str], author: str) -> None:
+    """Skriptu, ko labo cits lietotājs, nedrīkst pārrakstīt (BlockedError)."""
+    held = list_locks(vm)
+    for rel in rels:
+        if rel in held and held[rel][0] != author:
+            raise BlockedError(held[rel][0], f"Skriptu {rel.removeprefix('scrapers/')}")
+
+
 def save_files(vm, files: dict[str, tuple[str, str | None]], author: str, message: str) -> SaveResult:
     """files — {ceļš: (jaunais teksts, kontrolsumma nolasīšanas brīdī vai None jaunam failam)}.
 
-    config/banks.csv netiek rakstīts pa SFTP: saraksts nonāk VM DB ar save_banks (tajā pašā commit).
+    Banku saraksts un Excel lapas netiek rakstīti pa SFTP: tie nonāk VM DB ar save_config (tajā pašā commit).
     """
     if not author.strip():
         raise VMError("Ievadi savu vārdu (augšā labajā stūrī) — tas būs commit autors")
-    banks = files.get(BANKS_FILE)
+    config = {rel: v for rel, v in files.items() if rel in CONFIG_FILES}
+    scripts = [rel for rel in files if rel not in CONFIG_FILES]
+    if scripts:
+        check_script_locks(vm, scripts, author)
     previous: dict[str, bytes | None] = {}
-    for rel, (_, expected) in files.items():  # vispirms pārbauda visus, tad raksta
-        if rel == BANKS_FILE:
-            text, current_sum = read_banks_file(vm)
-            if current_sum != expected:
-                raise ConflictError(rel, text)
-            continue
+    for rel in scripts:  # vispirms pārbauda visus, tad raksta
+        expected = files[rel][1]
         try:
             previous[rel] = vm.read_bytes(rel)
         except FileNotFoundError:
@@ -246,11 +279,11 @@ def save_files(vm, files: dict[str, tuple[str, str | None]], author: str, messag
             raise ConflictError(rel, previous[rel].decode("utf-8-sig") if previous[rel] else "")
     for rel in previous:
         vm.write_text(rel, files[rel][0])
-    if banks is None:
+    if not config:
         commit_id = commit(vm, author, message)
     else:
         try:
-            commit_id = save_banks(vm, banks[0], banks[1], author, message)
+            commit_id = save_config(vm, config, author, message)
         except Exception:  # saraksts netika saglabāts — atjauno arī pārējos failus
             for rel, data in previous.items():
                 if data is None:

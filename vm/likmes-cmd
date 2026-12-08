@@ -2,8 +2,9 @@
 # Vienīgā komanda, ko Posit lietotājs drīkst palaist caur sudo (kā lietotājs likmes):
 #   sudo -u likmes /usr/local/bin/likmes-cmd run [--regcode 4000... ] [--skripts citadele_krajkonts]
 #   sudo -u likmes /usr/local/bin/likmes-cmd commit "<autors>" "<apraksts>"
-#   sudo -u likmes /usr/local/bin/likmes-cmd banks
-#   sudo -u likmes /usr/local/bin/likmes-cmd banks-save "<autors>" "<apraksts>" <kontrolsumma> < banks.csv
+#   sudo -u likmes /usr/local/bin/likmes-cmd banks | sheets | locks
+#   sudo -u likmes /usr/local/bin/likmes-cmd save "<autors>" "<apraksts>" <ks_banks|-> <ks_lapas|-> < dati.json
+#   sudo -u likmes /usr/local/bin/likmes-cmd lock|unlock "<autors>" <objekts>
 # @APP_DIR@ aizvieto setup.sh. Rezerves kopiju uz GitHub/GitLab sūta Posit lietotne, nevis VM.
 set -euo pipefail
 
@@ -14,7 +15,8 @@ cd "$APP_DIR"
 
 usage() {
     echo "Lietošana: likmes-cmd run [--regcode N ...] [--skripts NOSAUKUMS ...] | commit AUTORS APRAKSTS" \
-         "| banks | banks-save AUTORS APRAKSTS KONTROLSUMMA < banks.csv" >&2
+         "| banks | sheets | locks | save AUTORS APRAKSTS KS_BANKS KS_LAPAS < dati.json" \
+         "| lock AUTORS OBJEKTS | unlock AUTORS OBJEKTS" >&2
     exit 2
 }
 
@@ -33,16 +35,23 @@ case "${1:-}" in
         [[ ${#2} -le 100 && ${#3} -le 500 ]] || { echo "Autors vai apraksts par garu" >&2; exit 2; }
         exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.git_sync commit --autors "$2" --apraksts "$3"
         ;;
-    banks)
-        # Banku saraksts ar pēdējo statusu (data/likmes.db) un saraksta kontrolsumma
+    banks|sheets|locks)
+        # Banku saraksts ar statusu, Excel lapas (ar kontrolsummu) vai aktīvās atzīmes no data/likmes.db
         [[ $# -eq 1 ]] || usage
-        exec "$PY" -m runner.db banks
+        exec "$PY" -m runner.store "$1"
         ;;
-    banks-save)
-        # Jaunais saraksts — no stdin; kontrolsummu pārbauda zem tās pašas slēdzenes kā commit
-        [[ $# -eq 4 ]] || usage
-        [[ ${#2} -le 100 && ${#3} -le 500 && "$4" =~ ^[0-9a-f]{64}$ ]] || { echo "Nederīgi argumenti" >&2; exit 2; }
-        exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.db save --autors "$2" --apraksts "$3" --kontrolsumma "$4"
+    save)
+        # Saraksts un/vai lapas — JSON no stdin; kontrolsummas pārbauda zem tās pašas slēdzenes kā commit
+        [[ $# -eq 5 ]] || usage
+        [[ ${#2} -le 100 && ${#3} -le 500 && "$4" =~ ^([0-9a-f]{64}|-)$ && "$5" =~ ^([0-9a-f]{64}|-)$ ]] \
+            || { echo "Nederīgi argumenti" >&2; exit 2; }
+        exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.store save "$2" "$3" "$4" "$5"
+        ;;
+    lock|unlock)
+        [[ $# -eq 3 ]] || usage
+        [[ ${#2} -le 100 && "$3" =~ ^(scrapers/[a-z0-9_]+\.py|config/(banks|excel_lapas)\.csv)$ ]] \
+            || { echo "Nederīgi argumenti" >&2; exit 2; }
+        exec "$PY" -m runner.store "$1" "$2" "$3"
         ;;
     *)
         usage

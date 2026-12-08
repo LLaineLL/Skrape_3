@@ -21,7 +21,7 @@ load_dotenv(ROOT / ".env")
 
 from sync.vm import VMClient, VMError  # noqa: E402
 from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti  # noqa: E402
-from tabs.common import Ctx  # noqa: E402
+from tabs.common import Ctx, release_all  # noqa: E402
 
 try:
     VM, VM_ERROR = VMClient.from_env(), ""
@@ -69,6 +69,8 @@ def server(input, output, session):
     ctx = Ctx(vm=VM, vm_error=VM_ERROR, user=lambda: (input.user() or "").strip(), refresh=reactive.Value(0))
     for _, module, tab_id in TABS:
         module.tab_server(tab_id, ctx=ctx)
+    # Aizverot lapu, šīs sesijas bloķēšanas atzīmes tiek noņemtas (citādi tās beidzas pēc 60 min)
+    session.on_ended(lambda: release_all(ctx))
 
 
 app = App(app_ui, server, static_assets={"/": HERE / "www", "/plotly": PLOTLY_DIR})

@@ -11,7 +11,9 @@ import vm_files
 from runner.export import sheet_header
 from runner.sheets import INFO_TITLE
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCTS
-from .common import Ctx, call, need_vm, show_backup
+import vm_locks
+from sync.vm import VMError
+from .common import Ctx, EditLock, call, need_vm, show_backup
 
 
 @module.ui
@@ -25,6 +27,7 @@ def tab_ui():
                           width="100%"),
             col_widths=[4, 8]),
         ui.output_ui("columns_preview"),
+        ui.output_ui("lock_note"),
         ui.input_text("note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
         ui.div(ui.input_action_button("save", "Saglabāt lapu VM", class_="btn-primary"),
                ui.input_action_button("add", "Pievienot kā jaunu lapu", class_="btn-outline-primary"),
@@ -58,7 +61,6 @@ def tab_server(input, output, session, ctx: Ctx):
         input.reload()
         if not ctx.vm:
             return None
-        # Vispirms banku saraksts: VM tajā brīdī no vecā excel_termini.csv izveido excel_lapas.csv
         banks = call(vm_files.read_banks_file, ctx.vm)
         if banks is None:
             return None
@@ -67,10 +69,33 @@ def tab_server(input, output, session, ctx: Ctx):
             error = ""
         except ValueError as e:
             sheets, sheets_sum, error = [], "", str(e)
-        except (FileNotFoundError, OSError) as e:
-            sheets, sheets_sum, error = [], "", f"Neizdevās nolasīt Excel lapu sarakstu: {e}"
-        return {"sheets": sheets, "sum": sheets_sum, "error": error,
+        except (VMError, OSError) as e:
+            sheets, sheets_sum, error = [], "", str(e)
+        return {"sheets": sheets, "sum": sheets_sum, "error": error, "locks": call(vm_locks.list_locks, ctx.vm) or {},
                 "banks": script_edit.read_banks(banks[0]), "banks_text": banks}
+
+    edit_lock = EditLock(ctx, vm_locks.SHEETS_OBJECT)
+
+    @reactive.effect
+    def _lock_when_changed():  # kamēr formā ir nesaglabātas izmaiņas, otrs lietotājs lapas labot nevar
+        d, idx = data(), picked()
+        title, kind, terms = input.title().strip(), input.kind(), input.terms().replace(" ", "")
+        if d is None:
+            return
+        if idx is None:
+            changed = bool(title)
+        else:
+            s = d["sheets"][idx]
+            changed = (title, kind) != (s.title, s.kind) or (
+                kind == PRODUCT_DEPOSIT and terms != ";".join(map(str, s.terms)))
+        edit_lock.update(changed)
+
+    @render.ui
+    def lock_note():
+        d = data()
+        other = vm_locks.other_holder(d["locks"], vm_locks.SHEETS_OBJECT, ctx.user()) if d else ""
+        busy = edit_lock.problem() or (f"{other}. Saglabāt nevarēs, kamēr labošana nav pabeigta" if other else "")
+        return ui.div(busy, class_="error-box my-2") if busy else None
 
     @render.ui
     def no_vm():
@@ -275,4 +300,6 @@ def tab_server(input, output, session, ctx: Ctx):
         new_sheets = [s for n, s in enumerate(d["sheets"]) if n != idx]
         if send(new_sheets, sheet_edit.change_message(old, None, input.note(), rows), new_banks):
             chosen.set(None)
+            ui.update_text("title", value="")  # forma tukša — nav nesaglabātu izmaiņu (atzīme tiek noņemta)
+            ui.update_text("terms", value="")
             ctx.bump()

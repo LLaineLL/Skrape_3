@@ -1,28 +1,25 @@
-"""Banku saraksts un katras rindas pēdējais statuss vienā SQLite tabulā data/likmes.db.
+"""VM datubāze data/likmes.db: banku saraksts ar pēdējo statusu, Excel lapas un bloķēšanas atzīmes.
 
-Galvenā kopija ir DB. Pēc katras saraksta izmaiņas config/banks.csv tiek pārrakstīts no DB
-(tikai saraksta kolonnas), lai VM Git un rezerves kopijā paliek izmaiņu vēsture.
-
-Palaišana (VM to dara likmes-cmd):
-    python -m runner.db banks        # 1. rinda KONTROLSUMMA: ..., tālāk visa tabula CSV
-    python -m runner.db save --autors "Vārds" --apraksts "..." --kontrolsumma <sha256>  < banks.csv
+Galvenā kopija ir DB. Pēc katras izmaiņas config/banks.csv un config/excel_lapas.csv tiek pārrakstīti
+no DB, lai VM Git un rezerves kopijā paliek izmaiņu vēsture. Lietotne DB maina tikai ar runner/store.py
+(likmes-cmd), kur saraksts un lapas tiek saglabāti vienā transakcijā.
 """
-import argparse
 import csv
 import hashlib
 import io
 import sqlite3
-import sys
 from datetime import datetime
 from pathlib import Path
 
 from scrapers.base import BANKS_COLUMNS, parse_banks
 from scrapers.models import BankEntry, EntryResult
 
-from .sheets import ensure_sheets_file, legacy_sheets
+from . import locks
+from .sheets import SHEETS_FILE, SheetDef, ensure_sheets_file, legacy_sheets, parse_sheets, sheets_csv
 
 DB_FILE = "data/likmes.db"
 BANKS_FILE = "config/banks.csv"
+SHEETS_PATH = f"config/{SHEETS_FILE}"
 HISTORY_DIR = "data/vesture"
 NOT_RUN = "nav palaists"
 STATUS_COLUMNS = ["banka", "statuss", "likmju_skaits", "kluda", "laiks"]
@@ -37,21 +34,36 @@ SCHEMA = f"""CREATE TABLE IF NOT EXISTS bankas (
     likmju_skaits INTEGER NOT NULL DEFAULT 0,
     kluda TEXT NOT NULL DEFAULT '',
     laiks TEXT NOT NULL DEFAULT '')"""
+SHEETS_SCHEMA = """CREATE TABLE IF NOT EXISTS excel_lapas (
+    id INTEGER PRIMARY KEY,
+    lapa TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    veids TEXT NOT NULL,
+    termini TEXT NOT NULL DEFAULT '')"""
 
 
 def connect(base: Path) -> sqlite3.Connection:
-    """Atver DB; ja tā ir tukša, pirmo reizi ielasa config/banks.csv un pēdējo statusu no vēstures."""
-    path = Path(base) / DB_FILE
+    """Atver DB. Pirmajā reizē ielasa config/ failus (un pēdējo statusu no vēstures), vecos formātus pārveido."""
+    base = Path(base)
+    path = base / DB_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=60)  # gaida, ja palaidiens vienlaikus raksta statusu
     conn.row_factory = sqlite3.Row
-    conn.execute(SCHEMA)
-    ensure_sheets_file(Path(base) / "config")  # pāreja: excel_termini.csv → excel_lapas.csv
-    csv_path = Path(base) / BANKS_FILE
+    for schema in (SCHEMA, SHEETS_SCHEMA, locks.SCHEMA):
+        conn.execute(schema)
+    changed = False
+    if not conn.execute("SELECT 1 FROM excel_lapas LIMIT 1").fetchone():
+        ensure_sheets_file(base / "config")  # pāreja: excel_termini.csv → excel_lapas.csv
+        with conn:
+            _write_sheets(conn, parse_sheets((base / SHEETS_PATH).read_text(encoding="utf-8-sig")))
+        changed = True
+    csv_path = base / BANKS_FILE
     if not conn.execute("SELECT 1 FROM bankas LIMIT 1").fetchone() and csv_path.exists():
         replace_banks(conn, upgrade_banks_text(csv_path.read_text(encoding="utf-8-sig")))
-        _status_from_history(conn, Path(base) / HISTORY_DIR)
+        _status_from_history(conn, base / HISTORY_DIR)
+        changed = True
     elif _upgrade_table(conn):
+        changed = True
+    if changed:
         export_csv(conn, base)  # Git kopija jaunajā formātā (commit — ar nākamo saglabāšanu)
     return conn
 
@@ -110,6 +122,12 @@ def _rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute("SELECT * FROM bankas ORDER BY id").fetchall()
 
 
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# ---------- Banku saraksts ----------
+
 def read_entries(conn: sqlite3.Connection) -> list[BankEntry]:
     """Skrāpētājam: saraksts tādā pašā pārbaudē kā config/banks.csv."""
     return parse_banks(banks_csv(conn))
@@ -125,7 +143,7 @@ def banks_csv(conn: sqlite3.Connection) -> str:
 
 
 def checksum(conn: sqlite3.Connection) -> str:
-    return hashlib.sha256(banks_csv(conn).encode("utf-8")).hexdigest()
+    return _sha(banks_csv(conn))
 
 
 def table_csv(conn: sqlite3.Connection) -> str:
@@ -137,21 +155,26 @@ def table_csv(conn: sqlite3.Connection) -> str:
     return out.getvalue()
 
 
+def write_banks(conn: sqlite3.Connection, entries: list[BankEntry]) -> None:
+    """Aizvieto sarakstu atvērtā transakcijā; nemainītām rindām statuss saglabājas."""
+    old = {tuple(row[c] for c in KEY): [row[c] for c in STATUS_COLUMNS] for row in _rows(conn)}
+    conn.execute("DELETE FROM bankas")
+    for e in entries:
+        values = [e.regcode, e.url, e.segment, e.country, e.product, e.script, ";".join(e.sheets)]
+        status = old.get((e.regcode, e.url, e.segment, e.product, e.script), ["", NOT_RUN, 0, "", ""])
+        conn.execute(f"INSERT INTO bankas ({', '.join(BANKS_COLUMNS + STATUS_COLUMNS)}) "
+                     f"VALUES ({', '.join('?' * (len(BANKS_COLUMNS) + len(STATUS_COLUMNS)))})",
+                     values + status)
+
+
 def replace_banks(conn: sqlite3.Connection, text: str) -> None:
-    """Aizvieto sarakstu (ValueError, ja tas nav derīgs); nemainītām rindām statuss saglabājas."""
+    """Aizvieto sarakstu (ValueError, ja tas nav derīgs) atsevišķā transakcijā."""
     entries = parse_banks(text)
     with conn:
         # Slēdzene jau pirms statusu nolasīšanas: citādi palaidiens starplaikā var ierakstīt jaunu
         # statusu, ko šeit pārrakstītu ar veco
         conn.execute("BEGIN IMMEDIATE")
-        old = {tuple(row[c] for c in KEY): [row[c] for c in STATUS_COLUMNS] for row in _rows(conn)}
-        conn.execute("DELETE FROM bankas")
-        for e in entries:
-            values = [e.regcode, e.url, e.segment, e.country, e.product, e.script, ";".join(e.sheets)]
-            status = old.get((e.regcode, e.url, e.segment, e.product, e.script), ["", NOT_RUN, 0, "", ""])
-            conn.execute(f"INSERT INTO bankas ({', '.join(BANKS_COLUMNS + STATUS_COLUMNS)}) "
-                         f"VALUES ({', '.join('?' * (len(BANKS_COLUMNS) + len(STATUS_COLUMNS)))})",
-                         values + status)
+        write_banks(conn, entries)
 
 
 def update_status(conn: sqlite3.Connection, results: list[EntryResult], started: datetime) -> None:
@@ -163,56 +186,45 @@ def update_status(conn: sqlite3.Connection, results: list[EntryResult], started:
                         [res.bank_name, res.status, len(res.rates), res.error or "", f"{started:%Y-%m-%d %H:%M}"])
 
 
+# ---------- Excel lapas ----------
+
+def read_sheets(conn: sqlite3.Connection) -> list[SheetDef]:
+    rows = conn.execute("SELECT lapa, veids, termini FROM excel_lapas ORDER BY id").fetchall()
+    return [SheetDef(r["lapa"], r["veids"], tuple(int(t) for t in r["termini"].split(";") if t)) for r in rows]
+
+
+def sheets_text(conn: sqlite3.Connection) -> str:
+    return sheets_csv(read_sheets(conn))
+
+
+def sheets_checksum(conn: sqlite3.Connection) -> str:
+    return _sha(sheets_text(conn))
+
+
+def _write_sheets(conn: sqlite3.Connection, sheets: list[SheetDef]) -> None:
+    """Aizvieto lapu sarakstu atvērtā transakcijā (secība = ievietošanas secība)."""
+    conn.execute("DELETE FROM excel_lapas")
+    conn.executemany("INSERT INTO excel_lapas (lapa, veids, termini) VALUES (?, ?, ?)",
+                     [(s.title, s.kind, ";".join(map(str, s.terms))) for s in sheets])
+
+
+def write_sheets(conn: sqlite3.Connection, text: str) -> None:
+    _write_sheets(conn, parse_sheets(text))
+
+
+def check_refs(conn: sqlite3.Connection) -> None:
+    """Katrai rindas lapai jābūt lapu sarakstā un tā paša veida kā rindas produkts (ValueError)."""
+    kinds = {s.title: s.kind for s in read_sheets(conn)}
+    for n, row in enumerate(_rows(conn), start=2):  # 1. rinda ir galvene
+        for title in (t.strip() for t in row["lapas"].split(";") if t.strip()):
+            if title not in kinds:
+                raise ValueError(f"banks.csv {n}. rinda: lapas „{title}” nav Excel lapu sarakstā")
+            if kinds[title] != row["produkts"]:
+                raise ValueError(f"banks.csv {n}. rinda: lapa „{title}” ir {kinds[title]} lapa, "
+                                 f"bet rindas produkts ir {row['produkts']}")
+
+
 def export_csv(conn: sqlite3.Connection, base: Path) -> None:
-    # newline="\n": tas pats saturs (un Git vēsture) arī Windows datorā
+    """Git kopijas; newline="\\n": tas pats saturs (un Git vēsture) arī Windows datorā."""
     (Path(base) / BANKS_FILE).write_text(banks_csv(conn), encoding="utf-8", newline="\n")
-
-
-def save(base: Path, text: str, expected: str, author: str, message: str) -> str:
-    """Saglabā lietotnes nosūtīto sarakstu un izveido commit. Atgriež izvades tekstu likmes-cmd."""
-    from .git_sync import GitError, commit
-
-    conn = connect(base)
-    try:
-        if checksum(conn) != expected:  # cits lietotājs mainījis sarakstu kopš nolasīšanas
-            return "KONFLIKTS\n" + banks_csv(conn)
-        try:
-            replace_banks(conn, text)
-        except (ValueError, KeyError) as e:
-            return f"KĻŪDA: {e}"
-        export_csv(conn, base)
-    finally:
-        conn.close()
-    try:
-        commit_id = commit(Path(base), author, message)
-    except GitError as e:
-        return f"KĻŪDA: commit neizdevās: {e}"
-    return f"COMMIT: {commit_id}" if commit_id else "COMMIT: nav izmaiņu"
-
-
-def main() -> None:
-    from .run_all import app_dir
-
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="Banku saraksts SQLite tabulā")
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("banks")
-    s = sub.add_parser("save")
-    s.add_argument("--autors", required=True)
-    s.add_argument("--apraksts", required=True)
-    s.add_argument("--kontrolsumma", required=True)
-    args = parser.parse_args()
-
-    if args.command == "banks":
-        conn = connect(app_dir())
-        print(f"KONTROLSUMMA: {checksum(conn)}\n{table_csv(conn)}", end="")
-        conn.close()
-        return
-    text = sys.stdin.buffer.read().decode("utf-8-sig")
-    out = save(app_dir(), text, args.kontrolsumma, args.autors, args.apraksts)
-    print(out)
-    sys.exit(0 if out.startswith(("COMMIT", "KONFLIKTS")) else 1)
-
-
-if __name__ == "__main__":
-    main()
+    (Path(base) / SHEETS_PATH).write_text(sheets_text(conn), encoding="utf-8", newline="\n")

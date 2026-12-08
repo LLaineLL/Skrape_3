@@ -17,7 +17,8 @@ from runner.export import split_sheets
 from runner.sheets import INFO_TITLE
 from scrapers.base import BANKS_COLUMNS, load_banks
 from scrapers.models import PRODUCTS, SEGMENTS
-from .common import Ctx, call, show_backup, status_class
+import vm_locks
+from .common import Ctx, EditLock, call, show_backup, status_class
 
 INPUTS = {c: f"row_{c}" for c in BANKS_COLUMNS}
 
@@ -72,6 +73,17 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             except SilentException:  # forma vēl nav parādīta
                 return False
         return any(values[c].strip() != fb["values"][c] for c in BANKS_COLUMNS)
+
+    edit_lock = EditLock(ctx, vm_locks.BANKS_OBJECT)
+
+    @reactive.effect
+    def _lock_when_changed():  # kamēr formā ir nesaglabātas izmaiņas, otrs lietotājs sarakstu labot nevar
+        fb = form_base()
+        try:
+            values = form_values()
+        except SilentException:
+            return
+        edit_lock.update(fb is not None and any(values[c].strip() != fb["values"][c] for c in BANKS_COLUMNS))
 
     def bank_scripts() -> list[str]:
         data = overview()
@@ -150,6 +162,10 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             parts.append(ui.div(f"Nevar saglabāt: {e}.", class_="status-error"))
         if dirty():
             parts.append(ui.p("Ir nesaglabātas izmaiņas — tās vēl nav VM.", class_="status-error"))
+        other = vm_locks.other_holder(data["locks"], vm_locks.BANKS_OBJECT, ctx.user()) if data else ""
+        busy = edit_lock.problem() or (f"{other}. Saglabāt nevarēs, kamēr labošana nav pabeigta" if other else "")
+        if busy:
+            parts.append(ui.div(busy, class_="error-box"))
         return ui.div(*parts, class_="preview-box my-2")
 
     def send(new_table: pd.DataFrame, message: str) -> bool:

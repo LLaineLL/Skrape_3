@@ -1,9 +1,11 @@
-"""Cilnēm kopīgais: VM savienojums, lietotāja vārds, datu pārlāde un kļūdu paziņojumi."""
-from dataclasses import dataclass
+"""Cilnēm kopīgais: VM savienojums, lietotāja vārds, datu pārlāde, kļūdu paziņojumi un bloķēšanas atzīmes."""
+import time
+from dataclasses import dataclass, field
 from typing import Callable
 
 from shiny import reactive, ui
 
+import vm_locks
 from sync.backup import BackupResult
 from sync.vm import VMError
 from vm_files import ConflictError
@@ -15,6 +17,7 @@ class Ctx:
     vm_error: str              # kāpēc VM nav pieejama
     user: Callable[[], str]    # lietotāja vārds (Posit pieteikšanās vai ievadīts saskarnē)
     refresh: reactive.Value    # palielina pēc izmaiņām VM — visas cilnes pārlādē datus
+    held: dict[str, str] = field(default_factory=dict)  # šīs sesijas atzīmes: {objekts: lietotājs}
 
     def bump(self) -> None:
         self.refresh.set(self.refresh.get() + 1)
@@ -48,3 +51,83 @@ def show_backup(result: BackupResult | None) -> None:
 
 def status_class(status: str) -> str:
     return {"izdevās": "status-ok", "kļūda": "status-error"}.get(status, "status-muted")
+
+
+def acquire(ctx: Ctx, obj: str) -> str:
+    """Ieņem vai atjauno atzīmi VM. Atgriež "" vai paskaidrojumu, kāpēc nevar labot."""
+    user = ctx.user()
+    if not user:
+        return "Ievadi savu vārdu (augšā labajā stūrī) — to redz otrs lietotājs, kamēr tu labo"
+    try:
+        other = vm_locks.take_lock(ctx.vm, user, obj)
+    except (VMError, OSError) as e:
+        return str(e)
+    if other:
+        return f"{vm_locks.label(obj)} pašlaik labo {other} — tu vari tikai skatīt"
+    ctx.held[obj] = user
+    return ""
+
+
+def release(ctx: Ctx, obj: str) -> None:
+    user = ctx.held.pop(obj, None)
+    if user:
+        try:
+            vm_locks.release_lock(ctx.vm, user, obj)
+        except (VMError, OSError):
+            pass  # atzīme beigsies pati pēc 60 min
+
+
+def locked_call(ctx: Ctx, objs: list[str], fn: Callable, *args):
+    """Izsauc VM darbību (kā call), kamēr objektiem ir atzīme; pēc tam noņem tikai šeit ieņemtās."""
+    taken = []
+    for obj in objs:
+        already = obj in ctx.held
+        problem = acquire(ctx, obj)
+        if problem:
+            for t in taken:
+                release(ctx, t)
+            ui.notification_show(problem, type="warning", duration=10)
+            return None
+        if not already:
+            taken.append(obj)
+    try:
+        return call(fn, *args)
+    finally:
+        for obj in taken:
+            release(ctx, obj)
+
+
+def release_all(ctx: Ctx) -> None:
+    for obj in list(ctx.held):
+        release(ctx, obj)
+
+
+class EditLock:
+    """Atzīme, kamēr formā ir nesaglabātas izmaiņas: otrs lietotājs redz, kas labo, un VM atsaka otra lietotāja saglabāšanu.
+
+    update() izsauc no reactive.effect. Atzīmi ieņem tikai, ja izmaiņas ilgst > DELAY s: pārslēdzot rindu,
+    forma uz brīdi izskatās mainīta, kamēr pārlūks atsūta jaunās vērtības.
+    """
+    DELAY = 1.5
+
+    def __init__(self, ctx: Ctx, obj: str) -> None:
+        self.ctx, self.obj, self.dirty, self.since = ctx, obj, False, None
+        self.problem = reactive.Value("")  # kāpēc atzīmi neizdevās ieņemt (rāda formā)
+
+    def update(self, dirty: bool) -> None:
+        if not dirty:
+            self.since = None
+            if self.dirty:
+                self.dirty = False
+                release(self.ctx, self.obj)
+                self.problem.set("")
+            return
+        if self.dirty:
+            return
+        now = time.monotonic()
+        self.since = self.since or now
+        if now - self.since < self.DELAY:
+            reactive.invalidate_later(self.DELAY)
+            return
+        self.dirty = True
+        self.problem.set(acquire(self.ctx, self.obj))

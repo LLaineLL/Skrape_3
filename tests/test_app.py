@@ -340,3 +340,25 @@ def test_delete_script_rules_and_commit(vm, monkeypatch):
     changed = git(vm.root, "show", "--name-only", "--format=", "HEAD").split()
     assert sorted(changed) == ["config/banks.csv", rel]  # abi vienā commit
     assert git(vm.root, "status", "--porcelain") == ""
+
+
+def test_locks_between_two_users(vm, monkeypatch):
+    """Divi lietotāji: skriptu, ko labo cits, saglabāt nevar; banku sarakstu — arī (pārbauda VM)."""
+    import vm_locks
+    monkeypatch.setattr(vm_files, "backup_now", lambda *a: None)
+    rel = "scrapers/citadele_krajkonts.py"
+    assert vm_locks.take_lock(vm, "Laine", rel) == ""
+    assert vm_locks.take_lock(vm, "Kolēģis", rel) == "Laine"
+    assert vm_locks.other_holder(vm_locks.list_locks(vm), rel, "Kolēģis").startswith(
+        "Skriptu citadele_krajkonts.py pašlaik labo Laine (kopš ")
+    text, checksum = vm_files.read_file(vm, rel)
+    with pytest.raises(vm_files.BlockedError, match="Laine"):
+        vm_files.save_files(vm, {rel: (text + "# x\n", checksum)}, "Kolēģis", "x")
+    assert vm_files.save_files(vm, {rel: (text + "# x\n", checksum)}, "Laine", "x").commit
+    vm_locks.release_lock(vm, "Laine", rel)
+    assert vm_locks.list_locks(vm) == {}
+
+    assert vm_locks.take_lock(vm, "Laine", vm_locks.BANKS_OBJECT) == ""
+    banks_text, banks_sum = vm_files.read_banks_file(vm)
+    with pytest.raises(vm_files.BlockedError, match="Laine"):
+        vm_files.save_files(vm, {vm_files.BANKS_FILE: (banks_text, banks_sum)}, "Kolēģis", "x")

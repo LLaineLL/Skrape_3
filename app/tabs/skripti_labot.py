@@ -20,7 +20,7 @@ from scrapers.base import load_banks
 from scrapers.models import PRODUCTS, SEGMENTS
 from sync.vm import VMError
 from vm_files import ConflictError
-from .common import Ctx, call, show_backup
+from .common import Ctx, acquire, call, release, show_backup
 
 BANKS = "config/banks.csv"
 
@@ -104,13 +104,36 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if ed:
             raise ValueError(f"Pašlaik tiek labots {ed['rel']} — vispirms apstiprini vai atcel labošanu")
 
+    def lock_all(objs: list[str]) -> None:
+        """Bloķēšanas atzīmes labošanas laikam; ja kāda aizņemta — ValueError (to redz arī MI)."""
+        for n, obj in enumerate(objs):
+            problem = acquire(ctx, obj)
+            if problem:
+                for taken in objs[:n]:
+                    release(ctx, taken)
+                raise ValueError(problem)
+
+    def stop_editing() -> None:
+        with reactive.isolate():
+            ed = editing()
+        if ed:
+            for obj in ed.get("locks", []):
+                release(ctx, obj)
+        editing.set(None)
+        last_test.set(None)
+
     def open_existing(rel: str, start_text: str | None = None) -> None:
         busy_error()
-        text, checksum = vm_files.read_file(ctx.vm, rel)
-        banks, df = read_banks()
+        lock_all([rel])
+        try:
+            text, checksum = vm_files.read_file(ctx.vm, rel)
+            banks, df = read_banks()
+        except Exception:
+            release(ctx, rel)
+            raise
         current.set(rel)
         start({"rel": rel, "name": rel.removeprefix("scrapers/")[:-3], "base": checksum, "original": text,
-               "banks_df": df, "banks": banks, "new_row": False,
+               "banks_df": df, "banks": banks, "new_row": False, "locks": [rel],
                "start": text if start_text is None else start_text})
 
     def open_new(bank: str, product: str, row: dict) -> str:
@@ -124,7 +147,9 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         error = vm_files.validate_text(load_banks, script_edit.banks_text(df))
         if error:
             raise ValueError(error)
-        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "",
+        objs = [f"scrapers/{name}.py", BANKS]  # jaunā rinda nonāks banku sarakstā
+        lock_all(objs)
+        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs,
                "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.NEW_SCRIPT_TEXT})
         return name
 
@@ -168,6 +193,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if problem:
             return problem, None
         script, files, entry, diff = test_args(ed, text)
+        lock_all(ed.get("locks", []))
         result = await asyncio.to_thread(script_test.run_test, files, script, entry)
         last_test.set({"rel": ed["rel"], "text": text, "result": result, "diff": diff})
         return "", result
@@ -225,8 +251,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     @reactive.effect
     @reactive.event(input.cancel_edit)
     def _cancel():
-        editing.set(None)
-        last_test.set(None)
+        stop_editing()
 
     @render.ui
     def edit_panel():
@@ -264,6 +289,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             return
         try:
             script, files, entry, diff = test_args(ed, text)
+            lock_all(ed.get("locks", []))
         except (ValueError, VMError, OSError) as e:
             ui.notification_show(str(e), type="warning")
             return
@@ -342,8 +368,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.notification_show(f"{ed['name']}.py nosūtīts uz VM" + (f" (commit {result.commit})"
                                  if result.commit else " (izmaiņu nebija)"), type="message")
             show_backup(result.backup)
-            editing.set(None)
-            last_test.set(None)
+            stop_editing()
             current.set(ed["rel"])
             ctx.bump()
 
