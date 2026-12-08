@@ -86,7 +86,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             return pending() if pending() is not None else (input.editor_text() or "")
 
     def read_banks():
-        text, checksum = vm_files.read_file(ctx.vm, BANKS)
+        text, checksum = vm_files.read_banks_file(ctx.vm)
         return (text, checksum), script_edit.read_banks(text)
 
     def busy_error() -> None:

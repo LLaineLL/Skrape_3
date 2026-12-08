@@ -14,6 +14,7 @@ from typing import Callable
 import pandas as pd
 
 from scrapers import models
+from scrapers.base import BANKS_COLUMNS
 from sync.backup import BackupResult, push_snapshot
 from sync.vm import VMError
 
@@ -122,7 +123,38 @@ def _imports(source: str) -> set[str]:
     return {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module}
 
 
-BANKS_FILE = "config/banks.csv"
+BANKS_FILE = "config/banks.csv"  # Git kopija; galvenā kopija ir VM data/likmes.db
+
+
+def banks_table(vm) -> tuple[pd.DataFrame, str]:
+    """Banku saraksts ar pēdējo statusu no VM DB un saraksta kontrolsumma (pārbaudei pirms nosūtīšanas)."""
+    result = vm.likmes_cmd("banks", timeout=60)
+    first, _, body = result.out.partition("\n")
+    if not result.ok or not first.startswith("KONTROLSUMMA:"):
+        raise VMError(f"Neizdevās nolasīt banku sarakstu no VM: {result.err or result.out}")
+    df = pd.read_csv(io.StringIO(body), dtype=str, keep_default_na=False)
+    return df, first.removeprefix("KONTROLSUMMA:").strip()
+
+
+def read_banks_file(vm) -> tuple[str, str]:
+    """Banku saraksts kā CSV teksts (tikai saraksta kolonnas) un kontrolsumma."""
+    df, banks_checksum = banks_table(vm)
+    return df.reindex(columns=BANKS_COLUMNS).to_csv(index=False, lineterminator="\n"), banks_checksum
+
+
+def _commit_id(result) -> str | None:
+    if not result.ok or "KĻŪDA" in result.out:
+        raise VMError(f"Commit VM neizdevās: {result.out or result.err}")
+    line = result.out.strip().splitlines()[-1] if result.out.strip() else ""
+    return None if "nav izmaiņu" in line else line.removeprefix("COMMIT:").strip()
+
+
+def save_banks(vm, text: str, expected: str, author: str, message: str) -> str | None:
+    """Nosūta sarakstu uz VM DB; VM pārbauda kontrolsummu, atjauno config/banks.csv un izveido commit."""
+    result = vm.likmes_cmd("banks-save", author, message, expected, input=text)
+    if result.out.startswith("KONFLIKTS"):
+        raise ConflictError(BANKS_FILE, result.out.partition("\n")[2])
+    return _commit_id(result)
 
 
 def delete_problem(vm, name: str) -> str:
@@ -136,9 +168,8 @@ def delete_problem(vm, name: str) -> str:
 
 
 def script_rows(vm, name: str) -> tuple[pd.DataFrame, str]:
-    """banks.csv rindas, kas izmanto skriptu (indekss = rindas nr. failā), un faila kontrolsumma."""
-    text, banks_checksum = read_file(vm, BANKS_FILE)
-    banks = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
+    """Saraksta rindas, kas izmanto skriptu (indekss = rindas nr. banks.csv), un saraksta kontrolsumma."""
+    banks, banks_checksum = banks_table(vm)
     banks.index = banks.index + 2  # 1. rinda ir galvene
     return banks[banks["skripts"] == name], banks_checksum
 
@@ -157,15 +188,17 @@ def delete_script(vm, rel: str, expected: str, banks_expected: str, author: str,
     current = vm.read_bytes(rel)
     if checksum(current) != expected:
         raise ConflictError(rel, current.decode("utf-8-sig"))
-    text, banks_checksum = read_file(vm, BANKS_FILE)
+    text, banks_checksum = read_banks_file(vm)
     if banks_checksum != banks_expected:
         raise ConflictError(BANKS_FILE, text)
     banks = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
-    keep = banks[banks["skripts"] != name]
-    if len(keep) != len(banks):
-        vm.write_text(BANKS_FILE, keep.to_csv(index=False, lineterminator="\n"))
+    keep = banks[banks["skripts"] != name].to_csv(index=False, lineterminator="\n")
     vm.remove(rel)
-    commit_id = commit(vm, author, message)
+    try:  # saraksta saglabāšanas commit iekļauj arī skripta dzēšanu
+        commit_id = save_banks(vm, keep, banks_expected, author, message)
+    except Exception:
+        vm.write_bytes(rel, current)  # saraksts netika mainīts — skripts atpakaļ
+        raise
     return SaveResult(commit_id, backup_now(vm, author, message) if commit_id else None)
 
 
@@ -199,27 +232,44 @@ def backup_now(vm, author: str, message: str) -> BackupResult:
 
 
 def commit(vm, author: str, message: str) -> str | None:
-    result = vm.likmes_cmd("commit", author, message)
-    if not result.ok or "KĻŪDA" in result.out:
-        raise VMError(f"Commit VM neizdevās: {result.out or result.err}")
-    line = result.out.strip().splitlines()[-1] if result.out.strip() else ""
-    return None if "nav izmaiņu" in line else line.removeprefix("COMMIT:").strip()
+    return _commit_id(vm.likmes_cmd("commit", author, message))
 
 
 def save_files(vm, files: dict[str, tuple[str, str | None]], author: str, message: str) -> SaveResult:
-    """files — {ceļš: (jaunais teksts, kontrolsumma nolasīšanas brīdī vai None jaunam failam)}."""
+    """files — {ceļš: (jaunais teksts, kontrolsumma nolasīšanas brīdī vai None jaunam failam)}.
+
+    config/banks.csv netiek rakstīts pa SFTP: saraksts nonāk VM DB ar save_banks (tajā pašā commit).
+    """
     if not author.strip():
         raise VMError("Ievadi savu vārdu (augšā labajā stūrī) — tas būs commit autors")
+    banks = files.get(BANKS_FILE)
+    previous: dict[str, bytes | None] = {}
     for rel, (_, expected) in files.items():  # vispirms pārbauda visus, tad raksta
+        if rel == BANKS_FILE:
+            text, current_sum = read_banks_file(vm)
+            if current_sum != expected:
+                raise ConflictError(rel, text)
+            continue
         try:
-            current = vm.read_bytes(rel)
+            previous[rel] = vm.read_bytes(rel)
         except FileNotFoundError:
-            current = None
-        if checksum(current) != (expected or ""):
-            raise ConflictError(rel, current.decode("utf-8-sig") if current else "")
-    for rel, (text, _) in files.items():
-        vm.write_text(rel, text)
-    commit_id = commit(vm, author, message)
+            previous[rel] = None
+        if checksum(previous[rel]) != (expected or ""):
+            raise ConflictError(rel, previous[rel].decode("utf-8-sig") if previous[rel] else "")
+    for rel in previous:
+        vm.write_text(rel, files[rel][0])
+    if banks is None:
+        commit_id = commit(vm, author, message)
+    else:
+        try:
+            commit_id = save_banks(vm, banks[0], banks[1], author, message)
+        except Exception:  # saraksts netika saglabāts — atjauno arī pārējos failus
+            for rel, data in previous.items():
+                if data is None:
+                    vm.remove(rel)
+                else:
+                    vm.write_bytes(rel, data)
+            raise
     return SaveResult(commit_id, backup_now(vm, author, message) if commit_id else None)
 
 

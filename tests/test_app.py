@@ -70,11 +70,14 @@ def test_latest_status_merges_partial_runs(vm):
     assert (df[df["skripts"] == "swedbank_noguldijums"]["laiks"] == "2026-12-01 06:00").all()
 
 
-def test_new_banks_row_is_not_run(vm):
-    text = vm.read_text("config/banks.csv") + "LT,https://www.swedbank.lt/x,Mājsaimniecība,LT,krājkonts,swedbank_krajkonts\n"
-    vm.write_text("config/banks.csv", text)
+def test_new_banks_row_is_not_run(vm, monkeypatch):
+    monkeypatch.setattr(vm_files, "backup_now", lambda *a: None)
+    text, checksum = vm_files.read_banks_file(vm)
+    text += "LT,https://www.swedbank.lt/x,Mājsaimniecība,LT,krājkonts,swedbank_krajkonts,\n"
+    vm_files.save_files(vm, {"config/banks.csv": (text, checksum)}, "Laine", "jauna rinda")
     df = vm_data.latest_status(vm)
     assert df.iloc[-1]["statuss"] == vm_data.NOT_RUN and df.iloc[-1]["banka"] == "LT"
+    assert (df["statuss"] != vm_data.NOT_RUN).sum() == 5  # pārējām rindām statuss saglabājies
 
 
 def test_rate_changes(vm):
@@ -97,14 +100,31 @@ def test_scripts_overview(vm):
 
 def test_save_files_commits_and_detects_conflict(vm, monkeypatch):
     monkeypatch.delenv("BACKUP_REPO_URL", raising=False)
-    text, checksum = vm_files.read_file(vm, "config/banks.csv")
+    text, checksum = vm_files.read_banks_file(vm)
     new_text = text.replace("swedbank.lv/business", "swedbank.lv/biznesam")
+    assert new_text != text
     res = vm_files.save_files(vm, {"config/banks.csv": (new_text, checksum)}, "Laine", "banks.csv: jauna saite")
     assert res.commit and not res.backup.ok  # rezerves kopija nav iestatīta
     assert git(vm.root, "log", "-1", "--format=%an|%s") == "Laine|banks.csv: jauna saite"
     with pytest.raises(vm_files.ConflictError):  # vecā kontrolsumma — cits jau mainījis
         vm_files.save_files(vm, {"config/banks.csv": (text, checksum)}, "Kolēģis", "atpakaļ")
-    assert vm.read_text("config/banks.csv") == new_text
+    assert vm.read_text("config/banks.csv") == new_text == vm_files.read_banks_file(vm)[0]  # DB un Git kopija
+
+
+def test_new_script_and_row_one_commit(vm, monkeypatch):
+    """Jauns skripts + saraksta rinda = viens commit; ja saraksts atteikts, skripts netiek atstāts VM."""
+    monkeypatch.setattr(vm_files, "backup_now", lambda *a: None)
+    text, checksum = vm_files.read_banks_file(vm)
+    text += "LT,https://www.x.lt/,Mājsaimniecība,LT,krājkonts,x_krajkonts,\n"
+    rel = "scrapers/x_krajkonts.py"
+    with pytest.raises(vm_files.ConflictError):
+        vm_files.save_files(vm, {rel: ("PRODUCT = 'krājkonts'\n", None), "config/banks.csv": (text, "nepareiza")},
+                            "Laine", "x")
+    assert not (vm.root / rel).exists()
+    vm_files.save_files(vm, {rel: ("PRODUCT = 'krājkonts'\n", None), "config/banks.csv": (text, checksum)},
+                        "Laine", "x_krajkonts.py: jauns")
+    changed = git(vm.root, "show", "--name-only", "--format=", "HEAD").split()
+    assert sorted(changed) == ["config/banks.csv", rel]
 
 
 def test_history_show_and_restore(vm):

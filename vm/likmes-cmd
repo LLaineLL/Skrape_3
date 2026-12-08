@@ -2,6 +2,8 @@
 # Vienīgā komanda, ko Posit lietotājs drīkst palaist caur sudo (kā lietotājs likmes):
 #   sudo -u likmes /usr/local/bin/likmes-cmd run [--regcode 4000... ] [--skripts citadele_krajkonts]
 #   sudo -u likmes /usr/local/bin/likmes-cmd commit "<autors>" "<apraksts>"
+#   sudo -u likmes /usr/local/bin/likmes-cmd banks
+#   sudo -u likmes /usr/local/bin/likmes-cmd banks-save "<autors>" "<apraksts>" <kontrolsumma> < banks.csv
 # @APP_DIR@ aizvieto setup.sh. Rezerves kopiju uz GitHub/GitLab sūta Posit lietotne, nevis VM.
 set -euo pipefail
 
@@ -11,7 +13,8 @@ export APP_DIR
 cd "$APP_DIR"
 
 usage() {
-    echo "Lietošana: likmes-cmd run [--regcode N ...] [--skripts NOSAUKUMS ...] | commit AUTORS APRAKSTS" >&2
+    echo "Lietošana: likmes-cmd run [--regcode N ...] [--skripts NOSAUKUMS ...] | commit AUTORS APRAKSTS" \
+         "| banks | banks-save AUTORS APRAKSTS KONTROLSUMMA < banks.csv" >&2
     exit 2
 }
 
@@ -29,6 +32,17 @@ case "${1:-}" in
         [[ $# -eq 3 ]] || usage
         [[ ${#2} -le 100 && ${#3} -le 500 ]] || { echo "Autors vai apraksts par garu" >&2; exit 2; }
         exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.git_sync commit --autors "$2" --apraksts "$3"
+        ;;
+    banks)
+        # Banku saraksts ar pēdējo statusu (data/likmes.db) un saraksta kontrolsumma
+        [[ $# -eq 1 ]] || usage
+        exec "$PY" -m runner.db banks
+        ;;
+    banks-save)
+        # Jaunais saraksts — no stdin; kontrolsummu pārbauda zem tās pašas slēdzenes kā commit
+        [[ $# -eq 4 ]] || usage
+        [[ ${#2} -le 100 && ${#3} -le 500 && "$4" =~ ^[0-9a-f]{64}$ ]] || { echo "Nederīgi argumenti" >&2; exit 2; }
+        exec /usr/bin/flock "$APP_DIR/data/.git.lock" "$PY" -m runner.db save --autors "$2" --apraksts "$3" --kontrolsumma "$4"
         ;;
     *)
         usage

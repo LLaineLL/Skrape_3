@@ -1,4 +1,4 @@
-"""Cilne „Skriptu pārvaldība”: config/banks.csv kā rediģējama tabula, nosūtīšana uz VM ar commit (14.).
+"""Cilne „Skriptu pārvaldība”: banku saraksts (VM data/likmes.db) kā rediģējama tabula, nosūtīšana ar commit (14.).
 
 Šūnas labo tieši tabulā (dubultklikšķis); katru vērtību pārbauda uzreiz, visu failu — pirms nosūtīšanas.
 """
@@ -29,7 +29,7 @@ def tab_ui():
         ui.tags.li(ui.output_ui("script_names")),
         class_="small")
     return ui.div(
-        ui.card(ui.card_header("Banku saraksts (config/banks.csv VM)"), ui.output_ui("no_vm"), hint,
+        ui.card(ui.card_header("Banku saraksts (VM datubāze; Git vēsturē — config/banks.csv)"), ui.output_ui("no_vm"), hint,
                 ui.div(ui.input_action_button("add_row", "Pievienot rindu", class_="btn-outline-primary btn-sm"),
                        ui.input_action_button("delete_rows", "Dzēst izvēlētās rindas",
                                               class_="btn-outline-danger btn-sm"),
@@ -79,10 +79,9 @@ def tab_server(input, output, session, ctx: Ctx):
         input.reload()
         if not ctx.vm:
             return
-        result = call(vm_files.read_file, ctx.vm, FILE)
+        result = call(vm_files.read_banks_file, ctx.vm)
         if result:
             loaded.set(result)
-            # Vecajā failā kolonnas "baltija" var nebūt — pievieno tukšu (noklusējums)
             df = pd.read_csv(io.StringIO(result[0]), dtype=str, keep_default_na=False)
             df = df.reindex(columns=BANKS_COLUMNS, fill_value="")
             baseline.set(as_text(df))

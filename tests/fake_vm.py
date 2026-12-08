@@ -2,7 +2,7 @@
 import subprocess
 from pathlib import Path, PurePosixPath
 
-from runner import git_sync
+from runner import db, git_sync
 from sync.vm import WRITABLE, CmdResult, VMError
 
 
@@ -50,7 +50,15 @@ class FakeVM:
     def start(self, argv: list[str]) -> None:
         self.started.append(argv)
 
-    def likmes_cmd(self, *args: str, timeout: int = 120) -> CmdResult:
+    def likmes_cmd(self, *args: str, timeout: int = 120, input: str | None = None) -> CmdResult:
+        if args[0] == "banks":
+            conn = db.connect(self.root)
+            out = f"KONTROLSUMMA: {db.checksum(conn)}\n{db.table_csv(conn)}"
+            conn.close()
+            return CmdResult(0, out, "")
+        if args[0] == "banks-save":
+            out = db.save(self.root, input or "", args[3], args[1], args[2])
+            return CmdResult(0 if out.startswith(("COMMIT", "KONFLIKTS")) else 1, out + "\n", "")
         assert args[0] == "commit"
         commit_id = git_sync.commit(self.root, args[1], args[2])
         return CmdResult(0, f"COMMIT: {commit_id}\n" if commit_id else "COMMIT: nav izmaiņu\n", "")

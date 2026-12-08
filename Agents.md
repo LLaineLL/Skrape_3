@@ -63,7 +63,7 @@ Sistēmas daļas:
 ## Kā kods nonāk VM
 
 VM kodu saņem **tikai no Posit lietotnes caur SSH/SFTP**, nevis no Git:
-- **Banku skripti** (`scrapers/<banka>_<produkts>.py`, `<banka>_common.py`) un **`config/` faili** (`banks.csv`, `excel_termini.csv`) — galvenā kopija ir VM. Posit lietotne tos nolasa no VM, labo, testē un pēc veiksmīga testa un lietotāja apstiprinājuma nosūta atpakaļ.
+- **Banku skripti** (`scrapers/<banka>_<produkts>.py`, `<banka>_common.py`), **banku saraksts** (`data/likmes.db`, Git kopija `config/banks.csv`) un `config/excel_termini.csv` — galvenā kopija ir VM. Posit lietotne tos nolasa no VM, labo, testē un pēc veiksmīga testa un lietotāja apstiprinājuma nosūta atpakaļ.
 - **Kopīgie moduļi** (`scrapers/base.py`, `scrapers/models.py`, `runner/`) — ir Posit lietotnes kodā. Saskarnē poga „Atjaunināt VM kodu” tos nosūta uz VM. Banku skripti, kas VM jau ir, šajā brīdī netiek pārrakstīti; no lietotnes tiek nosūtīti tikai tie, kuru VM vēl nav (sākotnējā uzstādīšana).
 - VM mapes `scrapers/` un `config/` ir **vietējs Git repozitorijs**. Katra nosūtīšana no Posit ir viens commit ar saprotamu aprakstu un autoru (lietotāju, kurš apstiprināja). Tas dod izmaiņu vēsturi un iespēju atsaukt jebkuru labojumu.
 - **Rezerves kopija:** to veido **Posit lietotne, nevis VM**. Pēc katra veiksmīga commit VM lietotne pagaidu mapē klonē atsevišķu privātu rezerves repozitoriju (izstrādē GitHub, ieviešanā GitLab), ieliek tajā pašreizējo VM `scrapers/` un `config/` saturu (pilnu kopiju, nevis tikai izmaiņu), izveido commit ar to pašu autoru un aprakstu un izpilda `git push`. Tādēļ rezerves kopija vienmēr sakrīt ar VM. Iestatījumi ir Posit vides mainīgajos: `BACKUP_REPO_URL`, `BACKUP_SSH_KEY` (deploy key privātā atslēga). Ja push neizdodas, labojums VM paliek spēkā, kļūda tiek parādīta saskarnē, un nākamā nosūtīšana (vai poga „Nosūtīt rezerves kopiju”) nosūta visu kopā. Posit failu sistēmā rezerves kopija netiek glabāta (tā ir pagaidu). **VM rezerves repozitoriju neizmanto vispār** (nav ne push, ne `git pull`); to izmanto tikai VM atjaunošanai pēc avārijas.
@@ -128,7 +128,9 @@ Skriptu var labot arī ar roku (bez MI) sadaļā „Darbības ar skriptiem”. �
 - Pārbaudīts (2026-11-20): Posit Connect Cloud vidē Playwright un Chromium darbojas, swedbank.lv atvērās ~9 s.
 
 ## Banku saraksts
-Banku saraksts ir failā `config/banks.csv`. Galvenā kopija ir VM; to labo Shiny lietotnes cilnē „Skriptu pārvaldība” — rediģējamā tabulā kā Excel lapā: dubultklikšķis uz šūnas labo vērtību (nepareizu vērtību uzreiz atraida ar paskaidrojumu), „Pievienot rindu” pievieno tukšu rindu, „Dzēst izvēlētās rindas” dzēš izvēlētās. Izmaiņas uz VM nonāk tikai ar „Nosūtīt uz VM” (pirms tam pārbauda visu failu). Kolonnas:
+Banku saraksts ir VM SQLite datubāzes `data/likmes.db` tabulā `bankas`. Tajā pašā tabulā katrai rindai ir arī pēdējā palaidiena statuss (kolonnas `banka`, `statuss`, `likmju_skaits`, `kluda`, `laiks`). Skrāpētājs pēc katra palaidiena (arī vienas bankas) atjauno palaisto rindu statusu, un lietotne statusu nolasa tikai no šīs tabulas. Statuss pieder rindai pēc `regcode`, `url`, `segments`, `produkts`, `skripts`; ja kāda no tām mainīta, rindas statuss ir „nav palaists”.
+`config/banks.csv` ir datubāzes saraksta kolonnu kopija Git vēsturei un rezerves kopijai: to pēc katras saraksta izmaiņas pārraksta VM (`runner/db.py`), lietotne to tieši nemaina. Lietotne sarakstu nolasa ar `likmes-cmd banks` un nosūta ar `likmes-cmd banks-save` (kontrolsummu pārbauda VM zem commit slēdzenes; saraksta saglabāšana un commit ir viena darbība). Ja datubāzes vēl nav, to pirmajā reizē izveido no `config/banks.csv` un pēdējā statusa `statuss_*.csv` failos.
+Galvenā kopija ir VM; to labo Shiny lietotnes cilnē „Skriptu pārvaldība” — rediģējamā tabulā kā Excel lapā: dubultklikšķis uz šūnas labo vērtību (nepareizu vērtību uzreiz atraida ar paskaidrojumu), „Pievienot rindu” pievieno tukšu rindu, „Dzēst izvēlētās rindas” dzēš izvēlētās. Izmaiņas uz VM nonāk tikai ar „Nosūtīt uz VM” (pirms tam pārbauda visu failu). Kolonnas:
 - `regcode` — Latvijas bankām reģistrācijas numurs, pēc kura juridisko nosaukumu programma iegūst no Uzņēmumu reģistra (data.gov.lv API); ārzemju bankām reģistrācijas numura vietā raksta valsts kodu (piemēram, `LT`), un bankas nosaukumu nosaka no saites domēna (piemēram, `swedbank.lt`);
 - `url` — saite uz lapu ar likmju tabulu;
 - `segments` — `Mājsaimniecība` vai `Uzņēmums`;
@@ -225,7 +227,7 @@ Baltija majsaimn,1;2;3;4;5;6;7;8;9;10;11;12;18;24;36;60
 ## Vēsture
 Katrs palaidiens saglabā VM mapē `data/vesture/` divus CSV failus, kuru nosaukumā ir palaišanas datums un laiks:
 - `likmes_GGGG-MM-DD_HH-MM-SS.csv` — visas noskrāpētās likmes (arī tad, ja kādai bankai neizdevās); kolonna `baltija` (`jā`/`nē`) saglabā, vai rinda bija atzīmēta lapai `Baltija majsaimn`, lai Excel var izveidot arī no vēstures;
-- `statuss_GGGG-MM-DD_HH-MM-SS.csv` — katras `banks.csv` rindas statuss (izdevās / kļūda + kļūdas teksts).
+- `statuss_GGGG-MM-DD_HH-MM-SS.csv` — katras `banks.csv` rindas statuss (izdevās / kļūda + kļūdas teksts). Pēdējais statuss tiek ierakstīts arī datubāzes tabulā `bankas` (sk. „Banku saraksts”); lietotne to lasa no tabulas.
 
 CSV: UTF-8 ar BOM, atdalītājs komats, decimālais punkts. **Vienīgā pastāvīgā vēsture ir VM.** Posit failu sistēma ir pagaidu, tāpēc Shiny lietotne vēsturi nolasa no VM caur SFTP un glabā tikai pagaidu kešā. Testa palaišanas vēsturē neieraksta.
 
@@ -276,7 +278,7 @@ app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py,
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
 ```
-VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
+VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/likmes.db` (banku saraksts + statuss), `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
 
 # 4. Funkcijas
 

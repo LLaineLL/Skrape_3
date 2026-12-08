@@ -125,12 +125,15 @@ class VMClient:
 
     # ---------- Komandas ----------
 
-    def run(self, argv: list[str], timeout: int = 120) -> CmdResult:
-        """Izpilda komandu VM mapē VM_APP_DIR un gaida rezultātu."""
+    def run(self, argv: list[str], timeout: int = 120, input: str | None = None) -> CmdResult:
+        """Izpilda komandu VM mapē VM_APP_DIR un gaida rezultātu; input — teksts komandas stdin."""
         command = f"cd {shlex.quote(str(self.app_dir))} && {shlex.join(argv)}"
         with self._lock:
             try:
-                _, stdout, stderr = self._connect().exec_command(command, timeout=timeout)
+                stdin, stdout, stderr = self._connect().exec_command(command, timeout=timeout)
+                if input is not None:
+                    stdin.write(input.encode("utf-8"))
+                    stdin.channel.shutdown_write()  # komanda redz stdin beigas
                 out = stdout.read().decode("utf-8", "replace")
                 err = stderr.read().decode("utf-8", "replace")
                 # out netiek apgriezts: `git show` faila saturam jāpaliek precīzi tādam pašam
@@ -151,8 +154,8 @@ class VMClient:
                 self.close()
                 raise VMError(f"Neizdevās palaist komandu VM: {e}") from e
 
-    def likmes_cmd(self, *args: str, timeout: int = 120) -> CmdResult:
-        return self.run([*LIKMES_CMD, *args], timeout=timeout)
+    def likmes_cmd(self, *args: str, timeout: int = 120, input: str | None = None) -> CmdResult:
+        return self.run([*LIKMES_CMD, *args], timeout=timeout, input=input)
 
     # ---------- Faili (ceļi relatīvi pret VM_APP_DIR) ----------
 

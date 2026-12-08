@@ -1,4 +1,4 @@
-"""Skrāpē visas (vai izvēlētās) bankas no config/banks.csv, saglabā vēsturi un Excel.
+"""Skrāpē visas (vai izvēlētās) bankas no data/likmes.db, saglabā statusu, vēsturi un Excel.
 
 Palaišana no projekta mapes:
     python -m runner.run_all                      # visas bankas
@@ -16,9 +16,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from scrapers.base import load_banks, make_session, scrape_entry
+from scrapers.base import make_session, scrape_entry
 from scrapers.models import BankEntry, EntryResult
 
+from . import db
 from .export import TERMS_FILE, build_excel, load_excel_terms
 from .history import rates_frame, save_run
 from .notify import notify, summary_text
@@ -67,17 +68,22 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
     setup_logging(base / "logs")
     started = datetime.now()
 
-    entries = load_banks(base / "config" / "banks.csv")
+    conn = db.connect(base)
+    entries = db.read_entries(conn)
+    conn.close()  # skrāpēšana var ilgt; statusu ieraksta ar jaunu savienojumu
     full_run = not regcodes and not scripts
     if regcodes:
         entries = [e for e in entries if e.regcode in regcodes]
     if scripts:
         entries = [e for e in entries if e.script in scripts]
     if not entries:
-        log.error("Neviena banks.csv rinda neatbilst filtram")
+        log.error("Neviena banku saraksta rinda neatbilst filtram")
         return 2
 
     results = scrape_all(entries, Registry(base / "data" / "registry_cache.json"))
+    conn = db.connect(base)
+    db.update_status(conn, results, started)
+    conn.close()
     rates_path, status_path = save_run(results, started, base / "data" / "vesture")
     log.info("Vēsture saglabāta: %s, %s", rates_path.name, status_path.name)
 

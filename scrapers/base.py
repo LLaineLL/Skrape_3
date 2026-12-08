@@ -4,6 +4,7 @@ Bankas skripti izmanto tikai šīs funkcijas, lai loģika nebūtu dublēta katr�
 """
 import csv
 import importlib
+import io
 import re
 import time
 from pathlib import Path
@@ -128,7 +129,12 @@ def segment_from_label(label: str) -> str | None:
 
 def load_banks(path: Path) -> list[BankEntry]:
     """Nolasa config/banks.csv un pārbauda kolonnas un vērtības."""
-    with Path(path).open(encoding="utf-8-sig", newline="") as f:
+    return parse_banks(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def parse_banks(text: str) -> list[BankEntry]:
+    """Banku saraksts no CSV teksta (arī no lietotnes nosūtītā saraksta pirms ierakstīšanas DB)."""
+    with io.StringIO(text.lstrip("﻿"), newline="") as f:
         reader = csv.DictReader(f)
         # Vecais fails bez kolonnas "baltija" ir derīgs (VM kopija līdz pirmajai saglabāšanai)
         if reader.fieldnames not in (BANKS_COLUMNS, BANKS_COLUMNS[:-1]):

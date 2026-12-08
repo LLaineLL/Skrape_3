@@ -8,15 +8,16 @@ from datetime import datetime
 
 import pandas as pd
 
-from runner.history import RATE_COLUMNS, STATUS_COLUMNS, TIME_FORMAT
+import vm_files
+from runner.db import NOT_RUN
+from runner.history import RATE_COLUMNS, TIME_FORMAT
 from scrapers.base import BANKS_COLUMNS
 from sync.vm import LIKMES_CMD
 
 HISTORY_DIR = "data/vesture"
 SUMMARY_FILE = "data/pedejais_kopsavilkums.json"
 LOG_FILE = "logs/run_all.log"
-NOT_RUN = "nav palaists"
-ROW_KEY = ["regcode", "segments", "produkts", "skripts", "saite"]  # viena banks.csv rinda
+ROW_KEY = ["regcode", "segments", "produkts", "skripts", "saite"]  # viena banku saraksta rinda
 
 _cache: dict[str, pd.DataFrame] = {}
 
@@ -44,32 +45,17 @@ def stamp_label(stamp: str) -> str:
 
 
 def read_banks(vm) -> pd.DataFrame:
-    df = _csv(vm.read_bytes("config/banks.csv"))
+    df, _ = vm_files.banks_table(vm)
     return df.reindex(columns=BANKS_COLUMNS).fillna("")
 
 
 def latest_status(vm) -> pd.DataFrame:
-    """Katrai banks.csv rindai — pēdējais statuss jebkurā palaidienā (arī vienas bankas palaidienā)."""
-    banks = read_banks(vm).rename(columns={"url": "saite"})
-    frames = []
-    for stamp in run_stamps(vm):
-        df = history_file(vm, f"statuss_{stamp}.csv").copy()
-        df["laiks"] = stamp_label(stamp)
-        frames.append(df)
-    columns = ["banka", *ROW_KEY, "valsts", "statuss", "likmju_skaits", "kļūda", "laiks"]
-    if frames:
-        history = pd.concat(frames).reindex(columns=STATUS_COLUMNS + ["laiks"])
-        last = history.drop_duplicates(ROW_KEY, keep="last")[
-            ROW_KEY + ["banka", "statuss", "likmju_skaits", "kļūda", "laiks"]]
-    else:
-        last = pd.DataFrame(columns=ROW_KEY + ["banka", "statuss", "likmju_skaits", "kļūda", "laiks"])
-    merged = banks.merge(last, on=ROW_KEY, how="left")
-    merged["banka"] = merged["banka"].fillna(merged["regcode"])
-    merged["statuss"] = merged["statuss"].fillna(NOT_RUN)
-    merged["kļūda"] = merged["kļūda"].fillna("")
-    merged["laiks"] = merged["laiks"].fillna("")
-    merged["likmju_skaits"] = merged["likmju_skaits"].fillna(0).astype(int)
-    return merged[columns]
+    """Katrai saraksta rindai — pēdējais statuss (VM DB tabulā bankas, arī vienas bankas palaidienā)."""
+    df, _ = vm_files.banks_table(vm)
+    df = df.rename(columns={"url": "saite"})
+    df["banka"] = df["banka"].where(df["banka"] != "", df["regcode"])  # vēl nav palaista
+    df["likmju_skaits"] = pd.to_numeric(df["likmju_skaits"], errors="coerce").fillna(0).astype(int)
+    return df[["banka", *ROW_KEY, "valsts", "statuss", "likmju_skaits", "kļūda", "laiks"]]
 
 
 def all_rates(vm) -> pd.DataFrame:
