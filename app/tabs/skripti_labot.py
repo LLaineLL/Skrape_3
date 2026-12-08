@@ -202,7 +202,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     @reactive.event(input.edit)
     def _edit():
         if not current():
-            ui.notification_show("Vispirms izvēlies skriptu sarakstā", type="warning")
+            ui.notification_show("Vispirms spied „Skripts” tabulas rindā", type="warning")
             return
         try:
             open_existing(current())

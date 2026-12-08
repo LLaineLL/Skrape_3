@@ -19,6 +19,7 @@ from scrapers import models
 from scrapers.base import BANKS_COLUMNS
 from sync.backup import BackupResult, push_snapshot
 from sync.vm import VMError
+import vm_locks
 from vm_locks import list_locks
 
 COMMON_MODULES = ("__init__.py", "base.py", "models.py", "_veidne.py")  # atjaunina „Atjaunināt VM kodu”
@@ -65,7 +66,7 @@ def _with_checksum(result, what: str) -> tuple[str, str]:
     """likmes-cmd izvade „KONTROLSUMMA: …\n<CSV>” → (CSV, kontrolsumma)."""
     first, _, body = result.out.partition("\n")
     if not result.ok or not first.startswith("KONTROLSUMMA:"):
-        raise VMError(f"Neizdevās nolasīt {what} no VM: {result.err or result.out}")
+        raise vm_locks.cmd_error(f"Neizdevās nolasīt {what} no VM", result)
     return body, first.removeprefix("KONTROLSUMMA:").strip()
 
 
@@ -135,7 +136,11 @@ BANKS_FILE = "config/banks.csv"  # Git kopija; galvenā kopija ir VM data/likmes
 def banks_table(vm) -> tuple[pd.DataFrame, str]:
     """Banku saraksts ar pēdējo statusu no VM DB un saraksta kontrolsumma (pārbaudei pirms nosūtīšanas)."""
     body, banks_checksum = _with_checksum(vm.likmes_cmd("banks", timeout=60), "banku sarakstu")
-    return pd.read_csv(io.StringIO(body), dtype=str, keep_default_na=False), banks_checksum
+    df = pd.read_csv(io.StringIO(body), dtype=str, keep_default_na=False)
+    missing = [c for c in BANKS_COLUMNS if c not in df.columns]
+    if missing:  # VM vēl ir vecā koda versija — skaidrs paziņojums, nevis lietotnes kļūda
+        raise VMError(f"Banku sarakstā nav kolonnas {', '.join(missing)}. {vm_locks.OLD_VM}")
+    return df, banks_checksum
 
 
 def read_banks_file(vm) -> tuple[str, str]:
@@ -146,7 +151,7 @@ def read_banks_file(vm) -> tuple[str, str]:
 
 def _commit_id(result) -> str | None:
     if not result.ok or "KĻŪDA" in result.out:
-        raise VMError(f"Commit VM neizdevās: {result.out or result.err}")
+        raise vm_locks.cmd_error("Commit VM neizdevās", result)
     line = result.out.strip().splitlines()[-1] if result.out.strip() else ""
     return None if "nav izmaiņu" in line else line.removeprefix("COMMIT:").strip()
 

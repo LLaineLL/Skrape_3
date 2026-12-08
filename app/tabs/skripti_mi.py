@@ -12,12 +12,12 @@ import llm
 import script_edit
 import tools
 import vm_data
-from .common import Ctx
+from .common import Ctx, call
 from .skripti_labot import EditApi
 
 GREETING = ("Sveiki! Varu **izveidot jaunu skriptu** (iedod bankas saiti, produktu, segmentu, valsti, "
-            "regcode un paveidu) vai **salabot esošu** (nosauc skriptu vai izvēlies to sarakstā un spied "
-            "„Labot ar MI”). Gatavo skriptu es notestēšu, bet uz VM to nosūtīsi tu pēc apskates.")
+            "regcode un paveidu) vai **salabot esošu** (nosauc skriptu vai tabulas rindā spied „Skripts” un "
+            "tad „Labot ar MI”). Gatavo skriptu es notestēšu, bet uz VM to nosūtīsi tu pēc apskates.")
 
 SYSTEM_PROMPT = """Tu esi Python izstrādātājs, kas raksta un labo banku likmju skrāpēšanas skriptus.
 Atbildi latviešu valodā, īsi un saprotami iesācējam.
@@ -186,10 +186,12 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     def _fix_with_ai():
         rel = current()
         if not rel:
-            ui.notification_show("Vispirms izvēlies skriptu sarakstā", type="warning")
+            ui.notification_show("Vispirms spied „Skripts” tabulas rindā", type="warning")
             return
         name = rel.removeprefix("scrapers/")
-        status = vm_data.latest_status(ctx.vm)
+        status = call(vm_data.latest_status, ctx.vm)  # VM kļūda — paziņojums, nevis lietotnes kļūda
+        if status is None:
+            return
         errors = status[(status["skripts"] == name[:-3]) & (status["statuss"] == "kļūda")]
         reason = (f" Pēdējā palaidienā kļūda: {errors.iloc[0]['kļūda']}" if not errors.empty else "")
         chat.update_user_input(value=f"Lūdzu, salabo skriptu {name}.{reason}", submit=True)

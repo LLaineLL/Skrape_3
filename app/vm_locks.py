@@ -9,6 +9,14 @@ from runner.locks import BANKS_OBJECT, SHEETS_OBJECT
 from sync.vm import VMError
 
 LABELS = {BANKS_OBJECT: "Banku sarakstu", SHEETS_OBJECT: "Excel lapu sarakstu"}
+OLD_VM = ("VM kods ir vecāks par lietotni. Atjaunini VM: iekopē runner/, scrapers/, vm/ "
+          "un palaid sudo bash vm/setup.sh")
+
+
+def cmd_error(what: str, result) -> VMError:
+    """likmes-cmd kļūda; vecā likmes-cmd uz nezināmu komandu atbild ar „Lietošana: …”."""
+    text = "\n".join(t for t in (result.out.strip(), (result.err or "").strip()) if t)
+    return VMError(f"{what}: {OLD_VM}" if "Lietošana:" in text else f"{what}: {text}")
 
 
 def label(obj: str) -> str:
@@ -21,21 +29,21 @@ def take_lock(vm, user: str, obj: str) -> str:
     result = vm.likmes_cmd("lock", user, obj)
     out = result.out.strip()
     if not result.ok or not (out == "OK" or out.startswith("AIZŅEMTS:")):
-        raise VMError(f"Neizdevās izveidot bloķēšanas atzīmi: {result.err or out}")
+        raise cmd_error("Neizdevās izveidot bloķēšanas atzīmi", result)
     return "" if out == "OK" else out.removeprefix("AIZŅEMTS:").strip()
 
 
 def release_lock(vm, user: str, obj: str) -> None:
     result = vm.likmes_cmd("unlock", user, obj)
     if not result.ok:
-        raise VMError(f"Neizdevās noņemt bloķēšanas atzīmi: {result.err or result.out}")
+        raise cmd_error("Neizdevās noņemt bloķēšanas atzīmi", result)
 
 
 def list_locks(vm) -> dict[str, tuple[str, str]]:
     """Aktīvās atzīmes: {objekts: (lietotājs, laiks)}."""
     result = vm.likmes_cmd("locks", timeout=60)
     if not result.ok:
-        raise VMError(f"Neizdevās nolasīt bloķēšanas atzīmes: {result.err or result.out}")
+        raise cmd_error("Neizdevās nolasīt bloķēšanas atzīmes", result)
     return {r["objekts"]: (r["lietotajs"], r["laiks"]) for r in csv.DictReader(io.StringIO(result.out))}
 
 

@@ -1,8 +1,10 @@
-"""Cilnes „Darbības ar skriptiem” daļa „Rinda un Excel”: izvēlētās saraksta rindas labošana (14.).
+"""Cilnes „Darbības ar skriptiem” rindas logs „Rinda un Excel”: saraksta rindas labošana un dzēšana (14.).
 
+Logu atver tabulas rindas pogas „Labot rindu” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
 Rinda nosaka, KURU lapu skrāpē un kurās Excel lapās likmes nonāk; skripta kods šeit netiek mainīts.
 Saglabāšana: lauku pārbaude → viss saraksts kā skrāpētājam → nosūtīšana uz VM DB ar commit.
 """
+import unicodedata
 from dataclasses import dataclass
 from typing import Callable
 
@@ -23,29 +25,38 @@ from .common import Ctx, EditLock, call, show_backup, status_class
 INPUTS = {c: f"row_{c}" for c in BANKS_COLUMNS}
 
 
+def _ascii(text: str) -> str:
+    """„krājkonts” → „krajkonts” (skriptu nosaukumi ir bez garumzīmēm)."""
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+
+
 @dataclass
 class RowApi:
-    dirty: Callable[[], bool]   # vai formā ir nesaglabātas izmaiņas
+    open: Callable[[int | None, str], None]   # atver rindas logu (rindas nr. vai None — jauna rinda skriptam)
+    ask_delete: Callable[[int], None]         # dzēšanas apstiprinājums
 
 
-def row_tab():
-    return ui.nav_panel(
-        "Rinda un Excel",
-        ui.p("Rinda nosaka, kuru bankas lapu skrāpē un kurās Excel lapās likmes nonāk. "
-             "Skripta kods šeit netiek mainīts.", class_="info-note"),
-        ui.output_ui("row_panel"))
+def row_modal():
+    return ui.modal(
+        ui.p("Rinda nosaka, kuru bankas lapu skrāpē un kurās Excel lapās likmes nonāk. Skripta kods šeit netiek "
+             "mainīts. „Aizvērt” atmet nesaglabātās izmaiņas.", class_="info-note"),
+        ui.output_ui("row_panel"),
+        title="Rinda un Excel", size="l", easy_close=False,
+        footer=ui.input_action_button("row_close", "Aizvērt", class_="btn-outline-secondary"))
 
 
-def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
-               current: reactive.Value) -> RowApi:
-    reset = reactive.Value(0)      # „Atcelt izmaiņas” — formu zīmē no jauna
+def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
+    reset = reactive.Value(0)      # „Atcelt izmaiņas” / loga atvēršana — formu zīmē no jauna
     running = reactive.Value(False)
+    current_row = reactive.Value(None)   # rindas nr. sarakstā (None — jauna rinda skriptam)
+    form_script = reactive.Value("")     # skripts, kuram jauna rinda
+    form_open = reactive.Value(False)    # logs atvērts (aizvērtam logam formas vērtības netiek ņemtas vērā)
 
     @reactive.calc
     def form_base() -> dict | None:
         """Formas sākuma vērtības: izvēlētā rinda vai (skriptam bez rindas) tukša rinda ar šo skriptu."""
-        data, idx, rel = overview(), current_row(), current()
-        if data is None or (idx is None and not rel):
+        data, idx, script = overview(), current_row(), form_script()
+        if data is None or (idx is None and not script):
             return None
         table = data["table"]
         if idx is not None and idx in table.index:
@@ -53,9 +64,11 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             values = {c: row[c] for c in BANKS_COLUMNS}
             values["lapas"] = bank_rows.join_sheets(split_sheets(values["lapas"]), data["sheets"])
             return {"index": idx, "values": values, "row": row}
-        script = rel.removeprefix("scrapers/").removesuffix(".py")
-        return {"index": None, "values": {c: "" for c in BANKS_COLUMNS} | {"valsts": "LV", "skripts": script},
-                "row": None}
+        # Izvēlnēm sākuma vērtība nevar būt tukša (pārlūks izvēlas pirmo) — citādi forma uzreiz būtu „mainīta”
+        product = next((p for p in PRODUCTS if script.endswith(_ascii(p))), PRODUCTS[0])
+        return {"index": None, "row": None,
+                "values": {c: "" for c in BANKS_COLUMNS} | {"valsts": "LV", "skripts": script,
+                                                          "segments": SEGMENTS[0], "produkts": product}}
 
     def form_values() -> dict:
         values = {c: str(input[name]() or "") for c, name in INPUTS.items() if c != "lapas"}
@@ -63,27 +76,39 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
         values["lapas"] = bank_rows.join_sheets(list(input[INPUTS["lapas"]]() or ()), data["sheets"] if data else [])
         return values
 
-    def dirty() -> bool:
-        with reactive.isolate():
-            fb = form_base()
-            if fb is None:
-                return False
-            try:
-                values = form_values()
-            except SilentException:  # forma vēl nav parādīta
-                return False
+    def changed() -> bool:
+        """Vai atvērtajā logā ir nesaglabātas izmaiņas."""
+        fb = form_base()
+        if not form_open() or fb is None:
+            return False
+        try:
+            values = form_values()
+        except SilentException:  # forma vēl nav parādīta
+            return False
         return any(values[c].strip() != fb["values"][c] for c in BANKS_COLUMNS)
 
     edit_lock = EditLock(ctx, vm_locks.BANKS_OBJECT)
 
     @reactive.effect
     def _lock_when_changed():  # kamēr formā ir nesaglabātas izmaiņas, otrs lietotājs sarakstu labot nevar
-        fb = form_base()
-        try:
-            values = form_values()
-        except SilentException:
-            return
-        edit_lock.update(fb is not None and any(values[c].strip() != fb["values"][c] for c in BANKS_COLUMNS))
+        edit_lock.update(changed())
+
+    def open_row(idx: int | None, script: str) -> None:
+        current_row.set(idx)
+        form_script.set(script)
+        form_open.set(True)
+        with reactive.isolate():
+            reset.set(reset() + 1)  # forma vienmēr no jauna (arī tai pašai rindai)
+        ui.modal_show(row_modal())
+
+    def close() -> None:
+        form_open.set(False)
+        ui.modal_remove()
+
+    @reactive.effect
+    @reactive.event(input.row_close)
+    def _close():
+        close()
 
     def bank_scripts() -> list[str]:
         data = overview()
@@ -160,7 +185,7 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             bank_rows.check_sheets(values["lapas"], values["produkts"], sheets)
         except ValueError as e:
             parts.append(ui.div(f"Nevar saglabāt: {e}.", class_="status-error"))
-        if dirty():
+        if changed():
             parts.append(ui.p("Ir nesaglabātas izmaiņas — tās vēl nav VM.", class_="status-error"))
         other = vm_locks.other_holder(data["locks"], vm_locks.BANKS_OBJECT, ctx.user()) if data else ""
         busy = edit_lock.problem() or (f"{other}. Saglabāt nevarēs, kamēr labošana nav pabeigta" if other else "")
@@ -168,7 +193,7 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             parts.append(ui.div(busy, class_="error-box"))
         return ui.div(*parts, class_="preview-box my-2")
 
-    def send(new_table: pd.DataFrame, message: str) -> bool:
+    def send(new_table: pd.DataFrame, message: str, done: str = "Rinda saglabāta VM") -> bool:
         """Pārbauda visu sarakstu un nosūta uz VM (kontrolsumma — no tabulas nolasīšanas brīža)."""
         text = new_table[BANKS_COLUMNS].to_csv(index=False, lineterminator="\n")
         error = vm_files.validate_text(load_banks, text)
@@ -183,7 +208,7 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
                       ctx.user(), message)
         if not result:
             return False
-        ui.notification_show("Rinda saglabāta VM" + (f" (commit {result.commit})" if result.commit else ""),
+        ui.notification_show(done + (f" (commit {result.commit})" if result.commit else ""),
                              type="message")
         show_backup(result.backup)
         return True
@@ -213,8 +238,7 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             new_table.loc[fb["index"]] = [values[c] for c in BANKS_COLUMNS]
             message = bank_rows.change_message(bank, fb["values"], values, input.row_note())
         if send(new_table, message):
-            current_row.set(len(new_table) - 1 if as_new else fb["index"])
-            current.set(f"scrapers/{values['skripts']}.py")
+            close()
             ctx.bump()
 
     @reactive.effect
@@ -232,13 +256,13 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
     def _reset():
         reset.set(reset() + 1)
 
-    @reactive.effect
-    @reactive.event(input.row_delete)
-    def _ask_delete():
-        fb = form_base()
-        if fb is None or fb["row"] is None:
+    def ask_delete(idx: int) -> None:
+        data = overview()
+        if data is None or idx not in data["table"].index:
             return
-        row = fb["row"]
+        current_row.set(idx)
+        form_open.set(False)  # dzēšana atmet nesaglabātās izmaiņas logā
+        row = data["table"].loc[idx]
         ui.modal_show(ui.modal(
             ui.p(f"Dzēst rindu {row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})?"),
             ui.p(f"Saite: {row['url']}. Skripts {row['skripts']}.py paliek VM. Tiks izveidots commit; "
@@ -246,6 +270,13 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
             title="Dzēst rindu",
             footer=ui.div(ui.modal_button("Atcelt"),
                           ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger"))))
+
+    @reactive.effect
+    @reactive.event(input.row_delete)
+    def _ask_delete():  # poga rindas logā
+        fb = form_base()
+        if fb is not None and fb["index"] is not None:
+            ask_delete(fb["index"])
 
     @reactive.effect
     @reactive.event(input.row_confirm_delete)
@@ -257,8 +288,9 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
         row = fb["row"]
         table = data["table"][BANKS_COLUMNS]
         message = bank_rows.change_message(row["banka"] or row["regcode"], fb["values"], None, input.row_note())
-        if send(table.drop(index=fb["index"]), message):
+        if send(table.drop(index=fb["index"]), message, "Rinda dzēsta no VM"):
             current_row.set(None)
+            form_script.set("")
             ctx.bump()
 
     @reactive.effect
@@ -284,4 +316,4 @@ def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
                 ctx.bump()
                 ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
 
-    return RowApi(dirty)
+    return RowApi(open_row, ask_delete)

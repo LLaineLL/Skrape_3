@@ -109,6 +109,7 @@ class EditLock:
     forma uz brīdi izskatās mainīta, kamēr pārlūks atsūta jaunās vērtības.
     """
     DELAY = 1.5
+    RETRY = 15
 
     def __init__(self, ctx: Ctx, obj: str) -> None:
         self.ctx, self.obj, self.dirty, self.since = ctx, obj, False, None
@@ -120,7 +121,7 @@ class EditLock:
             if self.dirty:
                 self.dirty = False
                 release(self.ctx, self.obj)
-                self.problem.set("")
+            self.problem.set("")
             return
         if self.dirty:
             return
@@ -129,5 +130,9 @@ class EditLock:
         if now - self.since < self.DELAY:
             reactive.invalidate_later(self.DELAY)
             return
-        self.dirty = True
-        self.problem.set(acquire(self.ctx, self.obj))
+        problem = acquire(self.ctx, self.obj)
+        self.problem.set(problem)
+        if problem:  # aizņemts — mēģina vēlreiz, kad otrs lietotājs būs beidzis
+            reactive.invalidate_later(self.RETRY)
+        else:
+            self.dirty = True

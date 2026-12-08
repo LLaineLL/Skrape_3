@@ -252,6 +252,14 @@ def test_backup_snapshot_mirrors_vm(vm, tmp_path, monkeypatch):
     assert vm_files.backup_now(vm, "Laine", "vēlreiz").message.startswith("Rezerves kopija jau sakrīt")
 
 
+def test_old_vm_gives_clear_error(vm, monkeypatch):
+    """Vecā likmes-cmd nezina komandu sheets — skaidrs VMError, nevis lietotnes kļūda."""
+    from sync.vm import CmdResult, VMError
+    monkeypatch.setattr(vm, "likmes_cmd", lambda *a, **k: CmdResult(2, "", "Lietošana: likmes-cmd run …"))
+    with pytest.raises(VMError, match="VM kods ir vecāks"):
+        vm_files.read_sheets(vm)
+
+
 def test_backup_without_url(monkeypatch):
     monkeypatch.delenv("BACKUP_REPO_URL", raising=False)
     assert not backup.push_snapshot({}, "Laine", "x").ok
