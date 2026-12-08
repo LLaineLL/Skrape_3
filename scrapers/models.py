@@ -26,17 +26,7 @@ class BankEntry:
     country: str
     product: str
     script: str
-    baltic: bool | None = None      # kolonna "baltija"; None — nav norādīts (noklusējums sk. in_baltic)
-
-    @property
-    def in_baltic(self) -> bool:
-        """Vai rindas likmes iekļaut Excel lapā „Baltija majsaimn” (tikai mājsaimniecību noguldījumi).
-
-        Ja banks.csv nav norādīts, iekļauj ārpus LV rindas — kā pirms kolonnas "baltija" ieviešanas.
-        """
-        if self.product != PRODUCT_DEPOSIT or self.segment != SEGMENT_HOUSEHOLDS:
-            return False
-        return self.country != HOME_COUNTRY if self.baltic is None else self.baltic
+    sheets: tuple[str, ...] = ()    # kolonna "lapas": Excel lapas, kurās iekļaut rindas likmes
 
 
 @dataclass

@@ -12,6 +12,27 @@
   white-space: pre-wrap; font-family: var(--bs-font-monospace); font-size: .8rem;
 }
 .summary-box { white-space: pre-wrap; font-size: .9rem; }
+/* „Ko šī daļa maina” — cilnēs „Rinda un Excel” un „Skripts” */
+.info-note { background: #eef4ff; border-left: 4px solid #0d6efd; padding: .5rem .8rem; font-size: .9rem; }
+.toolbar .form-group { margin-bottom: 0; }
+.preview-box { background: #f8f9fa; padding: .5rem .8rem; font-size: .9rem; }
+.preview-box ul { margin-bottom: 0; }
+
+/* Tabula kā Excel lapa: lapu cilnes, režģa līnijas, pelēka galvene, Calibri */
+.sheet-tabs .nav-tabs { flex-wrap: wrap; border-bottom: 2px solid #217346; }
+.sheet-tabs .nav-link { padding: .25rem .7rem; font-size: .85rem; color: #333; background: #f3f3f3;
+  border: 1px solid #d4d4d4; border-bottom: none; margin-right: 2px; border-radius: 0; }
+.sheet-tabs .nav-link.active { background: #fff; color: #217346; font-weight: 600; border-top: 3px solid #217346; }
+.sheet-tabs .tab-content { display: none; }
+/* Lapa, kurā ir vismaz viena rinda ar statusu „kļūda” */
+.sheet-tabs .nav-link:has(.tab-error) { background: #f8d7da; color: #a61b29; border-color: #e5a4ab; }
+.sheet-tabs .nav-link.active:has(.tab-error) { background: #fff; color: #a61b29; border-top-color: #c82333; }.excel-grid .shiny-data-grid { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: .9rem; }
+.excel-grid .shiny-data-grid table { border-collapse: collapse; }
+.excel-grid .shiny-data-grid th, .excel-grid .shiny-data-grid td {
+  border: 1px solid #d4d4d4; padding: 2px 6px; }
+.excel-grid .shiny-data-grid thead th { background: #f3f3f3; font-weight: 600; color: #222; }
+.excel-grid .shiny-data-grid tbody tr[aria-selected="true"] td,
+.excel-grid .shiny-data-grid tbody tr.row-selected td { outline: 2px solid #217346; outline-offset: -2px; }
 
 /* Koda redaktors */
 .code-editor .CodeMirror { height: 32rem; border: 1px solid #dee2e6; font-size: .85rem; }

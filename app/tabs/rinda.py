@@ -1,0 +1,271 @@
+"""Cilnes „Darbības ar skriptiem” daļa „Rinda un Excel”: izvēlētās saraksta rindas labošana (14.).
+
+Rinda nosaka, KURU lapu skrāpē un kurās Excel lapās likmes nonāk; skripta kods šeit netiek mainīts.
+Saglabāšana: lauku pārbaude → viss saraksts kā skrāpētājam → nosūtīšana uz VM DB ar commit.
+"""
+from dataclasses import dataclass
+from typing import Callable
+
+import pandas as pd
+from shiny import reactive, render, ui
+from shiny.types import SilentException
+
+import bank_rows
+import vm_data
+import vm_files
+from runner.export import split_sheets
+from runner.sheets import INFO_TITLE
+from scrapers.base import BANKS_COLUMNS, load_banks
+from scrapers.models import PRODUCTS, SEGMENTS
+from .common import Ctx, call, show_backup, status_class
+
+INPUTS = {c: f"row_{c}" for c in BANKS_COLUMNS}
+
+
+@dataclass
+class RowApi:
+    dirty: Callable[[], bool]   # vai formā ir nesaglabātas izmaiņas
+
+
+def row_tab():
+    return ui.nav_panel(
+        "Rinda un Excel",
+        ui.p("Rinda nosaka, kuru bankas lapu skrāpē un kurās Excel lapās likmes nonāk. "
+             "Skripta kods šeit netiek mainīts.", class_="info-note"),
+        ui.output_ui("row_panel"))
+
+
+def row_server(input, ctx: Ctx, overview: Callable, current_row: reactive.Value,
+               current: reactive.Value) -> RowApi:
+    reset = reactive.Value(0)      # „Atcelt izmaiņas” — formu zīmē no jauna
+    running = reactive.Value(False)
+
+    @reactive.calc
+    def form_base() -> dict | None:
+        """Formas sākuma vērtības: izvēlētā rinda vai (skriptam bez rindas) tukša rinda ar šo skriptu."""
+        data, idx, rel = overview(), current_row(), current()
+        if data is None or (idx is None and not rel):
+            return None
+        table = data["table"]
+        if idx is not None and idx in table.index:
+            row = table.loc[idx]
+            values = {c: row[c] for c in BANKS_COLUMNS}
+            values["lapas"] = bank_rows.join_sheets(split_sheets(values["lapas"]), data["sheets"])
+            return {"index": idx, "values": values, "row": row}
+        script = rel.removeprefix("scrapers/").removesuffix(".py")
+        return {"index": None, "values": {c: "" for c in BANKS_COLUMNS} | {"valsts": "LV", "skripts": script},
+                "row": None}
+
+    def form_values() -> dict:
+        values = {c: str(input[name]() or "") for c, name in INPUTS.items() if c != "lapas"}
+        data = overview()
+        values["lapas"] = bank_rows.join_sheets(list(input[INPUTS["lapas"]]() or ()), data["sheets"] if data else [])
+        return values
+
+    def dirty() -> bool:
+        with reactive.isolate():
+            fb = form_base()
+            if fb is None:
+                return False
+            try:
+                values = form_values()
+            except SilentException:  # forma vēl nav parādīta
+                return False
+        return any(values[c].strip() != fb["values"][c] for c in BANKS_COLUMNS)
+
+    def bank_scripts() -> list[str]:
+        data = overview()
+        return [s for s in data["scripts"] if not s.endswith("_common")] if data else []
+
+    def sheet_options(value: str) -> dict[str, str]:
+        """Visas Excel lapas ar veidu; pašreizējās vērtības lapas redzamas arī tad, ja sarakstā to vairs nav."""
+        data = overview()
+        options = bank_rows.sheet_choices(data["sheets"] if data else [])
+        return options | {t: f"{t} (nav lapu sarakstā)" for t in split_sheets(value) if t not in options}
+
+    @render.ui
+    def row_panel():
+        reset()
+        fb = form_base()
+        if fb is None:
+            return ui.p("Izvēlies rindu tabulā.", class_="status-muted")
+        v, row = fb["values"], fb["row"]
+
+        def choices(options, value):  # pašreizējā vērtība vienmēr redzama, arī ja tā nav derīga
+            options = dict(options) if isinstance(options, dict) else {o: o for o in options}
+            return options if value in options or not value else {value: value, **options}
+
+        head = (ui.p("Skriptam ", ui.code(f"{v['skripts']}.py"), " vēl nav rindas. Aizpildi laukus un spied "
+                     "„Saglabāt kā jaunu rindu”.", class_="status-muted") if row is None else ui.div(
+            ui.h6(f"{row['banka'] or row['regcode']} — {row['produkts']}, {row['segments']}"),
+            ui.p("Statuss: ", ui.span(row["statuss"], class_=status_class(row["statuss"])),
+                 f" · {row['laiks']}" if row["laiks"] else "", f" · likmes: {row['likmju_skaits']}",
+                 " · ", ui.a("bankas lapa", href=row["url"], target="_blank")),
+            ui.div(row["kļūda"], class_="error-box") if row["kļūda"] else None))
+        return ui.div(
+            head,
+            ui.layout_columns(ui.input_text(INPUTS["regcode"], "regcode (LV — reģ. nr., ārzemju — valsts kods)",
+                                            value=v["regcode"], width="100%"),
+                              ui.input_text(INPUTS["valsts"], "Valsts", value=v["valsts"], width="100%"),
+                              col_widths=[8, 4]),
+            ui.input_text(INPUTS["url"], "Saite uz likmju lapu", value=v["url"], width="100%"),
+            ui.layout_columns(
+                ui.input_select(INPUTS["segments"], "Segments", choices(SEGMENTS, v["segments"]), selected=v["segments"]),
+                ui.input_select(INPUTS["produkts"], "Produkts", choices(PRODUCTS, v["produkts"]), selected=v["produkts"]),
+                col_widths=[6, 6]),
+            ui.input_select(INPUTS["skripts"], "Skripts", choices(bank_scripts(), v["skripts"]),
+                            selected=v["skripts"]),
+            ui.input_selectize(INPUTS["lapas"], "Excel lapas (var izvēlēties vairākas; „Info” — automātiski)",
+                               choices=sheet_options(v["lapas"]), selected=split_sheets(v["lapas"]),
+                               multiple=True, width="100%",
+                               options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
+            ui.output_ui("row_preview"),
+            ui.input_text("row_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
+            ui.div(ui.input_action_button("row_save", "Saglabāt rindu VM", class_="btn-primary")
+                   if row is not None else None,
+                   ui.input_action_button("row_save_new", "Saglabāt kā jaunu rindu",
+                                          class_="btn-outline-primary" if row is not None else "btn-primary"),
+                   ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
+                   class_="d-flex gap-2 flex-wrap"),
+            ui.div(ui.input_action_button("row_run", "Palaist šo rindu VM", class_="btn-outline-secondary btn-sm"),
+                   ui.input_action_button("row_delete", "Dzēst rindu", class_="btn-outline-danger btn-sm"),
+                   class_="d-flex gap-2 mt-2") if row is not None else None)
+
+    @render.ui
+    def row_preview():
+        try:
+            values = form_values()
+        except SilentException:
+            return None
+        data = overview()
+        sheets = data["sheets"] if data else []
+        titles = bank_rows.row_sheets(values, sheets)
+        items = [ui.tags.li(t) for t in titles] + ([ui.tags.li(f"{INFO_TITLE} (apraksts un saite, automātiski)")]
+                                                   if titles else [])
+        parts = [ui.strong("Excel failā šī rinda būs lapās:"), ui.tags.ul(*items)] if titles else [
+            ui.div("Šī rinda Excel failā netiks iekļauta (likmes paliks vēsturē).", class_="status-error")]
+        try:
+            bank_rows.check_sheets(values["lapas"], values["produkts"], sheets)
+        except ValueError as e:
+            parts.append(ui.div(f"Nevar saglabāt: {e}.", class_="status-error"))
+        if dirty():
+            parts.append(ui.p("Ir nesaglabātas izmaiņas — tās vēl nav VM.", class_="status-error"))
+        return ui.div(*parts, class_="preview-box my-2")
+
+    def send(new_table: pd.DataFrame, message: str) -> bool:
+        """Pārbauda visu sarakstu un nosūta uz VM (kontrolsumma — no tabulas nolasīšanas brīža)."""
+        text = new_table[BANKS_COLUMNS].to_csv(index=False, lineterminator="\n")
+        error = vm_files.validate_text(load_banks, text)
+        if not error:
+            error = call(vm_files.product_problems, ctx.vm, new_table.reset_index(drop=True))
+            if error is None:  # VM kļūda jau parādīta
+                return False
+        if error:
+            ui.notification_show(f"Nevar saglabāt: {error}", type="error", duration=12)
+            return False
+        result = call(vm_files.save_files, ctx.vm, {vm_files.BANKS_FILE: (text, overview()["checksum"])},
+                      ctx.user(), message)
+        if not result:
+            return False
+        ui.notification_show("Rinda saglabāta VM" + (f" (commit {result.commit})" if result.commit else ""),
+                             type="message")
+        show_backup(result.backup)
+        return True
+
+    def save(as_new: bool) -> None:
+        fb, data = form_base(), overview()
+        if fb is None or data is None:
+            return
+        try:
+            values = bank_rows.clean_values(form_values(), bank_scripts(), data["sheets"])
+        except ValueError as e:
+            ui.notification_show(f"Nepareizs lauks — {e}", type="error", duration=10)
+            return
+        table = data["table"][BANKS_COLUMNS]
+        bank = fb["row"]["banka"] if fb["row"] is not None and fb["row"]["banka"] else values["regcode"]
+        if as_new:
+            if (table == pd.Series(values)).all(axis=1).any():
+                ui.notification_show("Tāda rinda jau ir — nomaini, piem., saiti vai segmentu", type="warning")
+                return
+            new_table = pd.concat([table, pd.DataFrame([values])], ignore_index=True)
+            message = bank_rows.change_message(bank, None, values, input.row_note())
+        else:
+            if values == fb["values"]:
+                ui.notification_show("Nav izmaiņu, ko saglabāt", type="warning")
+                return
+            new_table = table.copy()
+            new_table.loc[fb["index"]] = [values[c] for c in BANKS_COLUMNS]
+            message = bank_rows.change_message(bank, fb["values"], values, input.row_note())
+        if send(new_table, message):
+            current_row.set(len(new_table) - 1 if as_new else fb["index"])
+            current.set(f"scrapers/{values['skripts']}.py")
+            ctx.bump()
+
+    @reactive.effect
+    @reactive.event(input.row_save)
+    def _save():
+        save(as_new=False)
+
+    @reactive.effect
+    @reactive.event(input.row_save_new)
+    def _save_new():
+        save(as_new=True)
+
+    @reactive.effect
+    @reactive.event(input.row_reset)
+    def _reset():
+        reset.set(reset() + 1)
+
+    @reactive.effect
+    @reactive.event(input.row_delete)
+    def _ask_delete():
+        fb = form_base()
+        if fb is None or fb["row"] is None:
+            return
+        row = fb["row"]
+        ui.modal_show(ui.modal(
+            ui.p(f"Dzēst rindu {row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})?"),
+            ui.p(f"Saite: {row['url']}. Skripts {row['skripts']}.py paliek VM. Tiks izveidots commit; "
+                 "rinda paliks Git vēsturē.", class_="status-muted"),
+            title="Dzēst rindu",
+            footer=ui.div(ui.modal_button("Atcelt"),
+                          ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger"))))
+
+    @reactive.effect
+    @reactive.event(input.row_confirm_delete)
+    def _delete():
+        ui.modal_remove()
+        fb, data = form_base(), overview()
+        if fb is None or fb["row"] is None or data is None:
+            return
+        row = fb["row"]
+        table = data["table"][BANKS_COLUMNS]
+        message = bank_rows.change_message(row["banka"] or row["regcode"], fb["values"], None, input.row_note())
+        if send(table.drop(index=fb["index"]), message):
+            current_row.set(None)
+            ctx.bump()
+
+    @reactive.effect
+    @reactive.event(input.row_run)
+    def _run():
+        fb = form_base()
+        if fb is None or fb["row"] is None:
+            return
+        if call(vm_data.is_running, ctx.vm):
+            ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
+        elif call(vm_data.start_run, ctx.vm, fb["row"]["regcode"], fb["row"]["skripts"]):
+            running.set(True)
+            ui.notification_show("Skrāpēšana VM palaista; statuss atjaunosies, kad tā beigsies", type="message")
+
+    @reactive.effect
+    def _poll():
+        if not running():
+            return
+        reactive.invalidate_later(5)
+        with reactive.isolate():
+            if not call(vm_data.is_running, ctx.vm):
+                running.set(False)
+                ctx.bump()
+                ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
+
+    return RowApi(dirty)

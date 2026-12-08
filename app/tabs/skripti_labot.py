@@ -11,6 +11,7 @@ import pandas as pd
 from shiny import reactive, render, ui
 from shiny.types import SilentException
 
+import bank_rows
 import script_edit
 import script_test
 import vm_files
@@ -36,14 +37,14 @@ class EditApi:
 
 
 def edit_buttons():
+    # Poga „+ Jauna banka ar jaunu skriptu” (id new_script) ir virs tabulas
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
-                  ui.input_action_button("new_script", "Jauns skripts", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("delete_script", "Dzēst skriptu", class_="btn-outline-danger btn-sm"),
                   class_="d-flex gap-2 mb-2")
 
 
-def new_script_modal():
+def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
     return ui.modal(
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
         ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS)),
@@ -52,10 +53,17 @@ def new_script_modal():
         ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods)", width="100%"),
         ui.input_text("new_url", "Saite uz likmju lapu", width="100%"),
         ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", width="100%"),
+        ui.input_selectize("new_sheets", "Excel lapas (var izvēlēties vairākas; „Info” — automātiski)",
+                           choices=sheet_choices, multiple=True, width="100%",
+                           options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
+        ui.p(f"Excel lapu sarakstu neizdevās nolasīt: {sheets_error}", class_="status-error") if sheets_error else None,
         ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
              "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
              "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
-        title="Jauns skripts",
+        ui.p("Ja bankai der esošs skripts (piem., tas pats skripts uzņēmumu lapai), jauns skripts nav "
+             "vajadzīgs: izvēlies līdzīgu rindu tabulā un cilnē „Rinda un Excel” spied „Saglabāt kā jaunu rindu”.",
+             class_="status-muted"),
+        title="Jauna banka ar jaunu skriptu",
         footer=ui.div(ui.modal_button("Atcelt"),
                       ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
                       ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary"),
@@ -69,6 +77,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     last_test = reactive.Value(None)  # {rel, text, result, diff} vai {rel, text, syntax}
     conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
     pending = reactive.Value(None)     # MI ierakstītais teksts, kamēr pārlūks vēl nav atsūtījis redaktora saturu
+    modal_sheets = reactive.Value([])  # Excel lapas, kas piedāvātas logā „Jauna banka”
 
     def start(state: dict) -> None:
         last_test.set(None)
@@ -180,7 +189,13 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if editing():
             ui.notification_show("Vispirms pabeidz vai atcel pašreizējo labošanu", type="warning")
         elif ctx.vm:
-            ui.modal_show(new_script_modal())
+            sheets, error = [], ""
+            try:
+                sheets = vm_files.read_sheets(ctx.vm)[0]
+            except (ValueError, VMError, OSError) as e:
+                error = str(e)
+            modal_sheets.set(sheets)
+            ui.modal_show(new_script_modal(bank_rows.sheet_choices(sheets), error))
 
     def create_from_form(for_ai: bool) -> str | None:
         """Izveido skriptu no loga „Jauns skripts”. for_ai — atgriež ziņu MI čatam."""
@@ -191,6 +206,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.notification_show("Ievadi paveidu — MI jāzina, kuru paveidu skrāpēt", type="warning")
             return None
         try:
+            row["lapas"] = bank_rows.check_sheets(";".join(input.new_sheets() or ()), product, modal_sheets())
             name = open_new(input.new_bank(), product, row)
         except (ValueError, VMError, OSError) as e:
             ui.notification_show(str(e), type="error", duration=12)
@@ -220,7 +236,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
         note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
-                "Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu (cilne „Skriptu pārvaldība”)."
+                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (cilne „Rinda un Excel”)."
                 if not choices else "")
         return ui.div(
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),

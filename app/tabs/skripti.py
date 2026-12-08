@@ -1,25 +1,33 @@
-"""Cilne „Darbības ar skriptiem”: saraksts ar statusu, saturs redaktorā, Git vēsture, salīdzinājums, atjaunošana (27.).
+"""Cilne „Darbības ar skriptiem”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
 
-Labošana ar roku, tests un jauns skripts — modulī skripti_labot.py (17., 28., 29.).
+Zem tabulas: „Rinda un Excel” (rindas labošana, modulis rinda.py), „Skripts” (saturs, labošana, tests —
+skripti_labot.py) un „Skripta vēsture” (Git vēsture, salīdzinājums, atjaunošana); blakus MI čats.
 """
 from shiny import module, reactive, render, ui
+from shiny.types import SilentException
 
+import bank_rows
+import script_edit
 import vm_data
 import vm_files
 import vm_git
-from . import skripti_labot, skripti_mi
+from . import rinda, skripti_labot, skripti_mi
 from .common import Ctx, call, need_vm, show_backup
 
-STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da"}  # saraksta rindu fons: zaļš / sarkans
+STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: zaļš / sarkans
+                 bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
+SCRIPT_TAB = "Skripts"
 
 
 @module.ui
 def tab_ui():
     viewer = ui.navset_card_underline(
-        ui.nav_panel("Saturs", ui.output_ui("file_info"), skripti_labot.edit_buttons(),
+        rinda.row_tab(),
+        ui.nav_panel(SCRIPT_TAB, ui.output_ui("script_usage"), ui.output_ui("file_info"),
+                     skripti_labot.edit_buttons(),
                      ui.div(id=module.resolve_id("editor"), class_="code-editor"),
                      ui.output_ui("edit_panel")),
-        ui.nav_panel("Vēsture",
+        ui.nav_panel("Skripta vēsture",
                      ui.p("Izvēlies vienu versiju (salīdzināt ar pašreizējo vai atjaunot) vai divas versijas "
                           "(salīdzināt savā starpā).", class_="status-muted"),
                      ui.output_data_frame("history"),
@@ -29,44 +37,126 @@ def tab_ui():
                      ui.output_ui("diff")),
         id="viewer",
     )
-    # Augšā saraksts pa visu platumu, zem tā blakus redaktors un MI logs
-    scripts_card = ui.card(ui.card_header("Banku skripti VM"), ui.output_ui("no_vm"),
-                           ui.div(ui.input_action_button("reload", "Pārlādēt",
-                                                         class_="btn-outline-secondary btn-sm")),
-                           ui.output_data_frame("scripts"))
-    return ui.div(scripts_card, ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]))
+    toolbar = ui.div(
+        ui.input_text("search", None, placeholder="Meklēt banku vai skriptu…", width="16rem"),
+        ui.input_select("status_filter", None, choices=bank_rows.STATUS_FILTER, width="13rem"),
+        ui.input_action_button("new_script", "+ Jauna banka ar jaunu skriptu", class_="btn-outline-primary btn-sm"),
+        ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
+        class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
+    # Augšā tabula pa visu platumu, zem tās blakus rinda/skripts un MI logs
+    table_card = ui.card(ui.card_header("Bankas un skripti VM — kā Excel failā: viena rinda = viena saite = "
+                                        "viena bankas rinda lapā (likmes no pēdējā palaidiena)"),
+                         ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
+                         ui.output_ui("sheets_note"), ui.div(ui.output_data_frame("rows"), class_="excel-grid"))
+    return ui.div(table_card, ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]))
 
 
 @module.server
 def tab_server(input, output, session, ctx: Ctx):
     editor_id = module.resolve_id("editor")
     diff_html = reactive.Value("")
-    current = reactive.Value(None)  # izvēlētais skripts paliek izvēlēts arī pēc saraksta pārlādes
-    editing = reactive.Value(None)  # labošanas stāvoklis (sk. skripti_labot.edit_server)
-    delete_banks = reactive.Value("")  # banks.csv kontrolsumma, kad parādīts dzēšanas apstiprinājums
+    current = reactive.Value(None)      # izvēlētais skripts (scrapers/<nosaukums>.py)
+    current_row = reactive.Value(None)  # izvēlētās saraksta rindas nr. (None — skripts bez rindas)
+    editing = reactive.Value(None)      # labošanas stāvoklis (sk. skripti_labot.edit_server)
+    delete_banks = reactive.Value("")   # saraksta kontrolsumma, kad parādīts dzēšanas apstiprinājums
 
     @reactive.calc
     def overview():
+        """Saraksts ar statusu (VM DB) + skripti; ekrāna tabula un atsauces (rinda, skripts)."""
         ctx.refresh()
         input.reload()
         if not ctx.vm:
             return None
-        names = call(vm_files.bank_scripts, ctx.vm)
-        status = call(vm_data.latest_status, ctx.vm)
-        return None if names is None or status is None else vm_files.scripts_overview(names, status)
+        found, names = call(vm_files.banks_table, ctx.vm), call(vm_files.bank_scripts, ctx.vm)
+        rates = call(vm_data.all_rates, ctx.vm)
+        if found is None or names is None or rates is None:
+            return None
+        sheets, sheets_error = [], ""
+        try:  # Excel lapu saraksts — tās pašas lapas un kolonnas kā Excel failā
+            sheets = vm_files.read_sheets(ctx.vm)[0]
+        except (ValueError, FileNotFoundError) as e:
+            sheets_error = str(e)
+        return {"table": found[0], "checksum": found[1], "scripts": names, "sheets": sheets,
+                "sheets_error": sheets_error, "latest": bank_rows.latest_rates(rates)}
+
+    # Cilnes (lapas) un sarkanās cilnes; pārzīmē tikai tad, ja tās mainās, lai izvēle nepazūd
+    tab_state = reactive.Value(None)
 
     @reactive.effect
-    def _remember_selection():
-        df, sel = overview(), scripts.cell_selection()
-        if df is None or not sel or not sel["rows"]:
+    def _tab_state():
+        data = overview()
+        if data is None:
             return
-        rel = f"scrapers/{df.iloc[sel['rows'][0]]['skripts']}"
+        state = (tuple(bank_rows.tabs(data["sheets"])), frozenset(bank_rows.error_tabs(data["table"], data["sheets"])))
+        with reactive.isolate():
+            if state != tab_state():
+                tab_state.set(state)
+
+    @render.ui
+    def sheet_tabs():
+        state = tab_state()
+        if state is None:
+            return None
+        titles, errors = state
+        with reactive.isolate():
+            try:
+                chosen = input.sheet_tab()
+            except SilentException:  # pirmajā reizē cilnes vēl nav
+                chosen = None
+        return ui.navset_tab(
+            *[ui.nav_panel(ui.span(t, class_="tab-error", title="Lapā ir rinda ar kļūdu") if t in errors else t,
+                           value=t) for t in titles],
+            id="sheet_tab", selected=chosen if chosen in titles else titles[0])
+
+    @reactive.calc
+    def view():
+        data = overview()
+        if data is None:
+            return None
+        df, refs = bank_rows.tab_view(input.sheet_tab(), data["table"], data["scripts"], data["latest"],
+                                      data["sheets"])
+        return bank_rows.filter_rows(df, refs, input.search(), input.status_filter())
+
+    @render.ui
+    def sheets_note():
+        data = overview()
+        if data and data["sheets_error"]:
+            return ui.p(f"Excel lapu saraksts ir kļūdains ({data['sheets_error']}) — labo to cilnē „Excel lapas”.",
+                        class_="status-error small")
+        return None
+
+    row_api = rinda.row_server(input, ctx, overview, current_row, current)
+
+    @reactive.effect
+    async def _remember_selection():
+        found, sel = view(), rows.cell_selection()
+        if found is None or not sel or not sel["rows"]:
+            return
+        idx, script = found[1][sel["rows"][0]]
+        rel = f"scrapers/{script}.py"
         with reactive.isolate():
             busy = editing() is not None and rel != current()
-        if busy:  # labošanas laikā citu skriptu neatver
-            ui.notification_show(f"Vispirms apstiprini vai atcel {current()} labošanu", type="warning")
+            unsaved = idx != current_row() and row_api.dirty()
+            keep = (current_row(), (current() or "").removeprefix("scrapers/").removesuffix(".py"))
+        if busy or unsaved:
+            ui.notification_show(f"Vispirms apstiprini vai atcel {current()} labošanu" if busy else
+                                 "Izvēlētajā rindā ir nesaglabātas izmaiņas — saglabā tās vai spied "
+                                 "„Atcelt izmaiņas”", type="warning")
+            # Tabulā atpakaļ iezīmē rindu, kas joprojām ir atvērta
+            back = [n for n, ref in enumerate(found[1]) if ref == keep]
+            await rows.update_cell_selection({"type": "row", "rows": back[:1]} if back else None)
             return
-        current.set(rel)
+        # reactive.Value salīdzina objektus, nevis vērtības: vienāds teksts citādi pārzīmētu formu un redaktoru
+        with reactive.isolate():
+            if rel != current():
+                current.set(rel)
+            if idx != current_row():
+                current_row.set(idx)
+
+    @reactive.effect
+    def _show_script_tab():  # sākot labot (arī no MI vai „Jauna banka”), parāda skriptu
+        if editing():
+            ui.update_navs("viewer", selected=SCRIPT_TAB)
 
     def selected_rel() -> str | None:
         return current()
@@ -100,16 +190,36 @@ def tab_server(input, output, session, ctx: Ctx):
         return need_vm(ctx)
 
     @render.data_frame
-    def scripts():
-        df = overview()
-        if df is None:
+    def rows():
+        found = view()
+        if found is None:
             return None
+        df = found[0]
         styles = []
+        numbers = bank_rows.number_columns(df)
+        if numbers:  # likmes un summas — pa labi, kā Excel
+            styles.append({"cols": numbers, "style": {"text-align": "right"}})
+        status_col = list(df.columns).index("Statuss")
         for status, color in STATUS_COLORS.items():
-            rows = [i for i, s in enumerate(df["statuss"]) if s == status]
-            if rows:
-                styles.append({"rows": rows, "style": {"background-color": color}})
-        return render.DataGrid(df, selection_mode="row", width="100%", styles=styles or None)
+            marked = [i for i, s in enumerate(df["Statuss"]) if s == status]
+            if marked:  # statusa šūna iekrāsota; likmju šūnas paliek baltas kā Excel
+                styles.append({"rows": marked, "cols": [status_col], "style": {"background-color": color}})
+        return render.DataGrid(df, selection_mode="row", width="100%", height="24rem", styles=styles or None)
+
+    @render.ui
+    def script_usage():
+        rel, data = selected_rel(), overview()
+        if not rel or data is None:
+            return ui.p("Skripts nosaka, KĀ likmes tiek nolasītas no bankas lapas.", class_="info-note")
+        name = rel.removeprefix("scrapers/").removesuffix(".py")
+        used = script_edit.test_rows(data["table"], name)
+        if used.empty:
+            where = "Šo skriptu pašlaik neizmanto neviena rinda."
+        else:
+            names = "; ".join(f"{r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']})"
+                              for _, r in used.iterrows())
+            where = f"Labojums ietekmēs {len(used)} rind{'u' if len(used) == 1 else 'as'}: {names}."
+        return ui.p("Skripts nosaka, KĀ likmes tiek nolasītas no bankas lapas. ", where, class_="info-note")
 
     @render.ui
     def file_info():
@@ -118,7 +228,7 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("Labo: ", ui.code(ed["rel"]), " — izmaiņas nonāks VM tikai pēc testa un apstiprināšanas.",
                         class_="status-error")
         if not rel:
-            return ui.p("Izvēlies skriptu sarakstā vai spied „Jauns skripts”.", class_="status-muted")
+            return ui.p("Izvēlies rindu tabulā vai spied „+ Jauna banka ar jaunu skriptu”.", class_="status-muted")
         return ui.p("Atvērts: ", ui.code(rel), " — tikai apskatei; lai labotu, spied „Labot”.",
                     class_="status-muted")
 
@@ -176,7 +286,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def _ask_delete():
         rel = selected_rel()
         if not rel:
-            ui.notification_show("Vispirms izvēlies skriptu sarakstā", type="warning")
+            ui.notification_show("Vispirms izvēlies rindu vai skriptu tabulā", type="warning")
             return
         if editing():
             ui.notification_show("Vispirms apstiprini vai atcel labošanu", type="warning")
@@ -191,12 +301,12 @@ def tab_server(input, output, session, ctx: Ctx):
         found = call(vm_files.script_rows, ctx.vm, name.removesuffix(".py"))
         if found is None:
             return
-        rows, banks_checksum = found
+        rows_used, banks_checksum = found
         delete_banks.set(banks_checksum)
-        row_list = (ui.div(ui.strong("Tiks dzēstas arī banks.csv rindas (cilne „Skriptu pārvaldība”):"),
+        row_list = (ui.div(ui.strong("Tiks dzēstas arī šīs rindas (tabulā augšā):"),
                            ui.tags.ul(*[ui.tags.li(f"{n}. rinda: {r['url']} ({r['segments']}, {r['produkts']})")
-                                        for n, r in rows.iterrows()]))
-                    if not rows.empty else ui.p("banks.csv rindu, kas izmanto šo skriptu, nav.", class_="status-muted"))
+                                        for n, r in rows_used.iterrows()]))
+                    if not rows_used.empty else ui.p("Rindu, kas izmanto šo skriptu, nav.", class_="status-muted"))
         ui.modal_show(ui.modal(
             ui.p(f"Dzēst skriptu {name} no VM? Tiks izveidots viens commit, un tiks nosūtīta rezerves kopija. "
                  "Skripta saturs paliks VM Git vēsturē un rezerves kopijas vēsturē."),
@@ -225,6 +335,7 @@ def tab_server(input, output, session, ctx: Ctx):
                                  type="message")
             show_backup(result.backup)
             current.set(None)
+            current_row.set(None)
             ctx.bump()
 
     @reactive.effect

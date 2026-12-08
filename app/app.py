@@ -20,7 +20,7 @@ from shiny import App, reactive, ui  # noqa: E402
 load_dotenv(ROOT / ".env")
 
 from sync.vm import VMClient, VMError  # noqa: E402
-from tabs import analitika, bankas, faili, iestatijumi, parskats, skripti, termini  # noqa: E402
+from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti  # noqa: E402
 from tabs.common import Ctx  # noqa: E402
 
 try:
@@ -37,8 +37,7 @@ TABS = [  # (cilnes nosaukums, modulis, id)
     ("Pārskats", parskats, "parskats"),
     ("Analītika", analitika, "analitika"),
     ("Faili", faili, "faili"),
-    ("Skriptu pārvaldība", bankas, "bankas"),
-    ("Excel termiņi", termini, "termini"),
+    ("Excel lapas", lapas, "lapas"),
     ("Iestatījumi", iestatijumi, "iestatijumi"),
 ]
 

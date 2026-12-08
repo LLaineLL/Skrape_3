@@ -61,38 +61,25 @@ def test_segment_from_label(label, segment):
 
 def test_load_banks(tmp_path):
     p = tmp_path / "banks.csv"
-    p.write_text("regcode,url,segments,valsts,produkts,skripts\n"
-                 "1,https://a.lv,Uzņēmums,LV,noguldījums,a_noguldijums\n", encoding="utf-8-sig")
-    [e] = load_banks(p)
-    assert e.segment == "Uzņēmums" and e.script == "a_noguldijums"
+    p.write_text("regcode,url,segments,valsts,produkts,skripts,lapas\n"
+                 "1,https://a.lv,Uzņēmums,LV,noguldījums,a_noguldijums,A; B\n"
+                 "2,https://b.lv,Uzņēmums,LV,krājkonts,b_krajkonts,\n", encoding="utf-8-sig")
+    a, b = load_banks(p)
+    assert a.segment == "Uzņēmums" and a.script == "a_noguldijums" and a.sheets == ("A", "B")
+    assert b.sheets == ()
 
 
-def test_load_banks_baltic_column(tmp_path):
+@pytest.mark.parametrize("header, line, message", [
+    ("regcode,url,segments,valsts,produkts,skripts", "1,https://a.lv,Firma,LV,noguldījums,a", "kolonnas"),
+    ("regcode,url,segments,valsts,produkts,skripts,lapas", "1,https://a.lv,Firma,LV,noguldījums,a,", "2. rinda"),
+    ("regcode,url,segments,valsts,produkts,skripts,lapas", "1,https://a.lv,Uzņēmums,LV,noguldījums,a,A;A",
+     "atkārtojas"),
+])
+def test_load_banks_bad_value(tmp_path, header, line, message):
     p = tmp_path / "banks.csv"
-    p.write_text("regcode,url,segments,valsts,produkts,skripts,baltija\n"
-                 "1,https://a.lv,Mājsaimniecība,LV,noguldījums,a_noguldijums,jā\n"
-                 "LT,https://b.lt,Mājsaimniecība,LT,noguldījums,b_noguldijums,nē\n"
-                 "EE,https://c.ee,Mājsaimniecība,EE,noguldījums,c_noguldijums,\n", encoding="utf-8")
-    lv, lt, ee = load_banks(p)
-    assert (lv.in_baltic, lt.in_baltic, ee.in_baltic) == (True, False, True)  # tukšs — ārpus LV
-
-
-@pytest.mark.parametrize("line", ["1,https://a.lv,Mājsaimniecība,LV,noguldījums,a,varbūt",
-                                  "1,https://a.lv,Mājsaimniecība,LV,krājkonts,a,jā"])
-def test_load_banks_bad_baltic(tmp_path, line):
-    p = tmp_path / "banks.csv"
-    p.write_text(f"regcode,url,segments,valsts,produkts,skripts,baltija\n{line}\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="baltija"):
+    p.write_text(f"{header}\n{line}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
         load_banks(p)
-
-
-def test_load_banks_bad_value(tmp_path):
-    p = tmp_path / "banks.csv"
-    p.write_text("regcode,url,segments,valsts,produkts,skripts\n"
-                 "1,https://a.lv,Firma,LV,noguldījums,a\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="2. rinda"):
-        load_banks(p)
-
 
 def test_validate_ok():
     validate_rates([rate(DEPOSIT, 3), rate(DEPOSIT, 12)], DEPOSIT, "P")

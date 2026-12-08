@@ -20,7 +20,8 @@ from scrapers.base import make_session, scrape_entry
 from scrapers.models import BankEntry, EntryResult
 
 from . import db
-from .export import TERMS_FILE, build_excel, load_excel_terms
+from .export import build_excel
+from .sheets import SHEETS_FILE, load_sheets
 from .history import rates_frame, save_run
 from .notify import notify, summary_text
 from .registry import Registry
@@ -92,8 +93,8 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
     if all_ok and full_run:
         xlsx = base / "output" / f"likmes_{started:%Y-%m-%d}.xlsx"
         try:
-            terms = load_excel_terms(base / "config" / TERMS_FILE)
-            warnings = build_excel(rates_frame(results), xlsx, terms)
+            sheets = load_sheets(base / "config" / SHEETS_FILE)
+            warnings = build_excel(rates_frame(results), xlsx, sheets)
             excel_name = xlsx.name
             log.info("Excel izveidots: %s", xlsx)
         except (OSError, ValueError) as e:  # dati vēsturē jau saglabāti; trūkst tikai Excel

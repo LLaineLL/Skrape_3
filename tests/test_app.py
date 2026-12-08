@@ -1,5 +1,6 @@
 """Lietotnes datu slāņa testi (bez Shiny un bez īstas VM): vm_data, vm_files, analytics, backup."""
 import base64
+import io
 import shutil
 import subprocess
 import sys
@@ -13,15 +14,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
 import analytics  # noqa: E402
+import bank_rows  # noqa: E402
+import sheet_edit  # noqa: E402
 import vm_data  # noqa: E402
 import vm_files  # noqa: E402
 import vm_git  # noqa: E402
 from runner.history import save_run  # noqa: E402
+from runner.sheets import SheetDef  # noqa: E402
 from scrapers.base import load_banks  # noqa: E402
 from scrapers.models import EntryResult, Rate  # noqa: E402
 from sync import backup  # noqa: E402
 from sync.vm import secret_key_text  # noqa: E402
-from tabs.bankas import check_cell  # noqa: E402
+from bank_rows import check_cell  # noqa: E402
 from tests.fake_vm import FakeVM  # noqa: E402
 
 
@@ -90,13 +94,102 @@ def test_rate_changes(vm):
     assert "Plotly.newPlot" in chart and chart.count('"mode":"lines+markers"') == 3  # 3, 12, 24 mēn.
 
 
-def test_scripts_overview(vm):
-    df = vm_files.scripts_overview(vm_files.bank_scripts(vm), vm_data.latest_status(vm)).set_index("skripts")
-    assert "base.py" not in df.index
-    assert df.loc["citadele_krajkonts.py", "statuss"] == "kļūda"
-    assert df.loc["swedbank_noguldijums.py", "statuss"] == "izdevās"
-    assert df.loc["swedbank_common.py", "statuss"] == "palīgfails"
+def test_sheet_tabs_like_excel(vm):
+    """Cilnes pa Excel lapām: kolonnas kā Excel failā ar pēdējām likmēm, beigās skripts un statuss."""
+    table, _ = vm_files.banks_table(vm)
+    latest = bank_rows.latest_rates(vm_data.all_rates(vm))
+    sheets, _ = vm_files.read_sheets(vm)
+    scripts = vm_files.bank_scripts(vm)
+    assert bank_rows.tabs(sheets)[0] == "Latvijas majsaimn kraj" and bank_rows.tabs(sheets)[-1] == bank_rows.NO_ROW_TAB
 
+    term, refs = bank_rows.tab_view("Latvija majsaimn. term", table, scripts, latest, sheets)
+    assert list(term.columns[:3]) == ["KREDITIESTADE", "1 month", "3 months"]
+    assert list(term.columns[-3:]) == ["Skripts", "Statuss", "Laiks"]
+    citadele = term[term["Skripts"] == "citadele_noguldijums.py"].iloc[0]
+    assert (citadele["3 months"], citadele["24 months"], citadele["1 month"]) == ("1.75", "2.2", "")  # jaunākās
+    assert refs[list(term["Skripts"]).index("citadele_noguldijums.py")] == (3, "citadele_noguldijums")
+
+    savings, _ = bank_rows.tab_view("Latvijas majsaimn kraj", table, scripts, latest, sheets)
+    assert list(savings.columns[:3]) == ["KREDITIESTADE", "Nosaukums", "Procentu likme"]
+    failed = savings[savings["Skripts"] == "citadele_krajkonts.py"].iloc[0]
+    assert failed["Statuss"] == "kļūda" and failed["Procentu likme"] == "2"  # pēdējā zināmā likme
+    only_errors, error_refs = bank_rows.filter_rows(savings, _, "", "kļūda")
+    assert list(only_errors["Skripts"]) == ["citadele_krajkonts.py"] and error_refs == [(4, "citadele_krajkonts")]
+    assert bank_rows.number_columns(savings) == [2]
+
+    assert bank_rows.tab_view("Baltija majsaimn", table, scripts, latest, sheets)[0].empty
+    assert bank_rows.tab_view(bank_rows.NO_ROW_TAB, table, scripts, latest, sheets)[1] == [(None, "swedbank_common")]
+    # Sarkana ir tikai cilne, kurā ir rinda ar kļūdu
+    assert bank_rows.error_tabs(table, sheets) == {"Latvijas majsaimn kraj"}
+    table.loc[4, "lapas"] = ""
+    assert bank_rows.error_tabs(table, sheets) == {bank_rows.NOT_INCLUDED}
+
+
+SHEETS = [SheetDef("Noguldījumi", "noguldījums", (1, 12)), SheetDef("Visi", "noguldījums", (12,)),
+          SheetDef("Krājkonti", "krājkonts")]
+
+
+def test_row_sheets_and_message():
+    row = {"regcode": "1", "url": "https://a.lv", "segments": "Mājsaimniecība", "valsts": "LV",
+           "produkts": "noguldījums", "skripts": "a_noguldijums", "lapas": "Visi;Noguldījumi"}
+    assert bank_rows.row_sheets(row, SHEETS) == ["Noguldījumi", "Visi"]
+    assert bank_rows.row_sheets(row | {"lapas": "Krājkonti;Nav"}, SHEETS) == []  # cits veids / nav sarakstā
+    assert bank_rows.sheets_text(row | {"lapas": ""}, SHEETS) == bank_rows.NOT_INCLUDED
+    assert bank_rows.sheet_choices(SHEETS, "krājkonts") == {"Krājkonti": "Krājkonti (krājkonts)"}
+    assert bank_rows.join_sheets(["Visi", "Nav", "Noguldījumi"], SHEETS) == "Noguldījumi;Visi;Nav"
+    message = bank_rows.change_message("Citadele", row, row | {"url": "https://b.lv", "lapas": "Visi"}, "jauna lapa")
+    assert message == "banks.csv: Citadele (noguldījums, Mājsaimniecība) — mainīts: saite, Excel lapas; jauna lapa"
+    assert bank_rows.change_message("X", None, row, "").endswith("pievienota rinda")
+    with pytest.raises(ValueError, match="saite"):
+        bank_rows.clean_values(row | {"url": "a.lv"}, ["a_noguldijums"], SHEETS)
+    assert bank_rows.clean_values(row, ["a_noguldijums"], SHEETS)["lapas"] == "Noguldījumi;Visi"
+
+
+@pytest.mark.parametrize("value, message", [("Krājkonti", "krājkonts lapa"), ("Nav", "nav Excel lapu sarakstā")])
+def test_check_sheets_rejects(value, message):
+    with pytest.raises(ValueError, match=message):
+        bank_rows.check_sheets(value, "noguldījums", SHEETS)
+
+
+def test_sheet_edit_rename_delete_and_kind():
+    """Cilne „Excel lapas”: pārdēvēšana un dzēšana maina rindu kolonnu "lapas"; veidu nevar mainīt, ja ir rindas."""
+    banks = pd.DataFrame([{"produkts": "noguldījums", "lapas": "Noguldījumi;Visi"},
+                          {"produkts": "krājkonts", "lapas": "Krājkonti"}])
+    table = sheet_edit.sheets_table(SHEETS, banks)
+    assert list(table["Lapa"]) == ["Noguldījumi", "Visi", "Krājkonti", "Info"]
+    assert list(table["Rindas"])[:3] == [1, 1, 1]
+    assert list(sheet_edit.rename_in_banks(banks, "Visi", "Kopā")["lapas"]) == ["Noguldījumi;Kopā", "Krājkonti"]
+    assert list(sheet_edit.rename_in_banks(banks, "Visi", "Noguldījumi")["lapas"])[0] == "Noguldījumi"
+    assert list(sheet_edit.remove_from_banks(banks, "Krājkonti")["lapas"]) == ["Noguldījumi;Visi", ""]
+    assert "noņem lapu" in sheet_edit.kind_problem(banks, "Visi", "krājkonts")
+    assert sheet_edit.kind_problem(banks, "Visi", "noguldījums") == ""
+    assert [s.title for s in sheet_edit.move(SHEETS, 2, -1)] == ["Noguldījumi", "Krājkonti", "Visi"]
+    with pytest.raises(ValueError, match="Info"):
+        sheet_edit.move(SHEETS, 2, 1)
+    with pytest.raises(ValueError, match="atkārtojas"):
+        sheet_edit.checked(SHEETS + [SheetDef("visi", "krājkonts")])
+    assert sheet_edit.form_sheet(" Jauna ", "noguldījums", "12, 1") == SheetDef("Jauna", "noguldījums", (1, 12))
+    assert sheet_edit.form_sheet("K", "krājkonts", "x") == SheetDef("K", "krājkonts")
+    old, new = SHEETS[1], SheetDef("Kopā", "noguldījums", (6, 12))
+    assert sheet_edit.change_message(old, new, "", 1) == (
+        "excel_lapas.csv: lapa „Kopā” — mainīts: nosaukums „Visi” → „Kopā”, termiņi 6;12; mainītas 1 banku saraksta rindas")
+
+
+def test_sheets_and_rows_one_commit(vm, monkeypatch):
+    """Lapas pārdēvēšana: excel_lapas.csv un banku saraksts — viens commit."""
+    monkeypatch.setattr(vm_files, "backup_now", lambda *a: None)
+    sheets, sheets_sum = vm_files.read_sheets(vm)
+    banks_text, banks_sum = vm_files.read_banks_file(vm)
+    banks = pd.read_csv(io.StringIO(banks_text), dtype=str, keep_default_na=False)
+    new_sheets = [SheetDef("LV term", s.kind, s.terms) if s.title == "Latvija majsaimn. term" else s for s in sheets]
+    new_banks = sheet_edit.rename_in_banks(banks, "Latvija majsaimn. term", "LV term")
+    vm_files.save_files(vm, {vm_files.SHEETS_PATH: (sheet_edit.sheets_csv(new_sheets), sheets_sum),
+                             vm_files.BANKS_FILE: (new_banks.to_csv(index=False, lineterminator="\n"), banks_sum)},
+                        "Laine", "pārdēvēta lapa")
+    assert sorted(git(vm.root, "show", "--name-only", "--format=", "HEAD").split()) == [
+        "config/banks.csv", "config/excel_lapas.csv"]
+    assert vm_files.read_sheets(vm)[0][2].title == "LV term"
+    assert vm_files.banks_table(vm)[0]["lapas"].tolist().count("LV term") == 2
 
 def test_save_files_commits_and_detects_conflict(vm, monkeypatch):
     monkeypatch.delenv("BACKUP_REPO_URL", raising=False)
@@ -207,17 +300,17 @@ def test_secret_key_text(tmp_path):
 
 
 @pytest.mark.parametrize("column, value, expected", [
-    ("valsts", " lt ", "LT"), ("segments", "Uzņēmums", "Uzņēmums"), ("baltija", "", ""),
+    ("valsts", " lt ", "LT"), ("segments", "Uzņēmums", "Uzņēmums"),
     ("skripts", "a_noguldijums", "a_noguldijums"), ("url", "https://a.lv", "https://a.lv"),
 ])
 def test_check_cell_ok(column, value, expected):
-    """Tabulas šūnas pārbaude cilnē „Skriptu pārvaldība”: derīga vērtība tiek normalizēta."""
+    """Rindas lauka pārbaude cilnē „Rinda un Excel”: derīga vērtība tiek normalizēta."""
     assert check_cell(column, value, ["a_noguldijums"]) == expected
 
 
 @pytest.mark.parametrize("column, value", [
     ("segments", "Firma"), ("produkts", "kredīts"), ("valsts", "LAT"), ("url", "a.lv"),
-    ("skripts", "nav_tada"), ("baltija", "varbūt"), ("regcode", " "),
+    ("skripts", "nav_tada"), ("regcode", " "),
 ])
 def test_check_cell_rejects(column, value):
     with pytest.raises(ValueError):

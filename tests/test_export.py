@@ -1,31 +1,34 @@
-"""Excel faila struktūras testi (AGENTS.md „Rezultāts — Excel fails”)."""
+"""Excel faila struktūras testi (AGENTS.md „Rezultāts — Excel fails”, „Excel lapas”)."""
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from openpyxl import load_workbook
 
-from runner.export import TERMS_FILE, build_excel, load_excel_terms
+from runner.export import build_excel
 from runner.history import rates_frame
+from runner.sheets import (LEGACY_TERMS_FILE, SHEETS_FILE, SheetDef, ensure_sheets_file, legacy_sheets, load_sheets,
+                           parse_sheets, sheets_csv)
 from scrapers.models import BankEntry, EntryResult, Rate
 
-CONFIG_TERMS = Path(__file__).resolve().parents[1] / "config" / TERMS_FILE
-
-LV_HH_DEP = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums")
-LV_BIZ_DEP = BankEntry("1", "https://a.lv/b", "Uzņēmums", "LV", "noguldījums", "a_noguldijums")
-LV_HH_SAV = BankEntry("1", "https://a.lv/k", "Mājsaimniecība", "LV", "krājkonts", "a_krajkonts")
-LV_BIZ_SAV = BankEntry("1", "https://a.lv/kb", "Uzņēmums", "LV", "krājkonts", "a_krajkonts")
-LT_HH_DEP = BankEntry("LT", "https://www.b.lt", "Mājsaimniecība", "LT", "noguldījums", "b_noguldijums")
-EE_HH_DEP = BankEntry("EE", "https://www.c.ee", "Mājsaimniecība", "EE", "noguldījums", "c_noguldijums")
-
-EXPECTED_SHEETS = [
-    "Latvijas majsaimn kraj", "Latvijas uznem", "Latvija majsaimn. term", "Baltija majsaimn",
-    "Info", "Krājkonti Uzņēmumi LV", "Noguldījumi Uzņēmumi ārpus LV", "Krājkonti Mājsaimn. ārpus LV",
-    "Krājkonti Uzņēmumi ārpus LV",
-]
+CONFIG_SHEETS = Path(__file__).resolve().parents[1] / "config" / SHEETS_FILE
+LEGACY_TITLES = ["Latvijas majsaimn kraj", "Latvijas uznem", "Latvija majsaimn. term", "Baltija majsaimn",
+                 "Krājkonti Uzņēmumi LV", "Noguldījumi Uzņēmumi ārpus LV", "Krājkonti Mājsaimn. ārpus LV",
+                 "Krājkonti Uzņēmumi ārpus LV"]
 LV_TERM_HEADER = ["KREDITIESTADE", "1 month", "3 months", "6 months", "9 months", "12 months",
                   "18 months", "24 months", "36 months", "48 months", "60 months"]
-BALTIC_HEADER = ["KREDITIESTADE", "Valsts", "1 month", *(f"{m} months" for m in range(2, 13)),
-                 "18 months", "24 months", "36 months", "60 months", "Index"]
+
+LV_HH_DEP = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums",
+                      ("Latvija majsaimn. term",))
+LV_BIZ_DEP = BankEntry("1", "https://a.lv/b", "Uzņēmums", "LV", "noguldījums", "a_noguldijums", ("Latvijas uznem",))
+LV_HH_SAV = BankEntry("1", "https://a.lv/k", "Mājsaimniecība", "LV", "krājkonts", "a_krajkonts",
+                      ("Latvijas majsaimn kraj",))
+LV_BIZ_SAV = BankEntry("1", "https://a.lv/kb", "Uzņēmums", "LV", "krājkonts", "a_krajkonts",
+                       ("Krājkonti Uzņēmumi LV",))
+LT_HH_DEP = BankEntry("LT", "https://www.b.lt", "Mājsaimniecība", "LT", "noguldījums", "b_noguldijums",
+                      ("Baltija majsaimn",))
+EE_HH_DEP = BankEntry("EE", "https://www.c.ee", "Mājsaimniecība", "EE", "noguldījums", "c_noguldijums",
+                      ("Baltija majsaimn",))
 
 
 def rate(entry, term, value, variant="P", min_amount=None):
@@ -37,6 +40,12 @@ def values(ws, row):
     return [c.value for c in ws[row]]
 
 
+def make(tmp_path, results, sheets=None):
+    path = tmp_path / "likmes.xlsx"
+    warnings = build_excel(rates_frame(results), path, sheets or load_sheets(CONFIG_SHEETS))
+    return load_workbook(path), warnings
+
+
 @pytest.fixture
 def workbook(tmp_path):
     results = [
@@ -45,80 +54,52 @@ def workbook(tmp_path):
         EntryResult(LV_BIZ_DEP, "Banka A", [rate(LV_BIZ_DEP, 1, 1.7, min_amount=500),
                                             rate(LV_BIZ_DEP, 48, 2.6, min_amount=1000)]),
         EntryResult(LV_HH_SAV, "Banka A", [rate(LV_HH_SAV, None, 2.0, variant="Krājrīks")]),
-        EntryResult(LV_BIZ_SAV, "Banka A", [rate(LV_BIZ_SAV, None, 0.5, min_amount=100)]),
+        EntryResult(LV_BIZ_SAV, "Banka A", [rate(LV_BIZ_SAV, None, 0.5, variant="Biznesa krājkonts")]),
         EntryResult(LT_HH_DEP, "b.lt", [rate(LT_HH_DEP, 2, 1.1), rate(LT_HH_DEP, 120, 3.0)]),
         EntryResult(EE_HH_DEP, "c.ee", [rate(EE_HH_DEP, 60, 2.9)]),
     ]
-    path = tmp_path / "likmes.xlsx"
-    warnings = build_excel(rates_frame(results), path, load_excel_terms(CONFIG_TERMS))
-    return load_workbook(path), warnings
+    return make(tmp_path, results)
 
 
 def test_sheet_names_and_order(workbook):
+    """Lapas — no excel_lapas.csv tajā pašā secībā, „Info” vienmēr pēdējā."""
     wb, _ = workbook
-    assert wb.sheetnames == EXPECTED_SHEETS
+    assert wb.sheetnames == LEGACY_TITLES + ["Info"]
     assert all(len(name) <= 31 for name in wb.sheetnames)
 
 
-def test_savings_named(workbook):
-    ws = workbook[0]["Latvijas majsaimn kraj"]
-    assert values(ws, 1) == ["KREDITIESTADE", "Nosaukums", "Procentu likme"]
-    assert values(ws, 2) == ["Banka A", "Krājrīks", 2.0]
+def test_savings_sheets(workbook):
+    wb, _ = workbook
+    assert values(wb["Latvijas majsaimn kraj"], 1) == ["KREDITIESTADE", "Nosaukums", "Procentu likme"]
+    assert values(wb["Latvijas majsaimn kraj"], 2) == ["Banka A", "Krājrīks", 2.0]
+    assert values(wb["Krājkonti Uzņēmumi LV"], 2) == ["Banka A", "Biznesa krājkonts", 0.5]
 
 
-def test_lv_term_sheets(workbook):
+def test_deposit_sheets(workbook):
     wb, _ = workbook
     hh = wb["Latvija majsaimn. term"]
     assert values(hh, 1) == LV_TERM_HEADER
     assert values(hh, 2) == ["Banka A", None, 2.0, None, None, 2.5, None, None, None, None, None]
     biz = wb["Latvijas uznem"]
-    assert values(biz, 1) == LV_TERM_HEADER
     assert values(biz, 2) == ["Banka A", 1.7, None, None, None, None, None, None, None, 2.6, None]
+    baltic = wb["Baltija majsaimn"]
+    assert values(baltic, 1)[:3] == ["KREDITIESTADE", "1 month", "2 months"]
+    assert [values(baltic, r)[0] for r in (2, 3)] == ["b.lt", "c.ee"]  # pēc bankas nosaukuma
+    empty = wb["Noguldījumi Uzņēmumi ārpus LV"]  # lapa bez datiem — tikai galvene
+    assert empty.max_row == 1 and values(empty, 1)[0] == "KREDITIESTADE"
 
 
-def test_baltic_sheet(workbook):
-    ws = workbook[0]["Baltija majsaimn"]
-    assert values(ws, 1) == BALTIC_HEADER
-    ee, lt = values(ws, 2), values(ws, 3)  # sakārtots pēc valsts: EE, LT
-    assert ee[:2] == ["c.ee", "EE"] and ee[-2:] == [2.9, 1]
-    assert lt[:2] == ["b.lt", "LT"] and lt[3] == 1.1 and lt[-1] == 2
-
-
-def test_info_sheet(workbook):
+def test_info_sheet_describes_all_sheets(workbook):
     ws = workbook[0]["Info"]
     assert values(ws, 1) == ["VEIDS", "KREDITIESTADE", "MIN_SUMMA", "SAIKNE"]
     assert [values(ws, r) for r in range(2, ws.max_row + 1)] == [
         ["Latvijas majsaimn kraj", "Banka A", "Krājkonti", "https://a.lv/k"],
-        ["Latvijas uznem", "Banka A", 500, "https://a.lv/b"],      # mazākā min. summa
+        ["Latvijas uznem", "Banka A", 500, "https://a.lv/b"],         # mazākā min. summa
         ["Latvija majsaimn. term", "Banka A", None, "https://a.lv"],  # min. summa lapā nav norādīta
-        ["Baltija majsaimn", "c.ee", "EE", "https://www.c.ee"],
-        ["Baltija majsaimn", "b.lt", "LT", "https://www.b.lt"],
+        ["Baltija majsaimn", "b.lt", None, "https://www.b.lt"],
+        ["Baltija majsaimn", "c.ee", None, "https://www.c.ee"],
+        ["Krājkonti Uzņēmumi LV", "Banka A", "Krājkonti", "https://a.lv/kb"],
     ]
-
-
-def test_baltic_checkbox(tmp_path):
-    """Ķeksītis banks.csv kolonnā "baltija": LV rindu var iekļaut, ārzemju — izslēgt."""
-    lv = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums", True)
-    lt = BankEntry("LT", "https://www.b.lt", "Mājsaimniecība", "LT", "noguldījums", "b_noguldijums", False)
-    results = [EntryResult(lv, "Banka A", [rate(lv, 12, 2.5)]), EntryResult(lt, "b.lt", [rate(lt, 12, 3.0)])]
-    path = tmp_path / "likmes.xlsx"
-    build_excel(rates_frame(results), path, load_excel_terms(CONFIG_TERMS))
-    wb = load_workbook(path)
-    assert [r[:2] for r in wb["Baltija majsaimn"].iter_rows(min_row=2, values_only=True)] == [("Banka A", "LV")]
-    assert values(wb["Latvija majsaimn. term"], 2)[0] == "Banka A"  # LV lapā paliek
-    assert ["Baltija majsaimn", "Banka A", "LV", "https://a.lv"] in [
-        list(r) for r in wb["Info"].iter_rows(min_row=2, values_only=True)]
-
-
-def test_old_history_without_baltic_column(tmp_path):
-    """Vecā vēsture bez kolonnas "baltija": lapā „Baltija majsaimn” — ārpus LV rindas."""
-    lv = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums", True)
-    results = [EntryResult(lv, "Banka A", [rate(lv, 12, 2.5)]),
-               EntryResult(LT_HH_DEP, "b.lt", [rate(LT_HH_DEP, 12, 3.0)])]
-    path = tmp_path / "likmes.xlsx"
-    build_excel(rates_frame(results).drop(columns="baltija"), path, load_excel_terms(CONFIG_TERMS))
-    rows = list(load_workbook(path)["Baltija majsaimn"].iter_rows(min_row=2, values_only=True))
-    assert [r[:2] for r in rows] == [("b.lt", "LT")]
 
 
 def test_terms_outside_columns_are_warned(workbook):
@@ -128,48 +109,83 @@ def test_terms_outside_columns_are_warned(workbook):
     assert any("Baltija majsaimn" in w and "[120]" in w for w in warnings)
 
 
-def test_new_term_from_config(tmp_path):
-    """Lietotājs pievieno termiņu failā — tas parādās kā kolonna bez koda izmaiņām."""
-    terms = load_excel_terms(CONFIG_TERMS)
-    terms["Latvija majsaimn. term"] = (1, 2)
-    results = [EntryResult(LV_HH_DEP, "Banka A", [rate(LV_HH_DEP, 2, 1.5)])]
+def test_row_in_several_sheets_and_custom_sheets(tmp_path):
+    """Lietotāja lapas: viena rinda var būt vairākās lapās; nezināma lapa vai cits veids — brīdinājums."""
+    sheets = [SheetDef("Mani noguldījumi", "noguldījums", (1, 2)), SheetDef("Visi", "noguldījums", (2,)),
+              SheetDef("Krājkonti", "krājkonts")]
+    entry = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums",
+                      ("Mani noguldījumi", "Visi", "Krājkonti", "Nav tādas"))
+    wb, warnings = make(tmp_path, [EntryResult(entry, "Banka A", [rate(entry, 2, 1.5)])], sheets)
+    assert wb.sheetnames == ["Mani noguldījumi", "Visi", "Krājkonti", "Info"]
+    assert values(wb["Mani noguldījumi"], 2) == ["Banka A", None, 1.5]
+    assert values(wb["Visi"], 2) == ["Banka A", 1.5]
+    assert wb["Krājkonti"].max_row == 1
+    assert any("Nav tādas" in w for w in warnings) and any("krājkonts lapa" in w for w in warnings)
+
+
+def test_old_history_without_sheets_column(tmp_path):
+    """Vecā vēsture (kolonna "baltija", nav "lapas"): lapas pēc vecajiem noteikumiem."""
+    lv = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums")
+    rates = rates_frame([EntryResult(lv, "Banka A", [rate(lv, 12, 2.5)]),
+                         EntryResult(LT_HH_DEP, "b.lt", [rate(LT_HH_DEP, 12, 3.0)])])
+    rates = rates.drop(columns="lapas").assign(baltija=["jā", ""])
     path = tmp_path / "likmes.xlsx"
-    assert build_excel(rates_frame(results), path, terms) == []
-    ws = load_workbook(path)["Latvija majsaimn. term"]
-    assert values(ws, 1) == ["KREDITIESTADE", "1 month", "2 months"]
-    assert values(ws, 2) == ["Banka A", None, 1.5]
+    build_excel(rates, path, load_sheets(CONFIG_SHEETS))
+    wb = load_workbook(path)
+    assert [r[0] for r in wb["Baltija majsaimn"].iter_rows(min_row=2, values_only=True)] == ["Banka A", "b.lt"]
+    assert values(wb["Latvija majsaimn. term"], 2)[0] == "Banka A"
 
 
-def write_terms(tmp_path, text):
-    p = tmp_path / TERMS_FILE
-    p.write_text(text, encoding="utf-8")
-    return p
+@pytest.mark.parametrize("product, segment, country, baltija, expected", [
+    ("noguldījums", "Mājsaimniecība", "LV", "", ["Latvija majsaimn. term"]),
+    ("noguldījums", "Mājsaimniecība", "LV", "jā", ["Latvija majsaimn. term", "Baltija majsaimn"]),
+    ("noguldījums", "Mājsaimniecība", "LT", "", ["Baltija majsaimn"]),
+    ("noguldījums", "Mājsaimniecība", "LT", "nē", []),
+    ("krājkonts", "Uzņēmums", "EE", None, ["Krājkonti Uzņēmumi ārpus LV"]),
+])
+def test_legacy_sheets(product, segment, country, baltija, expected):
+    assert legacy_sheets(product, segment, country, baltija) == expected
 
 
-def test_load_terms_sorted(tmp_path):
-    p = write_terms(tmp_path, "lapa,termini\nLatvijas uznem,12; 3;1\nLatvija majsaimn. term,1\n"
-                              "Baltija majsaimn,60;2\n")
-    assert load_excel_terms(p) == {"Latvijas uznem": (1, 3, 12), "Latvija majsaimn. term": (1,),
-                                   "Baltija majsaimn": (2, 60)}
+def test_parse_sheets_roundtrip():
+    sheets = load_sheets(CONFIG_SHEETS)
+    assert [s.title for s in sheets] == LEGACY_TITLES
+    assert parse_sheets(sheets_csv(sheets)) == sheets
+    assert parse_sheets("lapa,veids,termini\nA,noguldījums,12; 3;1\nB,krājkonts,5\n") == [
+        SheetDef("A", "noguldījums", (1, 3, 12)), SheetDef("B", "krājkonts")]  # krājkontam termiņi neder
 
 
 @pytest.mark.parametrize("text, message", [
-    ("lapa,termini\nNezināma,1\n", "nezināma lapa"),
-    ("lapa,termini\nLatvijas uznem,1;x\n", "veseliem mēnešiem"),
-    ("lapa,termini\nLatvijas uznem,0\n", "veseliem mēnešiem"),
-    ("lapa,termini\nLatvijas uznem,1;1\n", "atkārtojas"),
-    ("lapa,termini\nLatvijas uznem,1\n", "trūkst lapu"),
-    ("lapa;termini\nLatvijas uznem;1\n", "kolonnas"),
+    ("lapa,veids,termini\nA,noguldījums,1;x\n", "veseliem mēnešiem"),
+    ("lapa,veids,termini\nA,noguldījums,0\n", "veseliem mēnešiem"),
+    ("lapa,veids,termini\nA,noguldījums,1;1\n", "atkārtojas"),
+    ("lapa,veids,termini\nA,noguldījums,\n", "veseliem mēnešiem"),
+    ("lapa,veids,termini\nA,kredīts,1\n", "veids"),
+    ("lapa,veids,termini\nA,krājkonts,\na,krājkonts,\n", "atkārtojas"),
+    ("lapa,veids,termini\nInfo,krājkonts,\n", "Info"),
+    ("lapa,veids,termini\nA:B,krājkonts,\n", "nedrīkst"),
+    (f"lapa,veids,termini\n{'x' * 32},krājkonts,\n", "31"),
+    ("lapa,termini\nA,1\n", "kolonnas"),
 ])
-def test_load_terms_errors(tmp_path, text, message):
+def test_parse_sheets_errors(text, message):
     with pytest.raises(ValueError, match=message):
-        load_excel_terms(write_terms(tmp_path, text))
+        parse_sheets(text)
 
 
-def test_old_format_sheets(workbook):
-    wb, _ = workbook
-    sav = wb["Krājkonti Uzņēmumi LV"]
-    assert values(sav, 1) == ["Banka", "Min. summa", "Maks. summa", "Likme"]
-    assert values(sav, 2) == ["Banka A", 100, None, 0.5]
-    empty = wb["Noguldījumi Uzņēmumi ārpus LV"]  # lapa bez datiem — tikai galvene
-    assert empty.max_row == 1 and values(empty, 1) == ["Banka", "Min. summa", "Maks. summa"]
+def test_sheets_file_from_old_terms(tmp_path):
+    """Pāreja: excel_lapas.csv no vecā excel_termini.csv (lietotāja termiņi saglabājas), vecais tiek dzēsts."""
+    (tmp_path / LEGACY_TERMS_FILE).write_text("lapa,termini\nLatvijas uznem,1;2\nLatvija majsaimn. term,x\n",
+                                              encoding="utf-8")
+    assert ensure_sheets_file(tmp_path)
+    sheets = {s.title: s for s in load_sheets(tmp_path / SHEETS_FILE)}
+    assert list(sheets) == LEGACY_TITLES
+    assert sheets["Latvijas uznem"].terms == (1, 2)
+    assert sheets["Latvija majsaimn. term"].terms == (1, 3, 6, 9, 12, 18, 24, 36, 48, 60)  # kļūdaina — noklusējums
+    assert sheets["Baltija majsaimn"].terms[:3] == (1, 2, 3)
+    assert not (tmp_path / LEGACY_TERMS_FILE).exists()
+    assert not ensure_sheets_file(tmp_path)  # otrreiz neko nemaina
+
+
+def test_rates_frame_keeps_sheets():
+    df = rates_frame([EntryResult(LV_HH_DEP, "Banka A", [rate(LV_HH_DEP, 3, 2.0)])])
+    assert isinstance(df, pd.DataFrame) and df["lapas"].tolist() == ["Latvija majsaimn. term"]

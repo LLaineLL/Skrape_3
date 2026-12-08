@@ -74,8 +74,12 @@ for file in "$SRC"/scrapers/*.py; do
         echo "  pievienots $name"
     fi
 done
-for file in "$SRC"/config/*.csv; do  # banks.csv, excel_termini.csv — tikai, ja VM to vēl nav
+for file in "$SRC"/config/*.csv; do  # banks.csv, excel_lapas.csv — tikai, ja VM to vēl nav
     name="$(basename "$file")"
+    # Ja VM ir vecais excel_termini.csv, excel_lapas.csv no tā izveido runner/db.py (saglabā termiņus)
+    if [[ "$name" == "excel_lapas.csv" && -e "$APP_DIR/config/excel_termini.csv" ]]; then
+        continue
+    fi
     if [[ ! -e "$APP_DIR/config/$name" ]]; then
         install -o "$RUN_USER" -g "$EDIT_GROUP" -m 664 "$file" "$APP_DIR/config/$name"
         echo "  pievienots $name"

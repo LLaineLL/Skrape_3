@@ -18,8 +18,8 @@ from .models import (CURRENCY, PRODUCT_DEPOSIT, PRODUCT_SAVINGS, PRODUCTS, SEGME
 TIMEOUT = 30            # sekundes vienam pieprasījumam
 REQUEST_INTERVAL = 1.0  # min. pauze starp pieprasījumiem (pieklājīga skrāpēšana)
 USER_AGENT = "Mozilla/5.0 (compatible; likmes-skrapetajs/1.0; noguldijumu likmju apkopojums)"
-BANKS_COLUMNS = ["regcode", "url", "segments", "valsts", "produkts", "skripts", "baltija"]
-BALTIC_VALUES = {"jā": True, "nē": False, "": None}  # "" — noklusējums (BankEntry.in_baltic)
+# "lapas" — Excel lapas, atdalītas ar ";" (lapu saraksts: config/excel_lapas.csv, sk. runner/sheets.py)
+BANKS_COLUMNS = ["regcode", "url", "segments", "valsts", "produkts", "skripts", "lapas"]
 
 # Sinonīmi no SINONIMI.md — segmenta noteikšanai pēc teksta bankas lapā
 SEGMENT_SYNONYMS = {
@@ -136,13 +136,13 @@ def parse_banks(text: str) -> list[BankEntry]:
     """Banku saraksts no CSV teksta (arī no lietotnes nosūtītā saraksta pirms ierakstīšanas DB)."""
     with io.StringIO(text.lstrip("﻿"), newline="") as f:
         reader = csv.DictReader(f)
-        # Vecais fails bez kolonnas "baltija" ir derīgs (VM kopija līdz pirmajai saglabāšanai)
-        if reader.fieldnames not in (BANKS_COLUMNS, BANKS_COLUMNS[:-1]):
+        # Vecais formāts (kolonna "baltija") tiek pārveidots runner/db.py, pirms nonāk šeit
+        if reader.fieldnames != BANKS_COLUMNS:
             raise ValueError(f"banks.csv kolonnas {reader.fieldnames}, gaidītas {BANKS_COLUMNS}")
         entries = []
         for n, row in enumerate(reader, start=2):  # 1. rinda ir galvene
             row = {k: (v or "").strip() for k, v in row.items()}
-            row.setdefault("baltija", "")
+            sheets = [t.strip() for t in row["lapas"].split(";") if t.strip()]
             problems = []
             if row["segments"] not in SEGMENTS:
                 problems.append(f"segments '{row['segments']}' (atļauts: {', '.join(SEGMENTS)})")
@@ -154,14 +154,12 @@ def parse_banks(text: str) -> list[BankEntry]:
                 problems.append(f"url '{row['url']}'")
             if not re.fullmatch(r"[a-z0-9_]+", row["skripts"]):
                 problems.append(f"skripts '{row['skripts']}'")
-            if row["baltija"] not in BALTIC_VALUES:
-                problems.append(f"baltija '{row['baltija']}' (atļauts: jā, nē vai tukšs)")
-            elif row["baltija"] == "jā" and (row["produkts"], row["segments"]) != (PRODUCT_DEPOSIT, SEGMENT_HOUSEHOLDS):
-                problems.append("baltija 'jā' (lapā „Baltija majsaimn” var iekļaut tikai mājsaimniecību noguldījumus)")
+            if len(sheets) != len(set(sheets)):
+                problems.append(f"lapas '{row['lapas']}' (lapa atkārtojas)")
             if problems:
                 raise ValueError(f"banks.csv {n}. rinda: nepareizs " + "; ".join(problems))
             entries.append(BankEntry(row["regcode"], row["url"], row["segments"], row["valsts"],
-                                     row["produkts"], row["skripts"], BALTIC_VALUES[row["baltija"]]))
+                                     row["produkts"], row["skripts"], tuple(sheets)))
     return entries
 
 

@@ -13,6 +13,7 @@ from typing import Callable
 
 import pandas as pd
 
+from runner.sheets import LEGACY_TERMS_FILE, SHEETS_FILE, SheetDef, parse_sheets
 from scrapers import models
 from scrapers.base import BANKS_COLUMNS
 from sync.backup import BackupResult, push_snapshot
@@ -20,6 +21,7 @@ from sync.vm import VMError
 
 COMMON_MODULES = ("__init__.py", "base.py", "models.py", "_veidne.py")  # atjaunina „Atjaunināt VM kodu”
 ROOT = Path(__file__).resolve().parents[1]
+SHEETS_PATH = f"config/{SHEETS_FILE}"
 
 last_backup: BackupResult | None = None  # rāda sadaļā „Iestatījumi”
 
@@ -49,29 +51,15 @@ def read_file(vm, rel: str) -> tuple[str, str]:
     return data.decode("utf-8-sig"), checksum(data)
 
 
+def read_sheets(vm) -> tuple[list[SheetDef], str]:
+    """Excel lapu saraksts (config/excel_lapas.csv) un kontrolsumma; ValueError, ja tas ir kļūdains."""
+    text, file_checksum = read_file(vm, SHEETS_PATH)
+    return parse_sheets(text), file_checksum
+
+
 def bank_scripts(vm) -> list[str]:
     """Banku skripti scrapers/ mapē (bez .py), bez kopīgajiem moduļiem."""
     return [n[:-3] for n in vm.listdir("scrapers") if n.endswith(".py") and n not in COMMON_MODULES]
-
-
-def scripts_overview(scripts: list[str], status: pd.DataFrame) -> pd.DataFrame:
-    """Katram skriptam — banks.csv rindas, kas to izmanto, un pēdējā palaidiena statuss."""
-    rows = []
-    for name in scripts:
-        used = status[status["skripts"] == name]
-        if name.endswith("_common"):
-            state = "palīgfails"
-        elif used.empty:
-            state = "netiek izmantots"
-        elif (used["statuss"] == "kļūda").any():
-            state = "kļūda"
-        elif (used["statuss"] == "izdevās").all():
-            state = "izdevās"
-        else:
-            state = "nav palaists"
-        uses = "; ".join(f"{b} ({p}, {s})" for b, p, s in zip(used["banka"], used["produkts"], used["segments"]))
-        rows.append({"skripts": f"{name}.py", "statuss": state, "banks.csv rindas": uses})
-    return pd.DataFrame(rows, columns=["skripts", "statuss", "banks.csv rindas"])
 
 
 def script_product(source: str) -> str | None:
@@ -285,6 +273,8 @@ def update_vm_code(vm, author: str) -> tuple[list[str], BackupResult | None]:
         vm.write_bytes(f"runner/{path.name}", path.read_bytes())
         sent.append(f"runner/{path.name}")
     config_on_vm = set(vm.listdir("config"))
+    if LEGACY_TERMS_FILE in config_on_vm:  # lapu sarakstu no vecā termiņu faila izveido VM (runner/db.py)
+        config_on_vm.add(SHEETS_FILE)
     for path in sorted((ROOT / "config").glob("*.csv")):
         if path.name not in config_on_vm:
             vm.write_bytes(f"config/{path.name}", path.read_bytes())

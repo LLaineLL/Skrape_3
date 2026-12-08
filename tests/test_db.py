@@ -82,3 +82,46 @@ def test_save_checks_checksum_and_exports_csv(base, monkeypatch):
     assert db.save(base, new_text, old_sum, "Laine", "dzēsta rinda") == "COMMIT: abc123"
     assert (base / "config" / "banks.csv").read_text(encoding="utf-8") == new_text
     assert db.save(base, text, old_sum, "Kolēģis", "atpakaļ").startswith("KONFLIKTS\n" + new_text)
+
+
+OLD_CSV = ("regcode,url,segments,valsts,produkts,skripts,baltija\n"
+           "1,https://a.lv,Mājsaimniecība,LV,noguldījums,a_noguldijums,jā\n"
+           "LT,https://b.lt,Mājsaimniecība,LT,krājkonts,b_krajkonts,\n")
+
+
+def test_old_csv_and_terms_are_upgraded(tmp_path):
+    """Pāreja: vecais banks.csv (kolonna "baltija") un excel_termini.csv → kolonna "lapas" un excel_lapas.csv."""
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "banks.csv").write_text(OLD_CSV, encoding="utf-8")
+    (config / "excel_termini.csv").write_text("lapa,termini\nLatvijas uznem,1;2\n", encoding="utf-8")
+    conn = db.connect(tmp_path)
+    lv, lt = db.read_entries(conn)
+    assert lv.sheets == ("Latvija majsaimn. term", "Baltija majsaimn")
+    assert lt.sheets == ("Krājkonti Mājsaimn. ārpus LV",)
+    assert (config / "excel_lapas.csv").exists() and not (config / "excel_termini.csv").exists()
+    conn.close()
+
+
+def test_old_table_is_upgraded(base):
+    """Pāreja: veca DB tabula ar kolonnu "baltija" → "lapas"; statuss saglabājas, banks.csv pārrakstīts."""
+    path = base / db.DB_FILE
+    path.parent.mkdir(parents=True)
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE bankas (id INTEGER PRIMARY KEY, regcode TEXT NOT NULL DEFAULT '', "
+                "url TEXT NOT NULL DEFAULT '', segments TEXT NOT NULL DEFAULT '', valsts TEXT NOT NULL DEFAULT '', "
+                "produkts TEXT NOT NULL DEFAULT '', skripts TEXT NOT NULL DEFAULT '', "
+                "baltija TEXT NOT NULL DEFAULT '', banka TEXT NOT NULL DEFAULT '', "
+                "statuss TEXT NOT NULL DEFAULT 'nav palaists', likmju_skaits INTEGER NOT NULL DEFAULT 0, "
+                "kluda TEXT NOT NULL DEFAULT '', laiks TEXT NOT NULL DEFAULT '')")
+    old.execute("INSERT INTO bankas (regcode, url, segments, valsts, produkts, skripts, baltija, statuss) "
+                "VALUES ('LT', 'https://b.lt', 'Mājsaimniecība', 'LT', 'noguldījums', 'b_noguldijums', 'nē', 'izdevās')")
+    old.commit()
+    old.close()
+    conn = db.connect(base)
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(bankas)")}
+    assert "lapas" in columns and "baltija" not in columns
+    [row] = conn.execute("SELECT lapas, statuss FROM bankas").fetchall()
+    assert tuple(row) == ("", "izdevās")  # baltija=nē — nevienā lapā
+    assert (base / "config" / "banks.csv").read_text(encoding="utf-8").splitlines()[0].endswith(",lapas")
+    conn.close()
