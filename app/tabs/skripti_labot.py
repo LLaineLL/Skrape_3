@@ -41,6 +41,7 @@ def edit_buttons():
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("delete_script", "Dzēst skriptu", class_="btn-outline-danger btn-sm"),
+                  ui.input_action_button("close_script", "Aizvērt skriptu", class_="btn-outline-secondary btn-sm ms-auto"),
                   class_="d-flex gap-2 mb-2")
 
 
@@ -261,7 +262,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
         note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
-                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (cilne „Rinda un Excel”)."
+                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti bez rindām” poga „Pievienot rindu”)."
                 if not choices else "")
         return ui.div(
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),

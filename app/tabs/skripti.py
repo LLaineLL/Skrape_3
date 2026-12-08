@@ -51,7 +51,9 @@ def tab_ui():
                                         "viena bankas rinda lapā (likmes no pēdējā palaidiena)"),
                          ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
                          ui.output_ui("sheets_note"), ui.div(ui.output_data_frame("rows"), class_="excel-grid"))
-    return ui.div(table_card, ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]))
+    # Skripts un MI čats — paslēpti, līdz lietotājs atver skriptu (rindas poga „Skripts” vai jauns skripts)
+    return ui.div(table_card, ui.div(ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]),
+                                     id=module.resolve_id("script_area"), style="display: none"))
 
 
 @module.server
@@ -156,11 +158,25 @@ def tab_server(input, output, session, ctx: Ctx):
         elif action == "script":
             rel = f"scrapers/{script}.py"
             if editing() is not None and editing()["rel"] != rel:
-                ui.notification_show(f"Vispirms apstiprini vai atcel {editing()['rel']} labošanu", type="warning")
+                ui.notification_show(f"Vispirms apstiprini vai atcel {editing()['rel']} labošanu (zem tabulas — "
+                                     "„Apstiprināt un nosūtīt uz VM” vai „Atcelt labošanu”)", type="warning")
                 return
             if rel != current():  # reactive.Value salīdzina objektus — vienāds teksts pārzīmētu redaktoru
                 current.set(rel)
             ui.update_navset("viewer", selected=SCRIPT_TAB)
+
+    @reactive.effect
+    async def _show_script_area():
+        await session.send_custom_message("show_area", {"id": module.resolve_id("script_area"),
+                                                        "show": bool(current() or editing())})
+
+    @reactive.effect
+    @reactive.event(input.close_script)
+    def _close_script():
+        if editing():
+            ui.notification_show("Vispirms apstiprini vai atcel labošanu", type="warning")
+        else:
+            current.set(None)
 
     @reactive.effect
     def _show_script_tab():  # sākot labot (arī no MI vai „Jauna banka”), parāda skriptu

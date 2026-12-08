@@ -43,4 +43,18 @@
 
   // Pārslēdzot cilnes, redaktoram jāpārzīmē sevi, citādi tas paliek tukšs
   document.addEventListener("shown.bs.tab", () => Object.values(editors).forEach((cm) => cm.refresh()));
+
+  // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
+  Shiny.addCustomMessageHandler("show_area", function (msg) {
+    const el = document.getElementById(msg.id);
+    if (!el) return;
+    const wasHidden = el.style.display === "none";
+    el.style.display = msg.show ? "" : "none";
+    if (msg.show && wasHidden) {
+      setTimeout(() => {
+        Object.values(editors).forEach((cm) => cm.refresh());
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 50);
+    }
+  });
 })();

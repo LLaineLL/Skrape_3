@@ -41,13 +41,18 @@ TABS = [  # (cilnes nosaukums, modulis, id)
     ("Iestatījumi", iestatijumi, "iestatijumi"),
 ]
 
+def versioned(name: str) -> str:
+    """Saite ar faila versiju: pēc lietotnes atjaunināšanas pārlūks neizmanto veco kopiju no keša."""
+    return f"{name}?v={int((HERE / 'www' / name).stat().st_mtime)}"
+
+
 head = ui.head_content(
     ui.tags.link(rel="stylesheet", href="codemirror/codemirror.css"),
-    ui.tags.link(rel="stylesheet", href="styles.css"),
+    ui.tags.link(rel="stylesheet", href=versioned("styles.css")),
     ui.tags.script(src="codemirror/codemirror.js"),
     ui.tags.script(src="codemirror/mode/python/python.js"),
     ui.tags.script(src="plotly/plotly.min.js"),
-    ui.tags.script(src="editor.js"),
+    ui.tags.script(src=versioned("editor.js")),
 )
 
 app_ui = ui.page_navbar(
