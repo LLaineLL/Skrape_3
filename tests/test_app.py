@@ -100,7 +100,7 @@ def test_sheet_tabs_like_excel(vm):
     latest = bank_rows.latest_rates(vm_data.all_rates(vm))
     sheets, _ = vm_files.read_sheets(vm)
     scripts = vm_files.bank_scripts(vm)
-    assert bank_rows.tabs(sheets)[0] == "Latvijas majsaimn kraj" and bank_rows.tabs(sheets)[-1] == bank_rows.NO_ROW_TAB
+    assert bank_rows.tabs(sheets)[0] == "Latvijas majsaimn kraj" and bank_rows.tabs(sheets)[-1] == bank_rows.NO_EXCEL_TAB
 
     term, refs = bank_rows.tab_view("Latvija majsaimn. term", table, scripts, latest, sheets)
     assert list(term.columns[:3]) == ["KREDITIESTADE", "1 month", "3 months"]
@@ -118,11 +118,15 @@ def test_sheet_tabs_like_excel(vm):
     assert bank_rows.number_columns(savings) == [2]
 
     assert bank_rows.tab_view("Baltija majsaimn", table, scripts, latest, sheets)[0].empty
-    assert bank_rows.tab_view(bank_rows.NO_ROW_TAB, table, scripts, latest, sheets)[1] == [(None, "swedbank_common")]
+    assert bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)[1] == [(None, "swedbank_common")]
     # Sarkana ir tikai cilne, kurā ir rinda ar kļūdu
     assert bank_rows.error_tabs(table, sheets) == {"Latvijas majsaimn kraj"}
     table.loc[4, "lapas"] = ""
-    assert bank_rows.error_tabs(table, sheets) == {bank_rows.NOT_INCLUDED}
+    assert bank_rows.error_tabs(table, sheets) == {bank_rows.NO_EXCEL_TAB}
+    # Rinda bez lapas un skripts bez rindas — abi cilnē „Skripti neietekmē Excel”
+    df, refs = bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)
+    assert refs == [(4, "citadele_krajkonts"), (None, "swedbank_common")]
+    assert list(df["Statuss"]) == ["kļūda", bank_rows.HELPER] and df.loc[1, "Banka"] == ""
 
 
 SHEETS = [SheetDef("Noguldījumi", "noguldījums", (1, 12)), SheetDef("Visi", "noguldījums", (12,)),

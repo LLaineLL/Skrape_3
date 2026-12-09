@@ -123,6 +123,16 @@ def test_row_in_several_sheets_and_custom_sheets(tmp_path):
     assert any("Nav tādas" in w for w in warnings) and any("krājkonts lapa" in w for w in warnings)
 
 
+def test_info_only_banks_with_rates_in_sheet(tmp_path):
+    """Ja bankai lapā nav nevienas likmes (termiņi ārpus kolonnām), Info tai rindas nav."""
+    sheets = [SheetDef("Īsie", "noguldījums", (1, 3)), SheetDef("Garie", "noguldījums", (12,))]
+    entry = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums", ("Īsie", "Garie"))
+    wb, _ = make(tmp_path, [EntryResult(entry, "Banka A", [rate(entry, 12, 2.5)])], sheets)
+    assert values(wb["Īsie"], 2) == ["Banka A", None, None]  # lapas saturs nemainās
+    assert [values(wb["Info"], r) for r in range(2, wb["Info"].max_row + 1)] == [
+        ["Garie", "Banka A", None, "https://a.lv"]]
+
+
 def test_old_history_without_sheets_column(tmp_path):
     """Vecā vēsture (kolonna "baltija", nav "lapas"): lapas pēc vecajiem noteikumiem."""
     lv = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums")

@@ -26,7 +26,7 @@ SCRIPT_TAB = "Skripts"
 @module.ui
 def tab_ui():
     viewer = ui.navset_card_underline(
-        ui.nav_panel(SCRIPT_TAB, ui.output_ui("script_usage"), ui.output_ui("file_info"),
+        ui.nav_panel(SCRIPT_TAB, ui.output_ui("script_usage"), ui.output_ui("file_info"), ui.output_ui("sent_panel"),
                      skripti_labot.edit_buttons(),
                      ui.div(id=module.resolve_id("editor"), class_="code-editor"),
                      ui.output_ui("edit_panel")),

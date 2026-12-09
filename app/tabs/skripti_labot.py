@@ -4,6 +4,7 @@ Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā �
 apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.
 """
 import asyncio
+import time
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
@@ -14,6 +15,7 @@ from shiny.types import SilentException
 import bank_rows
 import script_edit
 import script_test
+import vm_data
 import vm_files
 import vm_git
 from scrapers.base import load_banks
@@ -79,8 +81,12 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
     pending = reactive.Value(None)     # MI ierakstītais teksts, kamēr pārlūks vēl nav atsūtījis redaktora saturu
     modal_sheets = reactive.Value([])  # Excel lapas, kas piedāvātas logā „Jauna banka”
+    sent = reactive.Value(None)        # tikko uz VM nosūtītais skripts {rel, name} — piedāvā palaist VM
+    vm_run = reactive.Value("")        # skripts, kura skrāpēšana VM pašlaik notiek
+    vm_run_started = [0.0]             # palaišanas laiks (time.monotonic)
 
     def start(state: dict) -> None:
+        sent.set(None)
         last_test.set(None)
         conflict.set("")
         pending.set(state.get("start"))
@@ -262,7 +268,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
         note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
-                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti bez rindām” poga „Pievienot rindu”)."
+                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē Excel” poga „Pievienot rindu”)."
                 if not choices else "")
         return ui.div(
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
@@ -371,6 +377,60 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             show_backup(result.backup)
             stop_editing()
             current.set(ed["rel"])
+            sent.set({"rel": ed["rel"], "name": ed["name"]})
             ctx.bump()
+
+    @render.ui
+    def sent_panel():
+        s = sent()
+        if not s or editing() or current() != s["rel"]:
+            return None
+        if vm_run() == s["name"]:
+            return ui.div(ui.strong(f"Skrāpēšana VM notiek ({s['name']}.py)… "),
+                          "Kad tā beigsies, statuss tabulā atjaunosies.", class_="preview-box my-2")
+        return ui.div(
+            ui.strong(f"{s['name']}.py ir nosūtīts uz VM. "),
+            "Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzams statuss un likmes "
+            "(visām rindām, kas izmanto šo skriptu; Excel fails netiek veidots).",
+            ui.div(ui.input_action_button("run_sent", "Palaist VM", class_="btn-primary btn-sm"), class_="mt-2"),
+            class_="preview-box my-2")
+
+    @reactive.effect
+    @reactive.event(input.run_sent)
+    def _run_sent():
+        s = sent()
+        if not s:
+            return
+        busy = call(vm_data.is_running, ctx.vm)
+        if busy is None:
+            return
+        if busy:
+            ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
+        elif call(vm_data.start_run, ctx.vm, "", s["name"]):
+            vm_run_started[0] = time.monotonic()
+            vm_run.set(s["name"])
+            ui.notification_show(f"Skrāpēšana VM palaista ({s['name']}.py)", type="message")
+
+    @reactive.effect
+    def _poll_run():
+        name = vm_run()
+        if not name:
+            return
+        reactive.invalidate_later(5)
+        if time.monotonic() - vm_run_started[0] < 4:  # process VM var vēl nebūt sācies
+            return
+        with reactive.isolate():
+            if call(vm_data.is_running, ctx.vm) is not False:
+                return  # vēl notiek (vai VM kļūda — mēģina vēlreiz)
+            vm_run.set("")
+            sent.set(None)
+            ctx.bump()
+            found = call(vm_files.banks_table, ctx.vm)
+            rows = found[0][found[0]["skripts"] == name] if found else pd.DataFrame()
+            parts = [f"{r['banka'] or r['regcode']} ({r['segments']}): {r['statuss']}"
+                     + (f" — {r['kļūda']}" if r["kļūda"] else "") for _, r in rows.iterrows()]
+            failed = (rows["statuss"] == "kļūda").any() if not rows.empty else False
+            ui.notification_show(f"Skrāpēšana VM pabeigta ({name}.py). " + "; ".join(parts),
+                                 type="error" if failed else "message", duration=None if failed else 12)
 
     return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now)

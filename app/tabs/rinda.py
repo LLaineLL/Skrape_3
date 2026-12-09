@@ -4,6 +4,7 @@ Logu atver tabulas rindas pogas „Labot rindu” / „Pievienot rindu”; „Dz
 Rinda nosaka, KURU lapu skrāpē un kurās Excel lapās likmes nonāk; skripta kods šeit netiek mainīts.
 Saglabāšana: lauku pārbaude → viss saraksts kā skrāpētājam → nosūtīšana uz VM DB ar commit.
 """
+import time
 import unicodedata
 from dataclasses import dataclass
 from typing import Callable
@@ -48,6 +49,7 @@ def row_modal():
 def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
     reset = reactive.Value(0)      # „Atcelt izmaiņas” / loga atvēršana — formu zīmē no jauna
     running = reactive.Value(False)
+    started = [0.0]                      # palaišanas laiks (time.monotonic)
     current_row = reactive.Value(None)   # rindas nr. sarakstā (None — jauna rinda skriptam)
     form_script = reactive.Value("")     # skripts, kuram jauna rinda
     form_open = reactive.Value(False)    # logs atvērts (aizvērtam logam formas vērtības netiek ņemtas vērā)
@@ -302,6 +304,7 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         if call(vm_data.is_running, ctx.vm):
             ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
         elif call(vm_data.start_run, ctx.vm, fb["row"]["regcode"], fb["row"]["skripts"]):
+            started[0] = time.monotonic()
             running.set(True)
             ui.notification_show("Skrāpēšana VM palaista; statuss atjaunosies, kad tā beigsies", type="message")
 
@@ -310,8 +313,10 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         if not running():
             return
         reactive.invalidate_later(5)
+        if time.monotonic() - started[0] < 4:  # process VM var vēl nebūt sācies
+            return
         with reactive.isolate():
-            if not call(vm_data.is_running, ctx.vm):
+            if call(vm_data.is_running, ctx.vm) is False:
                 running.set(False)
                 ctx.bump()
                 ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")

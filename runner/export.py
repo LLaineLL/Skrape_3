@@ -118,8 +118,12 @@ def build_excel(rates: pd.DataFrame, path: Path, sheets: list[SheetDef]) -> list
     info: list[list] = []
     for sheet in sheets:
         part = rates[assigned.apply(lambda titles: sheet.title in titles) & (rates["produkts"] == sheet.kind)]
-        _write(wb, sheet.title, sheet_header(sheet), _sheet_rows(sheet, part, warnings))
-        info += _info_rows(sheet, part)
+        rows = _sheet_rows(sheet, part, warnings)
+        _write(wb, sheet.title, sheet_header(sheet), rows)
+        # Info — tikai bankas, kurām lapā ir vismaz viena likme (ne tukša rinda)
+        first = 2 if sheet.kind == PRODUCT_SAVINGS else 1
+        with_rates = {r[0] for r in rows if any(v is not None for v in r[first:])}
+        info += _info_rows(sheet, part[part["banka"].isin(with_rates)])
     _write(wb, INFO_TITLE, INFO_HEADER, info)  # vienmēr pēdējā
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

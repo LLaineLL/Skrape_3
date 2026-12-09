@@ -2,8 +2,8 @@
 
 Tikai datu loģika (bez Shiny), lai to var testēt. Katrai Excel lapai (config/excel_lapas.csv) — sava cilne
 ar tādām pašām kolonnām kā Excel failā (pēdējās zināmās likmes), un beigās skripts, statuss un laiks.
-Rinda, kas ir vairākās lapās, redzama visās. Atsevišķas cilnes: rindas, kas Excel failā netiek
-iekļautas, un skripti bez rindām (piem., <banka>_common.py).
+Rinda, kas ir vairākās lapās, redzama visās. Pēdējā cilne „Skripti neietekmē Excel”: rindas, kas nav
+nevienā Excel lapā, un skripti bez rindām (piem., <banka>_common.py).
 """
 import re
 
@@ -14,9 +14,9 @@ from runner.sheets import SheetDef
 from scrapers.base import BANKS_COLUMNS
 from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS
 
-NOT_INCLUDED = "Netiek iekļautas"
+NOT_INCLUDED = "netiek iekļauta Excel"
 NO_ROW = "bez rindas"
-NO_ROW_TAB = "Skripti bez rindām"
+NO_EXCEL_TAB = "Skripti neietekmē Excel"
 HELPER = "palīgfails"
 ERROR = "kļūda"
 TAIL = ["Skripts", "Statuss", "Laiks"]  # pēc Excel kolonnām — kas rindu aizpilda un kā tam veicās
@@ -27,7 +27,7 @@ FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "v
 
 
 def tabs(sheets: list[SheetDef]) -> list[str]:
-    return [s.title for s in sheets] + [NOT_INCLUDED, NO_ROW_TAB]
+    return [s.title for s in sheets] + [NO_EXCEL_TAB]
 
 
 def row_sheets(row, sheets: list[SheetDef]) -> list[str]:
@@ -94,26 +94,24 @@ def _not_included(table: pd.DataFrame, sheets: list[SheetDef]) -> list:
     return [(i, r) for i, r in table.iterrows() if not row_sheets(r, sheets)]
 
 
-def other_view(tab: str, table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef]):
-    """Cilnes „Netiek iekļautas” un „Skripti bez rindām”."""
-    if tab == NOT_INCLUDED:
-        part = _not_included(table, sheets)
-        df = pd.DataFrame([{"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"],
-                            "Segments": r["segments"], "Valsts": r["valsts"]} | _tail(r) for _, r in part],
-                          columns=["Banka", "Produkts", "Segments", "Valsts", *TAIL])
-        return df, [(i, r["skripts"]) for i, r in part]
+def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef]):
+    """Cilne „Skripti neietekmē Excel”: rindas, kas nav nevienā lapā (VM tās skrāpē, likmes — tikai vēsturē),
+    un skripti bez rindām (VM tos nepalaiž)."""
+    part = _not_included(table, sheets)
+    rows = [({"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"], "Segments": r["segments"],
+              "Valsts": r["valsts"]} | _tail(r), (i, r["skripts"])) for i, r in part]
     used = set(table["skripts"])
-    names = [n for n in scripts if n not in used]
-    df = pd.DataFrame([{"Skripts": f"{n}.py", "Statuss": HELPER if n.endswith("_common") else NO_ROW}
-                       for n in names], columns=["Skripts", "Statuss"])
-    return df, [(None, n) for n in names]
+    rows += [({"Skripts": f"{n}.py", "Statuss": HELPER if n.endswith("_common") else NO_ROW}, (None, n))
+             for n in scripts if n not in used]
+    df = pd.DataFrame([x[0] for x in rows], columns=["Banka", "Produkts", "Segments", "Valsts", *TAIL]).fillna("")
+    return df, [x[1] for x in rows]
 
 
 def tab_view(tab: str, table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef]):
     for sheet in sheets:
         if sheet.title == tab:
             return sheet_view(sheet, table, latest, sheets)
-    return other_view(tab, table, scripts, sheets)
+    return no_excel_view(table, scripts, sheets)
 
 
 def error_tabs(table: pd.DataFrame, sheets: list[SheetDef]) -> set[str]:
@@ -121,7 +119,7 @@ def error_tabs(table: pd.DataFrame, sheets: list[SheetDef]) -> set[str]:
     failed = table[table["statuss"] == ERROR]
     found = {t for _, r in failed.iterrows() for t in row_sheets(r, sheets)}
     if _not_included(failed, sheets):
-        found.add(NOT_INCLUDED)
+        found.add(NO_EXCEL_TAB)
     return found
 
 
