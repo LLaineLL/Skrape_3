@@ -23,6 +23,7 @@ from scrapers.models import PRODUCTS, SEGMENTS
 from sync.vm import VMError
 from vm_files import ConflictError
 from .common import Ctx, acquire, call, release, show_backup
+from .parskats import RAKE_SVG
 
 BANKS = "config/banks.csv"
 
@@ -88,6 +89,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     sent = reactive.Value(None)        # tikko uz VM nosūtītais skripts {rel, name} — piedāvā palaist VM
     vm_run = reactive.Value("")        # skripts, kura skrāpēšana VM pašlaik notiek
     vm_run_started = [0.0]             # palaišanas laiks (time.monotonic)
+    run_result = reactive.Value(None)  # pabeigtas palaišanas rezultāts logam {name, rows, failed}
 
     def start(state: dict) -> None:
         sent.set(None)
@@ -423,8 +425,36 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
         elif call(vm_data.start_run, ctx.vm, "", s["name"]):
             vm_run_started[0] = time.monotonic()
+            run_result.set(None)
             vm_run.set(s["name"])
-            ui.notification_show(f"Skrāpēšana VM palaista ({s['name']}.py)", type="message")
+            ui.modal_show(run_modal(s["name"]))
+
+    def run_modal(name: str):
+        """Atsevišķs logs, kamēr skripts skrāpē VM; beigās tajā pašā logā redzams katras rindas statuss."""
+        return ui.modal(ui.output_ui("run_modal_body"), title=f"Skrāpēšana VM — {name}.py",
+                        footer=ui.modal_button("Aizvērt"), easy_close=False)
+
+    @render.ui
+    def run_modal_body():
+        name, res = vm_run(), run_result()
+        if name:
+            return ui.div(ui.div(ui.HTML(RAKE_SVG),
+                                 ui.div(ui.strong("Skrāpēšana VM notiek…"), ui.br(),
+                                        ui.span("Parasti tas aizņem līdz pāris minūtēm. Logu var aizvērt — "
+                                                "skrāpēšana turpināsies, un beigās šis logs atvērsies ar rezultātu.",
+                                                class_="status-muted small")),
+                                 class_="d-flex flex-wrap align-items-center gap-3"))
+        if not res:
+            return None
+        all_ok = bool(res["rows"]) and all(status == "izdevās" for _, status, _ in res["rows"])
+        head = (ui.div(ui.strong("Skrāpēšana pabeigta ar kļūdu."), class_="error-box mb-2") if res["failed"] else
+                ui.p(ui.strong("Skrāpēšana pabeigta veiksmīgi."), class_="status-ok mb-2") if all_ok else
+                ui.p(ui.strong("Skrāpēšana pabeigta."), class_="mb-2"))
+        items = [ui.tags.li(ui.strong(label + ": "), status,
+                            ui.div(error, class_="error-box mt-1") if error else None)
+                 for label, status, error in res["rows"]]
+        return ui.div(head, ui.tags.ul(*items) if items else ui.p("Rindu statuss nav atrasts.", class_="status-muted"),
+                      ui.p("Statuss tabulā ir atjaunots.", class_="status-muted small"))
 
     @reactive.effect
     def _poll_run():
@@ -442,10 +472,11 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ctx.bump()
             found = call(vm_files.banks_table, ctx.vm)
             rows = found[0][found[0]["skripts"] == name] if found else pd.DataFrame()
-            parts = [f"{r['banka'] or r['regcode']} ({r['segments']}): {r['statuss']}"
-                     + (f" — {r['kļūda']}" if r["kļūda"] else "") for _, r in rows.iterrows()]
-            failed = (rows["statuss"] == "kļūda").any() if not rows.empty else False
-            ui.notification_show(f"Skrāpēšana VM pabeigta ({name}.py). " + "; ".join(parts),
-                                 type="error" if failed else "message", duration=None if failed else 12)
+            found_rows = [(f"{r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']})", r["statuss"],
+                           r["kļūda"] if r["statuss"] == "kļūda" else "") for _, r in rows.iterrows()]
+            failed = any(status == "kļūda" for _, status, _ in found_rows)
+            run_result.set({"name": name, "rows": found_rows, "failed": bool(failed)})
+            # Logs varēja būt aizvērts — tad rezultātu atver no jauna
+            ui.modal_show(run_modal(name))
 
     return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now)
