@@ -34,7 +34,7 @@ PLOTLY_DIR = Path(tempfile.mkdtemp(prefix="likmes_plotly_"))
 
 TABS = [  # (cilnes nosaukums, modulis, id)
     ("Darbības ar skriptiem", skripti, "skripti"),
-    ("Pārskats", parskats, "parskats"),
+    ("Darbības Virtuālajā mašīnā (VM)", parskats, "parskats"),
     ("Analītika", analitika, "analitika"),
     ("Faili", faili, "faili"),
     ("Excel lapas", lapas, "lapas"),

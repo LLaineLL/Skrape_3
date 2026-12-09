@@ -1,4 +1,4 @@
-"""Rezultātu, vēstures un palaidienu nolasīšana no VM (4. sadaļas 12., 13., 15., 18. funkcija).
+"""Rezultātu, vēstures un skrāpēšanas notikumu nolasīšana no VM (4. sadaļas 12., 13., 15., 18. funkcija).
 
 Vēstures faili pēc izveides nemainās, tāpēc tie tiek kešoti atmiņā (Posit diskā neko neglabājam).
 """
@@ -35,7 +35,7 @@ def history_file(vm, name: str) -> pd.DataFrame:
 
 
 def run_stamps(vm, prefix: str = "statuss_") -> list[str]:
-    """Palaidienu laika zīmogi (GGGG-MM-DD_HH-MM-SS), vecākais pirmais."""
+    """Skrāpēšanas notikumu laika zīmogi (GGGG-MM-DD_HH-MM-SS), vecākais pirmais."""
     return sorted(n[len(prefix):-4] for n in vm.listdir(HISTORY_DIR)
                   if n.startswith(prefix) and n.endswith(".csv"))
 
@@ -50,7 +50,7 @@ def read_banks(vm) -> pd.DataFrame:
 
 
 def latest_status(vm) -> pd.DataFrame:
-    """Katrai saraksta rindai — pēdējais statuss (VM DB tabulā bankas, arī vienas bankas palaidienā)."""
+    """Katrai saraksta rindai — pēdējais statuss (VM DB tabulā bankas, arī vienas bankas skrāpēšanas notikumā)."""
     df, _ = vm_files.banks_table(vm)
     df = df.rename(columns={"url": "saite"})
     df["banka"] = df["banka"].where(df["banka"] != "", df["regcode"])  # vēl nav palaista
@@ -59,7 +59,7 @@ def latest_status(vm) -> pd.DataFrame:
 
 
 def all_rates(vm) -> pd.DataFrame:
-    """Visu palaidienu likmes vienā tabulā ar kolonnu "laiks" (datetime)."""
+    """Visu skrāpēšanas notikumu likmes vienā tabulā ar kolonnu "laiks" (datetime)."""
     frames = []
     for stamp in run_stamps(vm, "likmes_"):
         df = history_file(vm, f"likmes_{stamp}.csv").copy()
@@ -80,7 +80,7 @@ def summary(vm) -> dict | None:
 
 
 def excel_files(vm) -> list[str]:
-    """Excel faili (jaunākais pirmais). Tie tiek veidoti tikai veiksmīgos pilnos palaidienos."""
+    """Excel faili (jaunākais pirmais). Tie tiek veidoti tikai veiksmīgos pilnos skrāpēšanas notikumos."""
     return sorted((n for n in vm.listdir("output") if n.startswith("likmes_") and n.endswith(".xlsx")),
                   reverse=True)
 

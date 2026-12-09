@@ -13,7 +13,7 @@
 }
 .summary-box { white-space: pre-wrap; font-size: .9rem; }
 
-/* Skrāpēšanas animācija (cilne „Pārskats”): grābeklis velk likmes pa labi uz kaudzi, tad paceļas un atgriežas.
+/* Skrāpēšanas animācija (cilne „Darbības Virtuālajā mašīnā (VM)”): grābeklis velk likmes pa labi uz kaudzi, tad paceļas un atgriežas.
    Grābekļa zobi sākumā x=58 un aiziet līdz 168; katra likme sāk kustēties, kad zobi to sasniedz. */
 .rake-anim { flex: none; font-family: Calibri, "Segoe UI", Arial, sans-serif; }
 .rake-ground { stroke: #c9b79c; stroke-width: 3; stroke-linecap: round; }

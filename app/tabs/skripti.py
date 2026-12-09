@@ -48,7 +48,7 @@ def tab_ui():
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
     # Augšā tabula pa visu platumu, zem tās blakus rinda/skripts un MI logs
     table_card = ui.card(ui.card_header("Bankas un skripti VM — kā Excel failā: viena rinda = viena saite = "
-                                        "viena bankas rinda lapā (likmes no pēdējā palaidiena)"),
+                                        "viena bankas rinda lapā (likmes no pēdējā skrāpēšanas notikuma)"),
                          ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
                          ui.output_ui("sheets_note"), ui.div(ui.output_data_frame("rows"), class_="excel-grid"))
     # Skripts un MI čats — paslēpti, līdz lietotājs atver skriptu (rindas poga „Skripts” vai jauns skripts)
@@ -64,6 +64,7 @@ def tab_server(input, output, session, ctx: Ctx):
     current = reactive.Value(None)      # zem tabulas atvērtais skripts (scrapers/<nosaukums>.py)
     editing = reactive.Value(None)      # labošanas stāvoklis (sk. skripti_labot.edit_server)
     delete_banks = reactive.Value("")   # saraksta kontrolsumma, kad parādīts dzēšanas apstiprinājums
+    delete_target = reactive.Value(None)  # dzēšamais skripts {rel, checksum} no apstiprinājuma brīža
 
     @reactive.calc
     def overview():
@@ -140,7 +141,9 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", onclick=js)
         parts = ([button("edit", "Labot rindu", "btn-outline-primary"), button("delete", "Dzēst", "btn-outline-danger")]
                  if idx is not None else
-                 [] if script.endswith("_common") else [button("add", "Pievienot rindu", "btn-outline-primary")])
+                 [] if script.endswith("_common") else  # palīgfailu dzēš tikai no skripta daļas (pārbauda importus)
+                 [button("add", "Pievienot rindu", "btn-outline-primary"),
+                  button("delete_script", "Dzēst skriptu", "btn-outline-danger")])
         return ui.div(*parts, button("script", "Skripts", "btn-outline-secondary"), class_="d-flex gap-1")
 
     @reactive.effect
@@ -155,6 +158,8 @@ def tab_server(input, output, session, ctx: Ctx):
             row_api.open(idx, script)
         elif action == "delete" and idx is not None:
             row_api.ask_delete(idx)
+        elif action == "delete_script" and idx is None:
+            ask_delete_script(f"scrapers/{script}.py")
         elif action == "script":
             rel = f"scrapers/{script}.py"
             if editing() is not None and editing()["rel"] != rel:
@@ -249,7 +254,7 @@ def tab_server(input, output, session, ctx: Ctx):
         failed = used[used["statuss"] == "kļūda"] if not used.empty else used
         if failed.empty:
             return note
-        # Pēdējā VM palaidiena kļūdas šī skripta rindām — lai labojot redzams, kas jānovērš
+        # Pēdējā VM skrāpēšanas notikuma kļūdas šī skripta rindām — lai labojot redzams, kas jānovērš
         errors = [ui.div(ui.p(f"Kļūda VM — {r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']}"
                               + (f", {r['laiks']}" if r["laiks"] else "") + "):", class_="status-error mb-1"),
                          ui.div(r["kļūda"] or "kļūdas teksts nav saglabāts", class_="error-box"), class_="mb-2")
@@ -328,6 +333,10 @@ def tab_server(input, output, session, ctx: Ctx):
         if not rel:
             ui.notification_show("Vispirms spied „Skripts” tabulas rindā", type="warning")
             return
+        ask_delete_script(rel)
+
+    def ask_delete_script(rel: str) -> None:
+        """Dzēšanas apstiprinājums (no skripta daļas vai tabulas rindas skriptam bez rindām)."""
         if editing():
             ui.notification_show("Vispirms apstiprini vai atcel labošanu", type="warning")
             return
@@ -342,7 +351,11 @@ def tab_server(input, output, session, ctx: Ctx):
         if found is None:
             return
         rows_used, banks_checksum = found
+        script_now = call(vm_files.read_file, ctx.vm, rel)  # kontrolsumma: skripts nedrīkst mainīties līdz dzēšanai
+        if script_now is None:
+            return
         delete_banks.set(banks_checksum)
+        delete_target.set({"rel": rel, "checksum": script_now[1]})
         row_list = (ui.div(ui.strong("Tiks dzēstas arī šīs rindas (tabulā augšā):"),
                            ui.tags.ul(*[ui.tags.li(f"{n}. rinda: {r['url']} ({r['segments']}, {r['produkts']})")
                                         for n, r in rows_used.iterrows()]))
@@ -361,20 +374,24 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.effect
     @reactive.event(input.confirm_delete)
     def _delete():
-        rel, now = selected_rel(), content()
-        if not rel or now is None:
+        target = delete_target()
+        if not target:
             ui.modal_remove()
             return
+        rel = target["rel"]
         name = rel.removeprefix("scrapers/")
         reason = input.delete_reason().strip()
-        result = locked_call(ctx, [rel, vm_locks.BANKS_OBJECT], vm_files.delete_script, ctx.vm, rel, now[1], delete_banks(), ctx.user(),
+        result = locked_call(ctx, [rel, vm_locks.BANKS_OBJECT], vm_files.delete_script, ctx.vm, rel, target["checksum"],
+                             delete_banks(), ctx.user(),
                       f"{name}: dzēsts skripts un tā banks.csv rindas" + (f" ({reason})" if reason else ""))
         ui.modal_remove()
         if result:
             ui.notification_show(f"{name} dzēsts no VM" + (f" (commit {result.commit})" if result.commit else ""),
                                  type="message")
             show_backup(result.backup)
-            current.set(None)
+            if current() == rel:
+                current.set(None)
+            delete_target.set(None)
             ctx.bump()
 
     @reactive.effect

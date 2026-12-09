@@ -1,4 +1,4 @@
-"""Cilne „Faili”: Excel (tikai veiksmīgie pilnie palaidieni) un vēstures CSV lejupielāde (15.)."""
+"""Cilne „Faili”: Excel (tikai veiksmīgie pilnie skrāpēšanas notikumi) un vēstures CSV lejupielāde (15.)."""
 from shiny import module, reactive, render, ui
 
 import vm_data
@@ -19,9 +19,9 @@ def tab_ui():
         ),
         ui.card(
             ui.card_header("Vēstures CSV"),
-            ui.p("Katra palaidiena likmes (arī tad, ja kādai bankai neizdevās) vai banku statuss.",
+            ui.p("Katra skrāpēšanas notikuma likmes (arī tad, ja kādai bankai neizdevās) vai banku statuss.",
                  class_="status-muted"),
-            ui.input_select("run", "Palaidiens", choices=[], width="100%"),
+            ui.input_select("run", "Skrāpēšanas notikums", choices=[], width="100%"),
             ui.input_radio_buttons("kind", None, {"likmes": "Likmes", "statuss": "Statuss"}, inline=True),
             ui.download_button("download_csv", "Lejupielādēt CSV", class_="btn-outline-primary"),
         ),

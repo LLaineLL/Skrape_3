@@ -1,4 +1,4 @@
-"""Cilne „Pārskats”: katras bankas pēdējais statuss, kļūdas un skrāpēšanas palaišana VM (12., 13., 18.)."""
+"""Cilne „Darbības Virtuālajā mašīnā (VM)”: katras bankas pēdējais statuss, kļūdas un skrāpēšanas palaišana VM (12., 13., 18.)."""
 import time
 
 from shiny import module, reactive, render, ui
@@ -38,11 +38,11 @@ def tab_ui():
             ui.div(ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                    ui.input_action_button("run_all", "Palaist visas bankas", class_="btn-primary"),
                    class_="d-flex gap-2"),
-            ui.p("Tiek palaistas tikai rindas, kas ir Excel lapās (tāpat kā iknedēļas palaidienā). Rindas cilnē "
+            ui.p("Tiek palaistas tikai rindas, kas ir Excel lapās (tāpat kā iknedēļas skrāpēšanas notikumā). Rindas cilnē "
                  "„Skripti neietekmē Excel” var palaist ar roku cilnē „Darbības ar skriptiem”.",
                  class_="status-muted small mt-2"),
         ),
-        ui.card(ui.card_header("Pēdējā palaidiena kopsavilkums"), ui.output_ui("summary")),
+        ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary")),
         ui.card(
             ui.card_header("Banku statuss — pēdējais rezultāts katrai banks.csv rindai"),
             ui.output_ui("no_vm"),
@@ -71,7 +71,7 @@ def tab_server(input, output, session, ctx: Ctx):
             return None
         if df.empty:
             return df, df
-        # Rindas bez Excel lapas ar kļūdu tabulā nerāda: visu banku palaidiens tās nepalaiž, Excel tās neietekmē
+        # Rindas bez Excel lapas ar kļūdu tabulā nerāda: visu banku skrāpēšanas notikums tās neskrāpē, Excel tās neietekmē
         hidden = df.apply(lambda r: r["statuss"] == "kļūda" and not bank_rows.row_sheets(r, sheets[0]), axis=1)
         return df[~hidden].reset_index(drop=True), df[hidden]
 
@@ -80,7 +80,7 @@ def tab_server(input, output, session, ctx: Ctx):
         return None if found is None else found[0]
 
     @reactive.effect
-    def _check_running():  # sākumā un pēc „Pārlādēt” — varbūt palaidiens jau notiek (piem., cron)
+    def _check_running():  # sākumā un pēc „Pārlādēt” — varbūt skrāpēšanas notikums jau notiek (piem., cron)
         input.reload()
         if ctx.vm:
             running.set(bool(call(vm_data.is_running, ctx.vm)))

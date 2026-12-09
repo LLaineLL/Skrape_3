@@ -112,7 +112,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         status = call(vm_data.latest_status, ctx.vm)
         errors = (status[(status["skripts"] == name) & (status["statuss"] == "kļūda")]
                   if status is not None else None)
-        error_text = (" Pēdējā VM palaidiena kļūdas: " + "; ".join(
+        error_text = (" Pēdējā VM skrāpēšanas notikuma kļūdas: " + "; ".join(
             f"{r['banka']} ({r['produkts']}, {r['segments']}), saite {r['saite']}: {r['kļūda']}"
             for _, r in errors.iterrows()) + ".") if errors is not None and not errors.empty else ""
         return (f"[Lietotnes piezīme: lietotājam redaktorā ir {rel} — {mode}.{error_text} Ja lietotājs "
@@ -137,12 +137,12 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
 
     @tool
     def list_banks() -> str:
-        """Banku saraksts (config/banks.csv) ar pēdējā palaidiena statusu un VM esošo skriptu nosaukumi."""
+        """Banku saraksts (config/banks.csv) ar pēdējā skrāpēšanas notikuma statusu un VM esošo skriptu nosaukumi."""
         return tools.list_banks(ctx.vm) + "\nSkripti VM: " + tools.list_scripts(ctx.vm)
 
     @tool
     def vm_errors() -> str:
-        """Pēdējā VM palaidiena kļūdas: banka, skripts, saite, kļūdas teksts."""
+        """Pēdējā VM skrāpēšanas notikuma kļūdas: banka, skripts, saite, kļūdas teksts."""
         return tools.vm_errors(ctx.vm)
 
     @tool
@@ -238,6 +238,6 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
                 ui.notification_show(str(e), type="warning")
                 return
         errors = status[(status["skripts"] == name[:-3]) & (status["statuss"] == "kļūda")]
-        reason = (f" Pēdējā palaidienā kļūda: {errors.iloc[0]['kļūda']}" if not errors.empty else "")
+        reason = (f" Pēdējā skrāpēšanas notikumā kļūda: {errors.iloc[0]['kļūda']}" if not errors.empty else "")
         chat.update_user_input(value=f"Lūdzu, salabo skriptu {name} (tas jau atvērts redaktorā labošanai).{reason}",
                                submit=True)

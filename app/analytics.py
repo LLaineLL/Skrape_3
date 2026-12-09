@@ -1,7 +1,7 @@
-"""Likmju izmaiņas starp palaidieniem un grafiks (16. funkcija).
+"""Likmju izmaiņas starp skrāpēšanas notikumiem un grafiks (16. funkcija).
 
-Salīdzina katras bankas produkta/segmenta pēdējo palaidienu ar iepriekšējo, kurā šī rinda
-tika skrāpēta (arī tad, ja starplaikā bija vienas bankas palaidieni).
+Salīdzina katras bankas produkta/segmenta pēdējo skrāpēšanas notikumu ar iepriekšējo, kurā šī rinda
+tika skrāpēta (arī tad, ja starplaikā bija vienas bankas skrāpēšanas notikumi).
 """
 import pandas as pd
 import plotly.graph_objects as go
@@ -64,7 +64,7 @@ def chart_html(rates: pd.DataFrame, key: str) -> str:
         fig.add_trace(go.Scatter(x=line["laiks"], y=line["likme"], mode="lines+markers",
                                  name=_term(term or None)))
     times = sorted(part["laiks"].unique())
-    # Ja palaidienu maz, atzīmes tieši pie tiem (citādi Plotly atkārto vienu datumu vairākas reizes)
+    # Ja skrāpēšanas notikumu maz, atzīmes tieši pie tiem (citādi Plotly atkārto vienu datumu vairākas reizes)
     ticks = dict(tickmode="array", tickvals=times) if len(times) <= 12 else {}
     fig.update_layout(height=380, margin=dict(l=40, r=20, t=30, b=40), yaxis_title="Likme, %",
                       legend_title="Termiņš", template="plotly_white", hovermode="x unified",

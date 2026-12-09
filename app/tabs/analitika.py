@@ -1,4 +1,4 @@
-"""Cilne „Analītika”: likmju izmaiņas pret iepriekšējo palaidienu un vēstures grafiks (16.)."""
+"""Cilne „Analītika”: likmju izmaiņas pret iepriekšējo skrāpēšanas notikumu un vēstures grafiks (16.)."""
 from shiny import module, reactive, render, ui
 
 import analytics
@@ -10,7 +10,7 @@ from .common import Ctx, call, need_vm
 def tab_ui():
     return ui.layout_columns(
         ui.card(
-            ui.card_header("Izmaiņas salīdzinājumā ar iepriekšējo palaidienu"),
+            ui.card_header("Izmaiņas salīdzinājumā ar iepriekšējo skrāpēšanas notikumu"),
             ui.output_ui("no_vm"),
             ui.input_switch("only_changes", "Rādīt tikai izmaiņas", value=True),
             ui.output_ui("changes_info"),
@@ -53,10 +53,10 @@ def tab_server(input, output, session, ctx: Ctx):
         if df is None:
             return None
         if df.empty:
-            return ui.p("Vēl nav ar ko salīdzināt — vajadzīgi vismaz divi palaidieni.", class_="status-muted")
+            return ui.p("Vēl nav ar ko salīdzināt — vajadzīgi vismaz divi skrāpēšanas notikumi.", class_="status-muted")
         changed = (df["statuss"] != analytics.SAME).sum()
         if not changed:
-            return ui.p(f"Kopš iepriekšējā palaidiena neviena likme nav mainījusies ({len(df)} likmes salīdzinātas).",
+            return ui.p(f"Kopš iepriekšējā skrāpēšanas notikuma neviena likme nav mainījusies ({len(df)} likmes salīdzinātas).",
                         class_="status-ok")
         return ui.p(f"Mainījušās, jaunas vai izņemtas likmes: {changed} no {len(df)}.")
 

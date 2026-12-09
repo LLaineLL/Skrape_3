@@ -52,7 +52,7 @@ def sheet_choices(sheets: list[SheetDef], product: str | None = None) -> dict[st
 
 
 def latest_rates(rates: pd.DataFrame) -> pd.DataFrame:
-    """Katrai saraksta rindai — likmes no pēdējā palaidiena, kurā tās iegūtas (arī ja pēc tam bija kļūda)."""
+    """Katrai saraksta rindai — likmes no pēdējā skrāpēšanas notikuma, kurā tās iegūtas (arī ja pēc tam bija kļūda)."""
     if rates.empty:
         return rates
     last = rates.groupby(RATE_KEY)["laiks"].transform("max")
@@ -101,7 +101,7 @@ def _not_included(table: pd.DataFrame, sheets: list[SheetDef]) -> list:
 
 
 def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef]):
-    """Cilne „Skripti neietekmē Excel”: rindas, kas nav nevienā lapā (visu banku palaidienā VM tās izlaiž;
+    """Cilne „Skripti neietekmē Excel”: rindas, kas nav nevienā lapā (visu banku skrāpēšanas notikumā VM tās izlaiž;
     palaiž tikai ar roku), un skripti bez rindām (VM tos nepalaiž)."""
     part = _not_included(table, sheets)
     rows = [({"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"], "Segments": r["segments"],
