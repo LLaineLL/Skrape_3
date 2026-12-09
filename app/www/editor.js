@@ -59,6 +59,21 @@
     }, 0);
   });
 
+  // Ja logs aizvērts un uzreiz atvērts nākamais, Bootstrap atstāj lapai overflow:hidden —
+  // lapu vairs nevar ritināt. Kad aizvērts pēdējais logs, ritināšanu atjauno.
+  function unlockScroll() {
+    if (document.querySelector(".modal")) return;  // logs vēl atvērts
+    const body = document.body;
+    if (body.style.overflow === "hidden") body.style.removeProperty("overflow");
+    if (body.style.paddingRight) body.style.removeProperty("padding-right");
+    if (body.classList.contains("modal-open")) body.classList.remove("modal-open");
+    document.querySelectorAll(".modal-backdrop").forEach((el) => el.remove());
+  }
+  // editor.js ielādējas <head>, kad body vēl nav
+  document.addEventListener("DOMContentLoaded", () =>
+    new MutationObserver(() => setTimeout(unlockScroll, 400))
+      .observe(document.body, { attributes: true, attributeFilter: ["style", "class"], childList: true }));
+
   // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
   Shiny.addCustomMessageHandler("show_area", function (msg) {
     const el = document.getElementById(msg.id);

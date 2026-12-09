@@ -374,3 +374,8 @@ def test_locks_between_two_users(vm, monkeypatch):
     banks_text, banks_sum = vm_files.read_banks_file(vm)
     with pytest.raises(vm_files.BlockedError, match="Laine"):
         vm_files.save_files(vm, {vm_files.BANKS_FILE: (banks_text, banks_sum)}, "Kolēģis", "x")
+
+def test_country_from_regcode():
+    assert bank_rows.country_from_regcode("40003151743") == "LV"
+    assert bank_rows.country_from_regcode(" lt ") == "LT"
+    assert bank_rows.country_from_regcode("") == ""

@@ -65,15 +65,17 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
             row = table.loc[idx]
             values = {c: row[c] for c in BANKS_COLUMNS}
             values["lapas"] = bank_rows.join_sheets(split_sheets(values["lapas"]), data["sheets"])
+            values["valsts"] = bank_rows.country_from_regcode(values["regcode"])  # formā valsts lauka nav
             return {"index": idx, "values": values, "row": row}
         # Izvēlnēm sākuma vērtība nevar būt tukša (pārlūks izvēlas pirmo) — citādi forma uzreiz būtu „mainīta”
         product = next((p for p in PRODUCTS if script.endswith(_ascii(p))), PRODUCTS[0])
         return {"index": None, "row": None,
-                "values": {c: "" for c in BANKS_COLUMNS} | {"valsts": "LV", "skripts": script,
+                "values": {c: "" for c in BANKS_COLUMNS} | {"skripts": script,
                                                           "segments": SEGMENTS[0], "produkts": product}}
 
     def form_values() -> dict:
-        values = {c: str(input[name]() or "") for c, name in INPUTS.items() if c != "lapas"}
+        values = {c: str(input[name]() or "") for c, name in INPUTS.items() if c not in ("lapas", "valsts")}
+        values["valsts"] = bank_rows.country_from_regcode(values["regcode"])
         data = overview()
         values["lapas"] = bank_rows.join_sheets(list(input[INPUTS["lapas"]]() or ()), data["sheets"] if data else [])
         return values
@@ -143,10 +145,8 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
             ui.div(row["kļūda"], class_="error-box") if row["kļūda"] else None))
         return ui.div(
             head,
-            ui.layout_columns(ui.input_text(INPUTS["regcode"], "regcode (LV — reģ. nr., ārzemju — valsts kods)",
-                                            value=v["regcode"], width="100%"),
-                              ui.input_text(INPUTS["valsts"], "Valsts", value=v["valsts"], width="100%"),
-                              col_widths=[8, 4]),
+            ui.input_text(INPUTS["regcode"], "regcode (LV — reģ. nr., ārzemju — valsts kods, piem., LT; "
+                          "no tā nosaka valsti)", value=v["regcode"], width="100%"),
             ui.input_text(INPUTS["url"], "Saite uz likmju lapu", value=v["url"], width="100%"),
             ui.layout_columns(
                 ui.input_select(INPUTS["segments"], "Segments", choices(SEGMENTS, v["segments"]), selected=v["segments"]),

@@ -8,6 +8,7 @@ import functools
 
 from shiny import reactive, render, ui
 
+import bank_rows
 import llm
 import script_edit
 import tools
@@ -15,7 +16,7 @@ import vm_data
 from .common import Ctx, call
 from .skripti_labot import EditApi
 
-GREETING = ("Sveiki! Varu **izveidot jaunu skriptu** (iedod bankas saiti, produktu, segmentu, valsti, "
+GREETING = ("Sveiki! Varu **izveidot jaunu skriptu** (iedod bankas saiti, produktu, segmentu, "
             "regcode un paveidu) vai **salabot esošu** (nosauc skriptu vai tabulas rindā spied „Skripts” un "
             "tad „Labot ar MI”). Gatavo skriptu es notestēšu, bet uz VM to nosūtīsi tu pēc apskates.")
 
@@ -48,8 +49,8 @@ uzkrājumu konts.
 Darba gaita:
 1. Esošam skriptam: read_script, vm_errors (kļūdas teksts), fetch_page(saite).
    Jaunam skriptam: ja lietotājs saka, ka skripts jau izveidots un atvērts redaktorā, new_script
-   neizsauc — uzreiz fetch_page. Citādi, ja trūkst informācijas (saite, produkts, segments, valsts,
-   regcode, paveids, bankas īsais nosaukums), pajautā lietotājam; tad new_script, tad fetch_page.
+   neizsauc — uzreiz fetch_page. Citādi, ja trūkst informācijas (saite, produkts, segments,
+   regcode, paveids, bankas īsais nosaukums; valsti nosaka no regcode), pajautā lietotājam; tad new_script, tad fetch_page.
    Jauns skripts redaktorā ir tukšs — uzraksti to pēc zemāk dotā parauga.
 2. Uzraksti visu skriptu un izsauc write_script ar pilnu tekstu (nevis daļu).
 3. Izsauc test_script. Ja tests neizdodas, izlabo un mēģini vēlreiz (ne vairāk kā 3 reizes).
@@ -166,13 +167,13 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         return f"Tiek labots {ed['rel']}" + (" (jauns)" if ed["new_row"] else "") + f". Teksts:\n{api.text()}"
 
     @tool
-    def new_script(bank: str, product: str, segment: str, country: str, regcode: str, url: str,
-                   variant: str) -> str:
+    def new_script(bank: str, product: str, segment: str, regcode: str, url: str, variant: str) -> str:
         """Izveido jaunu tukšu skriptu un jaunu banks.csv rindu (vēl nenosūta uz VM).
         bank — bankas īsais nosaukums, piem. luminor; product — noguldījums vai krājkonts;
-        segment — Mājsaimniecība vai Uzņēmums; country — LV, LT, EE…; regcode — LV bankām reģ. nr.,
-        ārzemju — valsts kods; url — likmju lapa; variant — paveids (PAVEIDS)."""
-        row = {"regcode": regcode.strip(), "url": url.strip(), "segments": segment, "valsts": country.strip().upper()}
+        segment — Mājsaimniecība vai Uzņēmums; regcode — LV bankām reģ. nr., ārzemju — valsts kods
+        (LT, EE…; no tā nosaka valsti); url — likmju lapa; variant — paveids (PAVEIDS)."""
+        row = {"regcode": regcode.strip(), "url": url.strip(), "segments": segment,
+               "valsts": bank_rows.country_from_regcode(regcode)}
         name = api.open_new(bank, product, row)
         return (f"Izveidots tukšs {name}.py un atvērts redaktorā. Tagad uzraksti skriptu ar write_script "
                 f"(PAVEIDS = {variant!r}).")

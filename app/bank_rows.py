@@ -22,8 +22,14 @@ ERROR = "kļūda"
 TAIL = ["Skripts", "Statuss", "Laiks"]  # pēc Excel kolonnām — kas rindu aizpilda un kā tam veicās
 STATUS_FILTER = {"": "Statuss: visi", ERROR: ERROR, "izdevās": "izdevās", "nav palaists": "nav palaists"}
 RATE_KEY = ["regcode", "segments", "produkts", "saite"]  # likmes ↔ saraksta rinda
-FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts",
+FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts (no regcode)",
                 "produkts": "produkts", "skripts": "skripts", "lapas": "Excel lapas"}
+
+
+def country_from_regcode(regcode: str) -> str:
+    """Valsts no regcode: Latvijas bankām reģ. nr. (cipari) → LV, ārzemju bankām regcode jau ir valsts kods."""
+    regcode = str(regcode or "").strip()
+    return "LV" if regcode.isdigit() else regcode.upper()
 
 
 def tabs(sheets: list[SheetDef]) -> list[str]:

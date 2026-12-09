@@ -56,9 +56,9 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
     return ui.modal(
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
         ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS)),
-                          ui.input_select("new_segment", "Segments", choices=list(SEGMENTS)),
-                          ui.input_text("new_country", "Valsts", value="LV"), col_widths=[4, 5, 3]),
-        ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods)", width="100%"),
+                          ui.input_select("new_segment", "Segments", choices=list(SEGMENTS)), col_widths=[6, 6]),
+        ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods, piem., LT; "
+                      "no tā nosaka valsti)", width="100%"),
         ui.input_text("new_url", "Saite uz likmju lapu", width="100%"),
         ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", width="100%"),
         ui.input_selectize("new_sheets", "Excel lapas (var izvēlēties vairākas; „Info” — automātiski)",
@@ -239,8 +239,9 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     def create_from_form(for_ai: bool) -> str | None:
         """Izveido skriptu no loga „Jauns skripts”. for_ai — atgriež ziņu MI čatam."""
         product, paveids = input.new_product(), input.new_paveids().strip()
-        row = {"regcode": input.new_regcode().strip(), "url": input.new_url().strip(),
-               "segments": input.new_segment(), "valsts": input.new_country().strip().upper()}
+        regcode = input.new_regcode().strip()
+        row = {"regcode": regcode, "url": input.new_url().strip(), "segments": input.new_segment(),
+               "valsts": bank_rows.country_from_regcode(regcode)}
         if for_ai and not paveids:
             ui.notification_show("Ievadi paveidu — MI jāzina, kuru paveidu skrāpēt", type="warning")
             return None
