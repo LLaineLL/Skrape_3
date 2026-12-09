@@ -245,7 +245,16 @@ def tab_server(input, output, session, ctx: Ctx):
             names = "; ".join(f"{r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']})"
                               for _, r in used.iterrows())
             where = f"Labojums ietekmēs {len(used)} rind{'u' if len(used) == 1 else 'as'}: {names}."
-        return ui.p("Skripts nosaka, KĀ likmes tiek nolasītas no bankas lapas. ", where, class_="info-note")
+        note = ui.p("Skripts nosaka, KĀ likmes tiek nolasītas no bankas lapas. ", where, class_="info-note")
+        failed = used[used["statuss"] == "kļūda"] if not used.empty else used
+        if failed.empty:
+            return note
+        # Pēdējā VM palaidiena kļūdas šī skripta rindām — lai labojot redzams, kas jānovērš
+        errors = [ui.div(ui.p(f"Kļūda VM — {r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']}"
+                              + (f", {r['laiks']}" if r["laiks"] else "") + "):", class_="status-error mb-1"),
+                         ui.div(r["kļūda"] or "kļūdas teksts nav saglabāts", class_="error-box"), class_="mb-2")
+                  for _, r in failed.iterrows()]
+        return ui.div(note, *errors)
 
     @render.ui
     def file_info():
