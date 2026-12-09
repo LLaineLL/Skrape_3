@@ -93,8 +93,32 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         return
 
     sample = script_edit.template_text()
-    client = llm.make_client(f"{SYSTEM_PROMPT}\nSkripta paraugs (scrapers/_veidne.py; aizvieto PRODUCT, "
-                             f"PAVEIDS, fetch un parse saturu):\n```python\n{sample}```\n")
+    base_prompt = (f"{SYSTEM_PROMPT}\nSkripta paraugs (scrapers/_veidne.py; aizvieto PRODUCT, "
+                   f"PAVEIDS, fetch un parse saturu):\n```python\n{sample}```\n")
+    client = llm.make_client(base_prompt)
+
+    @reactive.effect
+    def _tell_open_script():
+        """MI vienmēr zina, kurš skripts lietotājam atvērts, arī ja lietotājs to čatā nenosauc."""
+        rel, ed = current(), editing()
+        rel = ed["rel"] if ed else rel
+        if not rel:
+            client.system_prompt = base_prompt + "\nPašlaik lietotājam neviens skripts nav atvērts.\n"
+            return
+        name = rel.removeprefix("scrapers/")[:-3]
+        mode = ("atvērts labošanai" + (" (jauns skripts, vēl nav VM)" if ed["new_row"] else "") if ed
+                else "atvērts apskatei (write_script to atvērs labošanai)")
+        with reactive.isolate():
+            status = call(vm_data.latest_status, ctx.vm)
+        errors = (status[(status["skripts"] == name) & (status["statuss"] == "kļūda")]
+                  if status is not None else None)
+        error_text = ("\nŠī skripta pēdējā VM palaidiena kļūdas:\n" + "\n".join(
+            f"- {r['banka']} ({r['produkts']}, {r['segments']}), saite {r['saite']}: {r['kļūda']}"
+            for _, r in errors.iterrows())) if errors is not None and not errors.empty else ""
+        client.system_prompt = (
+            base_prompt + f"\nPašlaik lietotājam redaktorā ir {rel} — {mode}.{error_text}\n"
+            "Ja lietotājs nenosauc citu skriptu, viņš runā par šo skriptu: strādā tikai ar to "
+            f"(read_script(\"{name}\") vai editor_state), citus skriptus un banku sarakstu neskati.\n")
 
     def tool(fn):
         """Kļūdu atgriež modelim kā tekstu, lai tas var labot savu pieprasījumu."""
