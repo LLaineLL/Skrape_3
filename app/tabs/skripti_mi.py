@@ -101,9 +101,11 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         @functools.wraps(fn)
         async def wrapper(*args, **kwargs):
             try:
-                if asyncio.iscoroutinefunction(fn):
-                    return await fn(*args, **kwargs)
-                with reactive.isolate():  # rīks darbojas ārpus reaktīvā konteksta
+                # Čata atbilde darbojas Extended Task iekšā, kur reaktīvās vērtības (arī lietotāja vārdu
+                # bloķēšanas atzīmei) drīkst lasīt tikai isolate() — arī asinhroniem rīkiem
+                with reactive.isolate():
+                    if asyncio.iscoroutinefunction(fn):
+                        return await fn(*args, **kwargs)
                     return fn(*args, **kwargs)
             except Exception as e:
                 return f"Kļūda: {type(e).__name__}: {e}"
@@ -136,7 +138,9 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         """Kurš skripts pašlaik atvērts redaktorā un tā (vēl nenosūtītais) teksts."""
         ed = editing()
         if not ed:
-            return f"Netiek labots neviens skripts. Sarakstā izvēlēts: {current() or 'nekas'}."
+            rel = current()
+            return (f"Redaktorā tikai apskatei atvērts {rel}; write_script to atvērs labošanai." if rel
+                    else "Redaktorā nav atvērts neviens skripts.")
         return f"Tiek labots {ed['rel']}" + (" (jauns)" if ed["new_row"] else "") + f". Teksts:\n{api.text()}"
 
     @tool
@@ -189,9 +193,20 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
             ui.notification_show("Vispirms spied „Skripts” tabulas rindā", type="warning")
             return
         name = rel.removeprefix("scrapers/")
+        ed = editing()
+        if ed and ed["rel"] != rel:
+            ui.notification_show(f"Vispirms apstiprini vai atcel {ed['rel']} labošanu", type="warning")
+            return
         status = call(vm_data.latest_status, ctx.vm)  # VM kļūda — paziņojums, nevis lietotnes kļūda
         if status is None:
             return
+        if not ed:  # skripts uzreiz atveras labošanai — lietotājs redz, ko MI maina, un atzīme ir ieņemta
+            try:
+                api.open_existing(rel)
+            except Exception as e:  # aizņemts, nav vārda vai VM kļūda — paziņojums, nevis lietotnes kļūda
+                ui.notification_show(str(e), type="warning")
+                return
         errors = status[(status["skripts"] == name[:-3]) & (status["statuss"] == "kļūda")]
         reason = (f" Pēdējā palaidienā kļūda: {errors.iloc[0]['kļūda']}" if not errors.empty else "")
-        chat.update_user_input(value=f"Lūdzu, salabo skriptu {name}.{reason}", submit=True)
+        chat.update_user_input(value=f"Lūdzu, salabo skriptu {name} (tas jau atvērts redaktorā labošanai).{reason}",
+                               submit=True)
