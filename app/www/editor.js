@@ -74,6 +74,22 @@
     new MutationObserver(() => setTimeout(unlockScroll, 400))
       .observe(document.body, { attributes: true, attributeFilter: ["style", "class"], childList: true }));
 
+  // Lietotāja vārds: pārlūks atceras iepriekš ievadīto (tikai šajā datorā), lietotne to piedāvā logā
+  const USER_KEY = "likmes_lietotajs";
+  document.addEventListener("DOMContentLoaded", () => $(document).on("shiny:sessioninitialized", () => {
+    let saved = "";
+    try { saved = localStorage.getItem(USER_KEY) || ""; } catch (e) { /* privātais režīms */ }
+    Shiny.setInputValue("saved_user", saved, { priority: "event" });
+  }));
+  Shiny.addCustomMessageHandler("save_user", (msg) => {
+    try { localStorage.setItem(USER_KEY, msg.name); } catch (e) { /* privātais režīms */ }
+  });
+  document.addEventListener("keydown", (ev) => {  // Enter vārda logā = „Turpināt”
+    if (ev.key !== "Enter" || ev.target.id !== "user_name") return;
+    Shiny.setInputValue("user_name", ev.target.value);  // teksta lauks citādi vērtību nosūta ar aizturi
+    document.getElementById("user_ok")?.click();
+  });
+
   // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
   Shiny.addCustomMessageHandler("show_area", function (msg) {
     const el = document.getElementById(msg.id);

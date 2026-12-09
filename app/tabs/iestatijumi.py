@@ -136,7 +136,7 @@ def tab_server(input, output, session, ctx: Ctx):
         if not ctx.vm:
             return
         if not ctx.user():
-            ui.notification_show("Ievadi savu vārdu (augšā labajā stūrī) — tas būs commit autors", type="error")
+            ui.notification_show("Ievadi savu vārdu (augšā labajā stūrī — „Mainīt”) — tas būs commit autors", type="error")
             return
         with ui.Progress() as progress:
             progress.set(message="Sūta kodu uz VM…")

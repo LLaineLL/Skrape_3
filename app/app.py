@@ -15,7 +15,7 @@ for path in (ROOT, HERE):  # scrapers/, runner/, sync/ un lietotnes moduļi
 
 import plotly.offline  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
-from shiny import App, reactive, ui  # noqa: E402
+from shiny import App, reactive, render, ui  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
@@ -35,11 +35,12 @@ PLOTLY_DIR = Path(tempfile.mkdtemp(prefix="likmes_plotly_"))
 TABS = [  # (cilnes nosaukums, modulis, id)
     ("Darbības ar skriptiem", skripti, "skripti"),
     ("Darbības Virtuālajā mašīnā (VM)", parskats, "parskats"),
+    ("Excel lapas", lapas, "lapas"),
     ("Analītika", analitika, "analitika"),
     ("Faili", faili, "faili"),
-    ("Excel lapas", lapas, "lapas"),
     ("Iestatījumi", iestatijumi, "iestatijumi"),
 ]
+MAX_NAME = 40  # commit autoram (likmes-cmd atļauj līdz 100 zīmēm)
 
 def versioned(name: str) -> str:
     """Saite ar faila versiju: pēc lietotnes atjaunināšanas pārlūks neizmanto veco kopiju no keša."""
@@ -58,7 +59,7 @@ head = ui.head_content(
 app_ui = ui.page_navbar(
     *[ui.nav_panel(title, module.tab_ui(tab_id)) for title, module, tab_id in TABS],
     ui.nav_spacer(),
-    ui.nav_control(ui.input_text("user", None, placeholder="Tavs vārds", width="11rem")),
+    ui.nav_control(ui.output_ui("user_badge")),
     title="Banku likmes",
     window_title="Banku likmes",
     header=head,
@@ -67,11 +68,61 @@ app_ui = ui.page_navbar(
 )
 
 
+def name_modal(value: str = ""):
+    return ui.modal(
+        ui.p("Vārds ir redzams otram lietotājam, kamēr tu labo skriptu vai sarakstu, un tiek ierakstīts "
+             "izmaiņu vēsturē (commit autors)."),
+        ui.input_text("user_name", "Tavs vārds", value=value, width="100%"),
+        ui.output_ui("name_error"),
+        title="Ievadi savu vārdu", easy_close=False,
+        footer=ui.input_action_button("user_ok", "Turpināt", class_="btn-primary"))
+
+
 def server(input, output, session):
-    # Posit Connect nodod pieteikušos lietotāju; lokāli vārdu ievada saskarnē
-    if session.user:
-        ui.update_text("user", value=session.user)
-    ctx = Ctx(vm=VM, vm_error=VM_ERROR, user=lambda: (input.user() or "").strip(), refresh=reactive.Value(0))
+    user = reactive.Value((session.user or "").strip())  # Posit Connect nodod pieteikušos lietotāju
+    ctx = Ctx(vm=VM, vm_error=VM_ERROR, user=user.get, refresh=reactive.Value(0))
+
+    @reactive.effect
+    @reactive.event(input.saved_user)  # pārlūks atsūta iepriekš ievadīto vārdu (editor.js), tad prasa vārdu
+    def _ask_name():
+        if not user():
+            ui.modal_show(name_modal(input.saved_user() or ""))
+
+    error_text = reactive.Value("")  # kļūda vārda logā (logs netiek atvērts no jauna)
+
+    @render.ui
+    def name_error():
+        return ui.p(error_text(), class_="status-error small") if error_text() else None
+
+    @reactive.effect
+    @reactive.event(input.change_user)
+    def _change_name():
+        error_text.set("")
+        ui.modal_show(name_modal(user()))
+
+    @reactive.effect
+    @reactive.event(input.user_ok)
+    async def _name():
+        name = " ".join((input.user_name() or "").split())
+        if not name or len(name) > MAX_NAME:
+            error_text.set(f"Ievadi vārdu (1–{MAX_NAME} zīmes)")
+            return
+        error_text.set("")
+        if user() and name != user():
+            release_all(ctx)  # atzīmes ar veco vārdu; labojot tās tiek ieņemtas no jauna ar jauno
+        user.set(name)
+        ui.modal_remove()
+        await session.send_custom_message("save_user", {"name": name})  # nākamreiz logā jau ierakstīts
+
+    @render.ui
+    def user_badge():
+        name = user()
+        if not name:
+            return None
+        change = (None if session.user else  # Posit vārds nāk no pieteikšanās — to nemaina
+                  ui.input_action_link("change_user", "Mainīt", class_="ms-2 small"))
+        return ui.div("Lietotni tagad lieto: ", ui.strong(name), change, class_="user-badge")
+
     for _, module, tab_id in TABS:
         module.tab_server(tab_id, ctx=ctx)
     # Aizverot lapu, šīs sesijas bloķēšanas atzīmes tiek noņemtas (citādi tās beidzas pēc 60 min)

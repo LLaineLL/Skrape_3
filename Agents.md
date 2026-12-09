@@ -95,7 +95,7 @@ Izkārtojums: augšā viena tabula pa visu platumu; katrā rindā pogas „Labot
 
 ## Divi lietotāji
 Programmu lieto divi cilvēki, tāpēc viens skripts nedrīkst tikt labots vienlaikus:
-- Lietotāja vārdu ņem no Posit pieteikšanās; ja tas nav pieejams, lietotājs to izvēlas saskarnē.
+- Lietotāja vārdu ņem no Posit pieteikšanās; ja tas nav pieejams, atverot lietotni, uzreiz atveras logs „Ievadi savu vārdu” (bez vārda lietotni lietot nevar; pārlūks iepriekšējo vārdu atceras un piedāvā). Navigācijas joslas labajā pusē redzams „Lietotni tagad lieto: <vārds>” ar saiti „Mainīt”. Cilņu secība: „Darbības ar skriptiem”, „Darbības Virtuālajā mašīnā (VM)”, „Excel lapas”, „Analītika”, „Faili”, „Iestatījumi”.
 - Kad lietotājs sāk labot skriptu (vai `banks.csv`, `excel_lapas.csv`), VM tiek izveidota **bloķēšanas atzīme** — rinda VM datubāzes `data/likmes.db` tabulā `bloki` (objekts, kas, kad; `runner/locks.py`, komandas `likmes-cmd lock|unlock|locks`). Atzīmi ieņem vienā datubāzes transakcijā, tāpēc divi lietotāji to nevar ieņemt vienlaikus. Otrs lietotājs redz „Šo skriptu pašlaik labo <vārds>” un var to tikai skatīt; lietotne atzīmi mēģina ieņemt vēlreiz, kad otrs lietotājs beidzis. Banku saraksta un Excel lapu atzīmi ieņem, kad formā ir nesaglabātas izmaiņas. Atzīme tiek noņemta pēc apstiprināšanas, saglabāšanas, atcelšanas vai lietotnes aizvēršanas un automātiski beidzas pēc 60 min neaktivitātes. VM saglabāšana (`likmes-cmd save`) atsaka, ja objektu tur cits lietotājs.
 - Pirms nosūtīšanas uz VM lietotne pārbauda, vai VM esošais fails nav mainījies kopš tā nolasīšanas (salīdzina kontrolsummu). Ja ir mainījies, nosūtīšana tiek atteikta, un lietotājs redz abas versijas.
 

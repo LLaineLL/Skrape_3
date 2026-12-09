@@ -198,7 +198,7 @@ def delete_script(vm, rel: str, expected: str, banks_expected: str, author: str,
     expected, banks_expected — skripta un banks.csv kontrolsummas brīdī, kad lietotājs redzēja apstiprinājumu.
     """
     if not author.strip():
-        raise VMError("Ievadi savu vārdu (augšā labajā stūrī) — tas būs commit autors")
+        raise VMError("Ievadi savu vārdu (augšā labajā stūrī — „Mainīt”) — tas būs commit autors")
     name = rel.removeprefix("scrapers/").removesuffix(".py")
     problem = delete_problem(vm, name)
     if problem:
@@ -268,7 +268,7 @@ def save_files(vm, files: dict[str, tuple[str, str | None]], author: str, messag
     Banku saraksts un Excel lapas netiek rakstīti pa SFTP: tie nonāk VM DB ar save_config (tajā pašā commit).
     """
     if not author.strip():
-        raise VMError("Ievadi savu vārdu (augšā labajā stūrī) — tas būs commit autors")
+        raise VMError("Ievadi savu vārdu (augšā labajā stūrī — „Mainīt”) — tas būs commit autors")
     config = {rel: v for rel, v in files.items() if rel in CONFIG_FILES}
     scripts = [rel for rel in files if rel not in CONFIG_FILES]
     if scripts:

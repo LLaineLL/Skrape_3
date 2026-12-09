@@ -104,3 +104,6 @@
 
 /* MI noteikumu redaktors (cilne „Iestatījumi”) */
 .rules-editor textarea { font-family: var(--bs-font-monospace); font-size: 0.85rem; line-height: 1.4; }
+
+/* Lietotāja vārds navigācijas joslā */
+.user-badge { white-space: nowrap; font-size: 0.9rem; padding: 0.3rem 0.6rem; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; background: #f8f9fa; }

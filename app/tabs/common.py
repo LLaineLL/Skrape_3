@@ -57,7 +57,7 @@ def acquire(ctx: Ctx, obj: str) -> str:
     """Ieņem vai atjauno atzīmi VM. Atgriež "" vai paskaidrojumu, kāpēc nevar labot."""
     user = ctx.user()
     if not user:
-        return "Ievadi savu vārdu (augšā labajā stūrī) — to redz otrs lietotājs, kamēr tu labo"
+        return "Ievadi savu vārdu (augšā labajā stūrī — „Mainīt”) — to redz otrs lietotājs, kamēr tu labo"
     try:
         other = vm_locks.take_lock(ctx.vm, user, obj)
     except (VMError, OSError) as e:
