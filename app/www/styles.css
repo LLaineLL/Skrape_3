@@ -12,6 +12,42 @@
   white-space: pre-wrap; font-family: var(--bs-font-monospace); font-size: .8rem;
 }
 .summary-box { white-space: pre-wrap; font-size: .9rem; }
+
+/* Skrāpēšanas animācija (cilne „Pārskats”): grābeklis velk likmes pa labi uz kaudzi, tad paceļas un atgriežas.
+   Grābekļa zobi sākumā x=58 un aiziet līdz 168; katra likme sāk kustēties, kad zobi to sasniedz. */
+.rake-anim { flex: none; font-family: Calibri, "Segoe UI", Arial, sans-serif; }
+.rake-ground { stroke: #c9b79c; stroke-width: 3; stroke-linecap: round; }
+.rake-handle { stroke: #8a5a2b; stroke-width: 4; stroke-linecap: round; }
+.rake-head { fill: #6c757d; }
+.rake-tines { stroke: #6c757d; stroke-width: 2; stroke-linecap: round; }
+.rake-pile text { fill: #217346; font-size: 11px; font-weight: 700; }
+.rake-item { fill: #0d6efd; font-size: 12px; font-weight: 700; }
+.rake-tool { animation: rake-move 2.6s ease-in-out infinite; }
+.rake-item, .rake-pile { animation-duration: 2.6s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.rake-pile { animation-name: rake-pile; transform-origin: 210px 70px; }
+.rake-item.d1 { animation-name: rake-d1; }
+.rake-item.d2 { animation-name: rake-d2; }
+.rake-item.d3 { animation-name: rake-d3; }
+.rake-item.d4 { animation-name: rake-d4; }
+@keyframes rake-move {
+  0% { transform: translate(0, 0); }
+  70% { transform: translate(110px, 0); }
+  78% { transform: translate(110px, -10px); }  /* paceļ */
+  96% { transform: translate(0, -10px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes rake-d1 { 0%, 3% { transform: translateX(0); opacity: 1; } 70% { transform: translateX(106px); opacity: 1; }
+  78%, 92% { transform: translateX(106px); opacity: 0; } 93% { transform: translateX(0); opacity: 0; } 100% { opacity: 1; } }
+@keyframes rake-d2 { 0%, 18% { transform: translateX(0); opacity: 1; } 70% { transform: translateX(82px); opacity: 1; }
+  78%, 92% { transform: translateX(82px); opacity: 0; } 93% { transform: translateX(0); opacity: 0; } 100% { opacity: 1; } }
+@keyframes rake-d3 { 0%, 34% { transform: translateX(0); opacity: 1; } 70% { transform: translateX(56px); opacity: 1; }
+  78%, 92% { transform: translateX(56px); opacity: 0; } 93% { transform: translateX(0); opacity: 0; } 100% { opacity: 1; } }
+@keyframes rake-d4 { 0%, 48% { transform: translateX(0); opacity: 1; } 70% { transform: translateX(34px); opacity: 1; }
+  78%, 92% { transform: translateX(34px); opacity: 0; } 93% { transform: translateX(0); opacity: 0; } 100% { opacity: 1; } }
+@keyframes rake-pile { 0%, 68% { transform: scale(1); } 76% { transform: scale(1.12); } 86%, 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .rake-tool, .rake-item, .rake-pile { animation: none; }
+}
 /* „Ko šī daļa maina” — cilnēs „Rinda un Excel” un „Skripts” */
 .info-note { background: #eef4ff; border-left: 4px solid #0d6efd; padding: .5rem .8rem; font-size: .9rem; }
 .toolbar .form-group { margin-bottom: 0; }
@@ -59,3 +95,9 @@
 
 /* Pogas kartītēs — dabiskā platumā, nevis visā kartītes platumā */
 .card-body > .btn, .card-body > .shiny-download-link { align-self: flex-start; }
+
+/* Smilšu pulkstenis ilgām darbībām */
+.hourglass { display: inline-block; animation: hourglass-flip 1.6s ease-in-out infinite; }
+@keyframes hourglass-flip { 0%, 40% { transform: rotate(0deg); } 50%, 90% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+.busy-btn.is-busy { cursor: progress; opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) { .hourglass { animation: none; } }

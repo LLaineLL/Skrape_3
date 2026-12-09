@@ -80,7 +80,7 @@ Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Go
 Šī ir lietotnes **pirmā** cilne. Posit vidē skripti tiek glabāti tikai lietotnes darba laikā. Lietotne tos nolasa no VM un rāda sadaļā „Darbības ar skriptiem”.
 
 Izkārtojums: augšā viena tabula pa visu platumu; katrā rindā pogas „Labot rindu”, „Dzēst” un „Skripts” (skriptiem bez rindas — „Pievienot rindu” un „Skripts”). Rindas labošana un dzēšana notiek uznirstošā logā; „Skripts” atver skriptu zem tabulas: pa kreisi cilnes „Skripts” un „Skripta vēsture”, pa labi MI asistenta logs. Kamēr neviens skripts nav atvērts (vai pēc pogas „Aizvērt skriptu”), šī daļa nav redzama; tā parādās arī, sākot jaunu skriptu. Poga „+ Jauna banka ar jaunu skriptu” ir virs tabulas. Banku saraksts un skripti ir vienā cilnē, bet rindas un skripta izmaiņas ir atdalītas: rinda nosaka, KURU lapu skrāpē un kurās Excel lapās likmes nonāk; skripts nosaka, KĀ likmes tiek nolasītas. Katrai daļai ir paskaidrojums un sava saglabāšanas poga.
-- **Tabula kā Excel fails:** virs tabulas cilnes ar Excel lapu nosaukumiem (no `excel_lapas.csv`, bez `Info`) un pēdējā „Skripti neietekmē Excel”: rindas, kas nenonāk nevienā lapā (VM tās skrāpē, likmes paliek tikai vēsturē), un skripti bez rindām (VM tos nepalaiž; piem., `<banka>_common.py`). Katras lapas cilnē ir tās pašas kolonnas kā Excel failā (noguldījumu lapām — to termiņu kolonnas) ar pēdējām zināmajām likmēm, un beigās kolonnas Skripts, Statuss, Laiks. Lapas nosaka rindas kolonna `lapas` (tāpat kā Excel faila veidošanā); rinda, kas ir vairākās lapās, redzama visās. Cilne ir sarkana, ja tajā ir vismaz viena rinda ar statusu „kļūda”. Izskats tuvināts Excel (režģa līnijas, pelēka galvene, skaitļi pa labi, zaļa aktīvā cilne). Statusa šūna: zaļa — „izdevās”, sarkana — „kļūda”, pelēka — skripts bez rindas. Virs tabulas: meklēšana un statusa filtrs. Tabulā šūnas nelabo un rindu neizvēlas — darbības sāk ar rindas pogām.
+- **Tabula kā Excel fails:** virs tabulas cilnes ar Excel lapu nosaukumiem (no `excel_lapas.csv`, bez `Info`) un pēdējā „Skripti neietekmē Excel”: rindas, kas nenonāk nevienā lapā (visu banku palaidienā un cron VM tās izlaiž; tās var palaist ar roku, likmes paliek tikai vēsturē), un skripti bez rindām (VM tos nepalaiž; piem., `<banka>_common.py`). Katras lapas cilnē ir tās pašas kolonnas kā Excel failā (noguldījumu lapām — to termiņu kolonnas) ar pēdējām zināmajām likmēm, un beigās kolonnas Skripts, Statuss, Laiks. Lapas nosaka rindas kolonna `lapas` (tāpat kā Excel faila veidošanā); rinda, kas ir vairākās lapās, redzama visās. Cilne ir sarkana, ja tajā ir vismaz viena rinda ar statusu „kļūda”. Izskats tuvināts Excel (režģa līnijas, pelēka galvene, skaitļi pa labi, zaļa aktīvā cilne). Statusa šūna: zaļa — „izdevās”, sarkana — „kļūda”, pelēka — skripts bez rindas. Virs tabulas: meklēšana un statusa filtrs. Tabulā šūnas nelabo un rindu neizvēlas — darbības sāk ar rindas pogām.
 - **Rinda un Excel** (uznirstošais logs, atveras ar „Labot rindu” / „Pievienot rindu”): rindas forma (regcode, valsts, saite, segments, produkts, skripts, „Excel lapas” — izvēle no `excel_lapas.csv` lapām, var izvēlēties vairākas; `Info` netiek izvēlēta, tā aizpildās automātiski), statuss un kļūdas teksts. Mainot laukus, uzreiz redzams, kurās Excel lapās rinda būs. Pogas: „Saglabāt rindu VM”, „Saglabāt kā jaunu rindu” (piem., tas pats skripts uzņēmumu lapai), „Atcelt izmaiņas”, „Palaist šo rindu VM”, „Dzēst rindu”. Pirms saglabāšanas pārbauda visu sarakstu (kā skrāpētājs) un vai skripts paredzēts rindas produktam; commit apraksts tiek veidots automātiski (kura rinda, kas mainīts) un var pievienot komentāru. Poga „Aizvērt” aizver logu un atmet nesaglabātās izmaiņas. Poga „Dzēst” tabulas rindā atver dzēšanas apstiprinājumu uzreiz.
 - **Skripts:** paskaidrojumā redzams, cik un kuras rindas skripts ietekmē.
 - **Apskate:** skripta saturs koda redaktorā (krāsu izcelšana, rindu numuri), tikai lasīšanai, kamēr lietotājs nav nospiedis „Labot”.
@@ -90,7 +90,7 @@ Izkārtojums: augšā viena tabula pa visu platumu; katrā rindā pogas „Labot
 - **Jauns skripts:** poga „+ Jauna banka ar jaunu skriptu” (virs tabulas) atver logu, kurā lietotājs ievada `banks.csv` rindas informāciju (bankas īsais nosaukums, produkts, segments, valsts, regcode, saite) un paveidu. Jaunais skripts redaktorā pēc noklusējuma ir tukšs — tikai rinda `# Lūdzu ieraksti Python skriptu šeit!`. Logā ir divas pogas:
   - „Izveidot” — lietotājs raksta skriptu pats;
   - „Izveidot ar MI” — tiek izveidots tas pats tukšais skripts, un loga informācija automātiski tiek nosūtīta MI čatam ar lūgumu uzrakstīt un notestēt skriptu.
-  Veidne `scrapers/_veidne.py` (ar `PRODUCT`, `PAVEIDS`, `fetch`, `parse`) redaktorā netiek ievietota; to MI saņem kā skripta uzbūves paraugu. Pēc veiksmīga testa un apstiprinājuma uz VM tiek nosūtīts skripts un jaunā `banks.csv` rinda vienā commit. Pēc nosūtīšanas (arī labotam skriptam) skripta daļā redzama poga „Palaist VM”, kas palaiž skrāpēšanu VM visām šī skripta rindām (Excel netiek veidots); kad tā beidzas, lietotājs redz katras rindas statusu, un tabula tiek atjaunota.
+  Veidne `scrapers/_veidne.py` (ar `PRODUCT`, `PAVEIDS`, `fetch`, `parse`) redaktorā netiek ievietota; to MI saņem kā skripta uzbūves paraugu. Pēc veiksmīga testa un apstiprinājuma uz VM tiek nosūtīts skripts un jaunā `banks.csv` rinda vienā commit. Pēc nosūtīšanas (arī labotam skriptam) atveras logs „Skripts nosūtīts uz VM” ar pogām „Palaist VM” un „Vēlāk” (poga „Palaist VM” paliek redzama arī skripta daļā), kas palaiž skrāpēšanu VM visām šī skripta rindām (Excel netiek veidots); kad tā beidzas, lietotājs redz katras rindas statusu, un tabula tiek atjaunota.
 - Koda redaktors ir JavaScript komponents (piemēram, CodeMirror), kas iegults Shiny lapā bez ārējiem pakalpojumiem. Pirms testa lietotne pārbauda Python sintaksi un parāda kļūdas rindu.
 
 ## Divi lietotāji
@@ -100,8 +100,8 @@ Programmu lieto divi cilvēki, tāpēc viens skripts nedrīkst tikt labots vienl
 - Pirms nosūtīšanas uz VM lietotne pārbauda, vai VM esošais fails nav mainījies kopš tā nolasīšanas (salīdzina kontrolsummu). Ja ir mainījies, nosūtīšana tiek atteikta, un lietotājs redz abas versijas.
 
 ## Darba plūsma
-1. VM pēc grafika skrāpē visas bankas no `config/banks.csv`.
-2. VM saglabā rezultātus vēsturē un katras bankas statusu (izdevās / kļūda + kļūdas teksts). Ja izdevies visām bankām, izveido Excel failu.
+1. VM pēc grafika skrāpē visas bankas no `config/banks.csv`, kuru likmes nonāk Excel lapās (rindas bez lapas izlaiž; tās palaiž tikai ar roku). Tāpat darbojas poga „Palaist visas bankas”.
+2. VM saglabā rezultātus vēsturē un katras bankas statusu (izdevās / kļūda + kļūdas teksts). Ja izdevies visām rindām, kuru likmes nonāk Excel lapās, izveido Excel failu.
 3. VM nosūta lietotājam e-pastu: kuras bankas izdevās, kuras neizdevās.
 4. Shiny lietotne nolasa rezultātus, vēsturi un kļūdas no VM.
 5. Ja kāda banka neizdevās, lietotājs saskarnē nospiež „Labot ar MI”. Čats jau zina banku, kļūdas tekstu un skriptu. MI bankas lapu atver tiešsaistē (HTML netiek saglabāts) vai izmanto lietotāja iedotu HTML.
@@ -166,7 +166,7 @@ Neskrāpē produktus, kuriem vairs netiek slēgti jauni līgumi (piemēram, „j
 Ja bankas lapā ir likmes vairākiem segmentiem (piemēram, privātpersonām un juridiskām personām), skrāpē tikai to segmentu, kas norādīts `banks.csv`.
 
 ## Rezultāts — Excel fails
-Excel failu izveido **tikai tad, ja skrāpēšana izdevusies visām bankām**. Ja kaut vienai bankai neizdodas, Excel netiek veidots, lietotājs saņem e-pastu par kļūdu, un saskarnē pieejams pēdējais veiksmīgais Excel fails. Veiksmīgo banku dati vēsturē tiek saglabāti arī tad.
+Excel failu izveido **tikai tad, ja skrāpēšana izdevusies visām bankām, kuru likmes nonāk Excel lapās** (rindas, kas nav nevienā lapā — cilne „Skripti neietekmē Excel” —, visu banku palaidienā netiek skrāpētas un Excel neietekmē). Ja kaut vienai Excel lapas bankai neizdodas, Excel netiek veidots, lietotājs saņem e-pastu par kļūdu, un saskarnē pieejams pēdējais veiksmīgais Excel fails. Veiksmīgo banku dati vēsturē tiek saglabāti arī tad.
 
 Faila nosaukums: `likmes_GGGG-MM-DD.xlsx` (skrāpēšanas datums).
 
@@ -272,16 +272,16 @@ VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vie
 Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „jā/nē”).
 
 **Skrāpēšana un dati**
-1. Skrāpētājs nolasa visas bankas no `config/banks.csv` un katrai izsauc atbilstošo skrāpēšanas skriptu.
+1. Skrāpētājs nolasa visas bankas no `config/banks.csv` un katrai rindai, kas ir kādā Excel lapā, izsauc atbilstošo skrāpēšanas skriptu (rindas bez lapas — tikai, ja tās palaiž ar roku).
 2. Latvijas bankām nosaukums tiek iegūts no Uzņēmumu reģistra pēc `regcode`; ārzemju bankām — no saites domēna.
 3. Tiek skrāpēti tikai termiņnoguldījumi un krājkonti norādītajam segmentam; slēgtie produkti tiek izlaisti.
 4. Rezultāti atbilst `DATU_FORMATS.md`, un likmju nosaukumi tiek saskaņoti ar `SINONIMI.md`.
 5. Katra palaidiena rezultāti tiek saglabāti vēsturē ar datumu un laiku.
-6. Ja skrāpēšana izdevusies visām bankām, tiek izveidots Excel fails `likmes_GGGG-MM-DD.xlsx` atbilstoši sadaļai „Rezultāts — Excel fails”; ja kaut vienai neizdodas, Excel netiek veidots.
+6. Ja skrāpēšana izdevusies visām bankām, kuru likmes nonāk Excel lapās, tiek izveidots Excel fails `likmes_GGGG-MM-DD.xlsx` atbilstoši sadaļai „Rezultāts — Excel fails”; ja kaut vienai no tām neizdodas, Excel netiek veidots (rindas bez Excel lapas Excel neietekmē).
 7. Vienas bankas kļūda neaptur pārējo banku skrāpēšanu; katrai bankai tiek reģistrēts statuss (izdevās / kļūda + kļūdas teksts).
 
 **Linux VM (Google → Azure)**
-8. VM reizi nedēļā automātiski skrāpē visas bankas, izmantojot VM esošos skriptus (bez `git pull`).
+8. VM reizi nedēļā automātiski skrāpē visas bankas, kuru likmes nonāk Excel lapās, izmantojot VM esošos skriptus (bez `git pull`).
 9. Pēc palaidiena VM nosūta lietotājam e-pastu ar kopsavilkumu (kuras bankas izdevās, kuras neizdevās un kāpēc). Ja SMTP nav iestatīts vai sūtīšana neizdodas, kopsavilkums tiek saglabāts žurnālā, un lietotne to parāda saskarnē.
 10. VM var uzstādīt no jauna ar vienu skriptu (`vm/setup.sh`), kas bez izmaiņām darbojas gan Google, gan Azure VM: Python, atkarības, Playwright, mapes, vietējais Git, atsevišķs lietotājs Posit savienojumam. Grafiku (cron) pēc tam iestata lietotājs ar roku.
 11. VM mapes `scrapers/` un `config/` ir vietējs Git repozitorijs; katra izmaiņa no Posit ir commit ar aprakstu un autoru, un pēc tā Posit lietotne nosūta VM `scrapers/` un `config/` kopiju uz rezerves repozitoriju (GitHub/GitLab); neizdevies push tiek parādīts saskarnē un atkārtots.

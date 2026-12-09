@@ -27,6 +27,42 @@ def results():
     ]
 
 
+def test_full_run_only_excel_rows(tmp_path, monkeypatch):
+    """Visu banku palaidiens skrāpē tikai Excel lapu rindas (rinda bez lapas — tikai ar roku);
+    kļūda Excel lapas rindā — Excel netiek veidots."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    (tmp_path / "config").mkdir()
+    banks = (root / "config" / "banks.csv").read_text(encoding="utf-8")
+    banks += "40000000000,https://x.lv,Mājsaimniecība,LV,noguldījums,x_noguldijums,\n"  # nav nevienā lapā
+    (tmp_path / "config" / "banks.csv").write_text(banks, encoding="utf-8")
+    (tmp_path / "config" / "excel_lapas.csv").write_text(
+        (root / "config" / "excel_lapas.csv").read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    for key in ("SMTP_HOST", "EMAIL_TO"):
+        monkeypatch.delenv(key, raising=False)
+    failing, scraped = {"x_noguldijums"}, []
+
+    def fake_scrape(entries, registry):
+        scraped[:] = [e.script for e in entries]
+        return [EntryResult(e, e.script, [] if e.script in failing else [make_rate(e, None if e.product == "krājkonts"
+                                                                                     else 12, 2.0)],
+                            "ScrapeError: x" if e.script in failing else None) for e in entries]
+    monkeypatch.setattr(run_all, "scrape_all", fake_scrape)
+    assert run_all.affects_excel(BankEntry("1", "u", "Mājsaimniecība", "LV", "noguldījums", "a",
+                                           ("Latvija majsaimn. term",)), []) is False  # lapas nav sarakstā
+    assert run_all.run() == 0  # rinda bez lapas netiek skrāpēta — Excel izveidots
+    assert "x_noguldijums" not in scraped and len(scraped) == 5
+    assert len(list((tmp_path / "output").glob("likmes_*.xlsx"))) == 1
+    assert run_all.run(scripts=["x_noguldijums"]) == 1 and scraped == ["x_noguldijums"]  # ar roku — palaiž
+
+    for f in (tmp_path / "output").glob("*.xlsx"):
+        f.unlink()
+    failing.add("citadele_krajkonts")  # Excel lapas rinda — Excel netiek veidots
+    run_all.run()
+    assert not list((tmp_path / "output").glob("likmes_*.xlsx"))
+
+
 def test_domain_name():
     assert domain_name("https://www.swedbank.lt/private") == "swedbank.lt"
 

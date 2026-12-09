@@ -1,10 +1,32 @@
 """Cilne „Pārskats”: katras bankas pēdējais statuss, kļūdas un skrāpēšanas palaišana VM (12., 13., 18.)."""
+import time
+
 from shiny import module, reactive, render, ui
 
+import bank_rows
 import vm_data
+import vm_files
 from .common import Ctx, call, need_vm, status_class
 
 COLUMNS = ["banka", "produkts", "segments", "valsts", "skripts", "statuss", "likmju_skaits", "laiks"]
+
+# Skrāpēšanas animācija: grābeklis grābj likmes kaudzē (kustība — styles.css, .rake-*)
+RAKE_SVG = """<svg class="rake-anim" viewBox="0 0 240 76" width="190" height="60" role="img"
+  aria-label="Grābeklis grābj likmes">
+  <line x1="4" y1="70" x2="236" y2="70" class="rake-ground"/>
+  <g class="rake-pile">
+    <text x="196" y="68">2.75%</text><text x="202" y="56">3.1%</text><text x="198" y="44">1.5%</text>
+  </g>
+  <text class="rake-item d1" x="62" y="68">%</text>
+  <text class="rake-item d2" x="86" y="68">2.4</text>
+  <text class="rake-item d3" x="112" y="68">%</text>
+  <text class="rake-item d4" x="134" y="68">1.9</text>
+  <g class="rake-tool">
+    <line x1="64" y1="6" x2="40" y2="61" class="rake-handle"/>
+    <rect x="20" y="60" width="38" height="4" rx="1" class="rake-head"/>
+    <path d="M23 64v7M29 64v7M35 64v7M41 64v7M47 64v7M53 64v7" class="rake-tines"/>
+  </g>
+</svg>"""
 
 
 @module.ui
@@ -16,12 +38,16 @@ def tab_ui():
             ui.div(ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                    ui.input_action_button("run_all", "Palaist visas bankas", class_="btn-primary"),
                    class_="d-flex gap-2"),
+            ui.p("Tiek palaistas tikai rindas, kas ir Excel lapās (tāpat kā iknedēļas palaidienā). Rindas cilnē "
+                 "„Skripti neietekmē Excel” var palaist ar roku cilnē „Darbības ar skriptiem”.",
+                 class_="status-muted small mt-2"),
         ),
         ui.card(ui.card_header("Pēdējā palaidiena kopsavilkums"), ui.output_ui("summary")),
         ui.card(
             ui.card_header("Banku statuss — pēdējais rezultāts katrai banks.csv rindai"),
             ui.output_ui("no_vm"),
             ui.output_data_frame("status_table"),
+            ui.output_ui("hidden_note"),
             ui.output_ui("details"),
         ),
         col_widths=[5, 7, 12],
@@ -31,12 +57,27 @@ def tab_ui():
 @module.server
 def tab_server(input, output, session, ctx: Ctx):
     running = reactive.Value(False)
+    started = [0.0]  # palaišanas laiks (time.monotonic)
 
     @reactive.calc
-    def status():
+    def all_status():
         ctx.refresh()
         input.reload()
-        return call(vm_data.latest_status, ctx.vm) if ctx.vm else None
+        if not ctx.vm:
+            return None
+        df = call(vm_data.latest_status, ctx.vm)
+        sheets = call(vm_files.read_sheets, ctx.vm)
+        if df is None or sheets is None:
+            return None
+        if df.empty:
+            return df, df
+        # Rindas bez Excel lapas ar kļūdu tabulā nerāda: visu banku palaidiens tās nepalaiž, Excel tās neietekmē
+        hidden = df.apply(lambda r: r["statuss"] == "kļūda" and not bank_rows.row_sheets(r, sheets[0]), axis=1)
+        return df[~hidden].reset_index(drop=True), df[hidden]
+
+    def status():
+        found = all_status()
+        return None if found is None else found[0]
 
     @reactive.effect
     def _check_running():  # sākumā un pēc „Pārlādēt” — varbūt palaidiens jau notiek (piem., cron)
@@ -49,7 +90,9 @@ def tab_server(input, output, session, ctx: Ctx):
         if not running():
             return
         reactive.invalidate_later(5)
-        if not call(vm_data.is_running, ctx.vm):
+        if time.monotonic() - started[0] < 4:  # process VM var vēl nebūt sācies
+            return
+        if call(vm_data.is_running, ctx.vm) is False:
             running.set(False)
             ctx.bump()
             ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
@@ -60,6 +103,7 @@ def tab_server(input, output, session, ctx: Ctx):
         if call(vm_data.is_running, ctx.vm):
             ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
         elif call(vm_data.start_run, ctx.vm, regcode, script):
+            started[0] = time.monotonic()
             running.set(True)
             ui.notification_show("Skrāpēšana VM palaista", type="message")
 
@@ -81,10 +125,19 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("VM nav pieslēgta.", class_="status-muted")
         if not running():
             return ui.p("Šobrīd skrāpēšana nenotiek.", class_="status-muted")
+        # Animācija nepārzīmējas (citādi sāktos no jauna); žurnāls atjaunojas atsevišķi
+        return ui.div(ui.div(ui.HTML(RAKE_SVG),
+                             ui.div(ui.strong("Notiek skrāpēšana…"), ui.br(),
+                                    ui.span("žurnāla pēdējās rindas zemāk", class_="status-muted small")),
+                             class_="d-flex flex-wrap align-items-center gap-2 mb-2"),
+                      ui.output_ui("run_log"))
+
+    @render.ui
+    def run_log():
+        if not running():
+            return None
         reactive.invalidate_later(5)
-        tail = call(vm_data.log_tail, ctx.vm) or ""
-        return ui.div(ui.p(ui.span("Notiek skrāpēšana… ", class_="spinner-border spinner-border-sm"),
-                           " (žurnāla pēdējās rindas)"), ui.div(tail, class_="log-box"))
+        return ui.div(call(vm_data.log_tail, ctx.vm) or "", class_="log-box")
 
     @render.ui
     def summary():
@@ -113,6 +166,16 @@ def tab_server(input, output, session, ctx: Ctx):
         errors = [i for i, s in enumerate(df["statuss"]) if s == "kļūda"]
         styles = [{"rows": errors, "style": {"background-color": "#fdecea"}}] if errors else None
         return render.DataGrid(df[COLUMNS], selection_mode="row", width="100%", styles=styles)
+
+    @render.ui
+    def hidden_note():
+        found = all_status()
+        if found is None or found[1].empty:
+            return None
+        names = ", ".join(f"{r['banka']} ({r['skripts']}.py)" for _, r in found[1].iterrows())
+        return ui.p(f"Nav parādītas {len(found[1])} rindas ar kļūdu, kas nav nevienā Excel lapā: {names}. "
+                    "Tās redzamas cilnē „Darbības ar skriptiem” → „Skripti neietekmē Excel”.",
+                    class_="status-muted small mt-2")
 
     def selected_row():
         df = status()

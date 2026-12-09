@@ -46,6 +46,8 @@ def body_text(results: list[EntryResult], started: datetime, excel_name: str | N
     parts = [f"Skrāpēšana sākta {started:%Y-%m-%d %H:%M}.", "", summary_text(results), ""]
     if excel_name:
         parts.append(f"Excel fails izveidots: {excel_name}")
+        if any(not r.ok for r in results):  # Excel kavē tikai Excel lapu rindu kļūdas
+            parts.append("Neizdevušās rindas nav nevienā Excel lapā, tāpēc Excel failu neietekmē.")
     elif excel_error:
         parts.append(f"Excel fails netika izveidots: {excel_error}")
     elif any(not r.ok for r in results):

@@ -47,6 +47,10 @@ def edit_buttons():
                   class_="d-flex gap-2 mb-2")
 
 
+RUN_HINT = ("Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzams statuss un likmes "
+            "(visām rindām, kas izmanto šo skriptu; Excel fails netiek veidots).")
+
+
 def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
     return ui.modal(
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
@@ -327,7 +331,8 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.HTML(t["diff"]) if t["diff"] else ui.p("Kods nav mainīts.", class_="status-muted"),
             ui.div(ui.input_text("commit_msg", "Izmaiņu apraksts (commit)", width="100%",
                                  placeholder="piem., mainīta tabulas atrašana"),
-                   ui.input_action_button("approve", "Apstiprināt un nosūtīt uz VM", class_="btn-primary"),
+                   ui.input_action_button("approve", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
+                                          **{"data-busy": "Nosūta uz VM…"}),
                    class_="mt-3") if res.ok else None,
             ui.output_ui("conflict_out"))
 
@@ -379,6 +384,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             current.set(ed["rel"])
             sent.set({"rel": ed["rel"], "name": ed["name"]})
             ctx.bump()
+            ui.modal_show(sent_modal(ed["name"]))
 
     @render.ui
     def sent_panel():
@@ -386,18 +392,27 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if not s or editing() or current() != s["rel"]:
             return None
         if vm_run() == s["name"]:
-            return ui.div(ui.strong(f"Skrāpēšana VM notiek ({s['name']}.py)… "),
+            return ui.div(ui.span("⏳", class_="hourglass me-2"), ui.strong(f"Skrāpēšana VM notiek ({s['name']}.py)… "),
                           "Kad tā beigsies, statuss tabulā atjaunosies.", class_="preview-box my-2")
         return ui.div(
-            ui.strong(f"{s['name']}.py ir nosūtīts uz VM. "),
-            "Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzams statuss un likmes "
-            "(visām rindām, kas izmanto šo skriptu; Excel fails netiek veidots).",
-            ui.div(ui.input_action_button("run_sent", "Palaist VM", class_="btn-primary btn-sm"), class_="mt-2"),
+            ui.strong(f"{s['name']}.py ir nosūtīts uz VM. "), RUN_HINT,
+            ui.div(ui.input_action_button("run_sent", "Palaist VM", class_="btn-primary btn-sm busy-btn",
+                                          **{"data-busy": "Palaiž…"}), class_="mt-2"),
             class_="preview-box my-2")
 
+    def sent_modal(name: str):
+        return ui.modal(
+            ui.p(ui.strong(f"{name}.py ir nosūtīts uz VM."), " ", RUN_HINT),
+            title="Skripts nosūtīts uz VM",
+            footer=ui.div(ui.modal_button("Vēlāk"),
+                          ui.input_action_button("run_sent_modal", "Palaist VM", class_="btn-primary ms-2 busy-btn",
+                                                 **{"data-busy": "Palaiž…"})),
+            easy_close=True)
+
     @reactive.effect
-    @reactive.event(input.run_sent)
+    @reactive.event(input.run_sent, input.run_sent_modal)
     def _run_sent():
+        ui.modal_remove()
         s = sent()
         if not s:
             return

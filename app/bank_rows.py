@@ -95,8 +95,8 @@ def _not_included(table: pd.DataFrame, sheets: list[SheetDef]) -> list:
 
 
 def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef]):
-    """Cilne „Skripti neietekmē Excel”: rindas, kas nav nevienā lapā (VM tās skrāpē, likmes — tikai vēsturē),
-    un skripti bez rindām (VM tos nepalaiž)."""
+    """Cilne „Skripti neietekmē Excel”: rindas, kas nav nevienā lapā (visu banku palaidienā VM tās izlaiž;
+    palaiž tikai ar roku), un skripti bez rindām (VM tos nepalaiž)."""
     part = _not_included(table, sheets)
     rows = [({"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"], "Segments": r["segments"],
               "Valsts": r["valsts"]} | _tail(r), (i, r["skripts"])) for i, r in part]

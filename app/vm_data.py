@@ -55,7 +55,7 @@ def latest_status(vm) -> pd.DataFrame:
     df = df.rename(columns={"url": "saite"})
     df["banka"] = df["banka"].where(df["banka"] != "", df["regcode"])  # vēl nav palaista
     df["likmju_skaits"] = pd.to_numeric(df["likmju_skaits"], errors="coerce").fillna(0).astype(int)
-    return df[["banka", *ROW_KEY, "valsts", "statuss", "likmju_skaits", "kļūda", "laiks"]]
+    return df[["banka", *ROW_KEY, "valsts", "statuss", "likmju_skaits", "kļūda", "laiks", "lapas"]]
 
 
 def all_rates(vm) -> pd.DataFrame:

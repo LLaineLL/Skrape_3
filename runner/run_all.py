@@ -1,7 +1,7 @@
 """Skrāpē visas (vai izvēlētās) bankas no data/likmes.db, saglabā statusu, vēsturi un Excel.
 
 Palaišana no projekta mapes:
-    python -m runner.run_all                      # visas bankas
+    python -m runner.run_all                      # visas rindas, kas ir Excel lapās (arī cron)
     python -m runner.run_all --regcode 40003074764 # viena banka (Excel netiek veidots)
     python -m runner.run_all --skripts citadele_krajkonts
 
@@ -24,6 +24,7 @@ from .export import build_excel
 from .history import rates_frame, save_run
 from .notify import notify, summary_text
 from .registry import Registry
+from .sheets import SheetDef
 
 log = logging.getLogger("run_all")
 
@@ -62,6 +63,12 @@ def scrape_all(entries: list[BankEntry], registry: Registry) -> list[EntryResult
     return results
 
 
+def affects_excel(entry: BankEntry, sheets: list[SheetDef]) -> bool:
+    """Vai rindas likmes nonāk kādā Excel lapā (lapa ir sarakstā un ir rindas produkta veida)."""
+    kinds = {s.title: s.kind for s in sheets}
+    return any(kinds.get(title) == entry.product for title in entry.sheets)
+
+
 def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> int:
     base = app_dir()
     load_dotenv(base / ".env")
@@ -73,6 +80,12 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
     sheets = db.read_sheets(conn)  # Excel lapas — palaidiena sākumā (tāpat kā saraksts)
     conn.close()  # skrāpēšana var ilgt; statusu ieraksta ar jaunu savienojumu
     full_run = not regcodes and not scripts
+    if full_run:  # visu banku palaidiens (arī cron) — tikai rindas, kuru likmes nonāk Excel lapās
+        skipped = [e for e in entries if not affects_excel(e, sheets)]
+        entries = [e for e in entries if affects_excel(e, sheets)]
+        if skipped:
+            log.info("Izlaistas %d rindas, kas nav nevienā Excel lapā: %s", len(skipped),
+                     ", ".join(e.script for e in skipped))
     if regcodes:
         entries = [e for e in entries if e.regcode in regcodes]
     if scripts:
@@ -89,8 +102,14 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
     log.info("Vēsture saglabāta: %s, %s", rates_path.name, status_path.name)
 
     all_ok = all(r.ok for r in results)
+    # Excel kavē tikai to rindu kļūdas, kuru likmes nonāk Excel lapās
+    excel_ok = all(r.ok for r in results if affects_excel(r.entry, sheets))
+    outside = [r for r in results if not r.ok and not affects_excel(r.entry, sheets)]
+    if outside:
+        log.info("Kļūdas rindās, kas Excel neietekmē (Excel tās nekavē): %s",
+                 ", ".join(f"{r.bank_name} ({r.entry.script})" for r in outside))
     excel_name, warnings, excel_error = None, [], ""
-    if all_ok and full_run:
+    if excel_ok and full_run:
         xlsx = base / "output" / f"likmes_{started:%Y-%m-%d}.xlsx"
         try:
             warnings = build_excel(rates_frame(results), xlsx, sheets)
@@ -101,8 +120,8 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
             log.error("Excel netika izveidots: %s", excel_error)
         for warning in warnings:
             log.warning(warning)
-    elif not all_ok:
-        log.warning("Excel netiek veidots — ne visām bankām izdevās")
+    elif not excel_ok:
+        log.warning("Excel netiek veidots — ne visām Excel lapu bankām izdevās")
     else:
         log.info("Excel netiek veidots — palaistas tikai izvēlētās bankas")
 

@@ -44,6 +44,21 @@
   // Pārslēdzot cilnes, redaktoram jāpārzīmē sevi, citādi tas paliek tukšs
   document.addEventListener("shown.bs.tab", () => Object.values(editors).forEach((cm) => cm.refresh()));
 
+  // Ilgām darbībām (nosūtīšana, palaišana) poga rāda smilšu pulksteni, līdz serveris beidz darbu
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".busy-btn");
+    if (!btn || btn.classList.contains("is-busy")) return;
+    const html = btn.innerHTML;
+    const restore = () => { btn.innerHTML = html; btn.classList.remove("is-busy"); btn.disabled = false; };
+    setTimeout(() => {  // pēc tam, kad Shiny klikšķi jau nosūtījis
+      btn.classList.add("is-busy");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="hourglass">⏳</span> ' + (btn.dataset.busy || "Notiek…");
+      $(document).one("shiny:busy", () => $(document).one("shiny:idle", restore));
+      setTimeout(restore, 180000);
+    }, 0);
+  });
+
   // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
   Shiny.addCustomMessageHandler("show_area", function (msg) {
     const el = document.getElementById(msg.id);
