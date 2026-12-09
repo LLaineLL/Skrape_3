@@ -95,30 +95,28 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     sample = script_edit.template_text()
     base_prompt = (f"{SYSTEM_PROMPT}\nSkripta paraugs (scrapers/_veidne.py; aizvieto PRODUCT, "
                    f"PAVEIDS, fetch un parse saturu):\n```python\n{sample}```\n")
+    # System prompt sarunas laikā nemaina: Claude domāšanas bloki ir piesaistīti tam, un izmaiņa
+    # sarunas vidū dod API kļūdu „Invalid signature in thinking block”
     client = llm.make_client(base_prompt)
 
-    @reactive.effect
-    def _tell_open_script():
-        """MI vienmēr zina, kurš skripts lietotājam atvērts, arī ja lietotājs to čatā nenosauc."""
+    def open_script_note() -> str:
+        """Ziņa MI pirms lietotāja teksta: kurš skripts atvērts un tā VM kļūda (lietotājs to čatā neredz)."""
         rel, ed = current(), editing()
         rel = ed["rel"] if ed else rel
         if not rel:
-            client.system_prompt = base_prompt + "\nPašlaik lietotājam neviens skripts nav atvērts.\n"
-            return
+            return "[Lietotnes piezīme: lietotājam neviens skripts nav atvērts.]"
         name = rel.removeprefix("scrapers/")[:-3]
         mode = ("atvērts labošanai" + (" (jauns skripts, vēl nav VM)" if ed["new_row"] else "") if ed
                 else "atvērts apskatei (write_script to atvērs labošanai)")
-        with reactive.isolate():
-            status = call(vm_data.latest_status, ctx.vm)
+        status = call(vm_data.latest_status, ctx.vm)
         errors = (status[(status["skripts"] == name) & (status["statuss"] == "kļūda")]
                   if status is not None else None)
-        error_text = ("\nŠī skripta pēdējā VM palaidiena kļūdas:\n" + "\n".join(
-            f"- {r['banka']} ({r['produkts']}, {r['segments']}), saite {r['saite']}: {r['kļūda']}"
-            for _, r in errors.iterrows())) if errors is not None and not errors.empty else ""
-        client.system_prompt = (
-            base_prompt + f"\nPašlaik lietotājam redaktorā ir {rel} — {mode}.{error_text}\n"
-            "Ja lietotājs nenosauc citu skriptu, viņš runā par šo skriptu: strādā tikai ar to "
-            f"(read_script(\"{name}\") vai editor_state), citus skriptus un banku sarakstu neskati.\n")
+        error_text = (" Pēdējā VM palaidiena kļūdas: " + "; ".join(
+            f"{r['banka']} ({r['produkts']}, {r['segments']}), saite {r['saite']}: {r['kļūda']}"
+            for _, r in errors.iterrows()) + ".") if errors is not None and not errors.empty else ""
+        return (f"[Lietotnes piezīme: lietotājam redaktorā ir {rel} — {mode}.{error_text} Ja lietotājs "
+                f"nenosauc citu skriptu, viņš runā par šo: strādā tikai ar to (read_script(\"{name}\") vai "
+                "editor_state), citus skriptus un banku sarakstu neskati.]")
 
     def tool(fn):
         """Kļūdu atgriež modelim kā tekstu, lai tas var labot savu pieprasījumu."""
@@ -200,7 +198,15 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         problem, result = await api.test()
         return f"Sintakses kļūda: {problem}" if problem else tools.describe_test(result)
 
-    chat = ui.Chat("chat", client=client, history=False, greeting=GREETING)
+    chat = ui.Chat("chat", history=False, greeting=GREETING)
+
+    @chat.on_user_submit
+    async def _answer(user_input: str):
+        # Čatā redzams lietotāja teksts; MI saņem to kopā ar piezīmi par atvērto skriptu
+        with reactive.isolate():
+            note = open_script_note()
+        response = await client.stream_async(f"{note}\n\n{user_input}", content="all")
+        await chat.append_message_stream(response)
 
     @reactive.effect
     @reactive.event(input.create_new_ai)
