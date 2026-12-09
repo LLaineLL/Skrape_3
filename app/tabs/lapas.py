@@ -1,7 +1,7 @@
-"""Cilne „Excel lapas”: rezultāta Excel faila lapas (config/excel_lapas.csv) — pievienošana, labošana,
+"""Cilne „Veikt izmaiņas tabulās”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
 dzēšana un secība (30.). Lapa „Info” aizpildās automātiski un vienmēr ir pēdējā.
 
-Izkārtojums kā cilnē „Darbības ar skriptiem”: tabula ar pogām katrā rindā (Labot, ▲, ▼, Dzēst),
+Izkārtojums kā cilnē „Veikt izmaiņas skriptos”: tabula ar pogām katrā rindā (Labot, ▲, ▼, Dzēst),
 lapas pievienošana un labošana — uznirstošā logā. Lapas pārdēvēšana vai dzēšana maina arī banku
 saraksta rindas (kolonna "lapas") — tajā pašā commit.
 """
@@ -23,13 +23,14 @@ from .common import Ctx, EditLock, call, need_vm, show_backup
 @module.ui
 def tab_ui():
     return ui.card(
-        ui.card_header("Rezultāta Excel faila lapas"),
+        ui.card_header("Rezultātu tabulas"),
         ui.output_ui("no_vm"),
-        ui.p("Lapas Excel failā ir šajā secībā; pēdējā vienmēr ir automātiskā lapa „Info”. Krājkontu lapas kolonnas: "
-             "KREDITIESTADE | Nosaukums | Procentu likme; noguldījumu lapās — KREDITIESTADE un termiņu kolonnas. "
-             "Secību maina ar ▲ ▼ tabulas rindā. Kurās lapās ir katra banka, izvēlas cilnē „Darbības ar skriptiem” "
+        ui.p("Katra rezultātu tabula ir viena Excel faila lapa, šajā secībā; pēdējā vienmēr ir automātiskā lapa „Info”. "
+             "Krājkontu tabulu kolonnas: "
+             "KREDITIESTADE | Nosaukums | Procentu likme; noguldījumu tabulās — KREDITIESTADE un termiņu kolonnas. "
+             "Secību maina ar ▲ ▼ rindā. Kurās tabulās ir katra banka, izvēlas cilnē „Veikt izmaiņas skriptos” "
              "→ „Labot rindu”.", class_="info-note"),
-        ui.div(ui.input_action_button("new_sheet", "+ Pievienot Excel lapu", class_="btn-primary"),
+        ui.div(ui.input_action_button("new_sheet", "+ Pievienot rezultātu tabulu", class_="btn-primary"),
                ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                class_="d-flex gap-2 mb-2"),
         ui.output_ui("load_error"),
@@ -121,17 +122,17 @@ def tab_server(input, output, session, ctx: Ctx):
     # ---------- Logs: pievienot / labot ----------
 
     def sheet_modal(idx: int | None, v: dict):
-        title = "Jauna Excel lapa" if idx is None else f"{idx + 1}. lapa „{v['title']}”"
-        buttons = ([ui.input_action_button("add", "Pievienot lapu un saglabāt VM", class_="btn-primary busy-btn",
+        title = "Jauna rezultātu tabula" if idx is None else f"{idx + 1}. tabula „{v['title']}”"
+        buttons = ([ui.input_action_button("add", "Pievienot tabulu un saglabāt VM", class_="btn-primary busy-btn",
                                            **{"data-busy": "Saglabā…"})] if idx is None else
-                   [ui.input_action_button("delete_open", "Dzēst lapu", class_="btn-outline-danger me-auto"),
+                   [ui.input_action_button("delete_open", "Dzēst tabulu", class_="btn-outline-danger me-auto"),
                     ui.input_action_button("save", "Saglabāt VM", class_="btn-primary busy-btn",
                                            **{"data-busy": "Saglabā…"})])
         return ui.modal(
-            ui.input_text("title", "Lapas nosaukums (līdz 31 zīmei)", value=v["title"], width="100%"),
+            ui.input_text("title", "Tabulas nosaukums (Excel lapas nosaukums, līdz 31 zīmei)", value=v["title"], width="100%"),
             ui.layout_columns(
                 ui.input_select("kind", "Veids", choices={p: p for p in PRODUCTS}, selected=v["kind"]),
-                ui.input_text("terms", "Termiņu kolonnas, mēn. (noguldījumu lapām)", value=v["terms"],
+                ui.input_text("terms", "Termiņu kolonnas, mēn. (noguldījumu tabulām)", value=v["terms"],
                               placeholder="1;3;6;12", width="100%"),
                 col_widths=[4, 8]),
             ui.output_ui("columns_preview"),
@@ -193,7 +194,7 @@ def tab_server(input, output, session, ctx: Ctx):
             s = form()
         except ValueError as e:
             return ui.div(str(e), class_="status-error small my-2")
-        note = "" if s.kind == PRODUCT_DEPOSIT else " (termiņi krājkontu lapai netiek izmantoti)"
+        note = "" if s.kind == PRODUCT_DEPOSIT else " (termiņi krājkontu tabulai netiek izmantoti)"
         return ui.div(ui.strong("Kolonnas Excel failā: "), " | ".join(sheet_header(s)), note,
                       class_="preview-box my-2")
 
@@ -213,7 +214,7 @@ def tab_server(input, output, session, ctx: Ctx):
         result = call(vm_files.save_files, ctx.vm, files, ctx.user(), message)
         if not result:
             return False
-        ui.notification_show("Excel lapas saglabātas VM" + (f" (commit {result.commit})" if result.commit
+        ui.notification_show("Rezultātu tabulas saglabātas VM" + (f" (commit {result.commit})" if result.commit
                                                             else " (izmaiņu nebija)"), type="message")
         show_backup(result.backup)
         return True
@@ -221,7 +222,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def usable() -> dict | None:
         d = data()
         if d is None or d["error"]:
-            ui.notification_show("Excel lapu saraksts nav nolasīts", type="error")
+            ui.notification_show("Rezultātu tabulu saraksts nav nolasīts", type="error")
             return None
         return d
 
@@ -302,15 +303,15 @@ def tab_server(input, output, session, ctx: Ctx):
         delete_idx.set(idx)
         title = d["sheets"][idx].title
         used = sheet_edit.sheet_rows(d["banks"], title)
-        rows = (ui.div(ui.strong("Šīm rindām lapa tiks noņemta (rindas un skripti paliek):"),
+        rows = (ui.div(ui.strong("Šīm rindām tabula tiks noņemta (rindas un skripti paliek):"),
                        ui.tags.ul(*[ui.tags.li(f"{r['regcode']} — {r['url']} ({r['segments']}, {r['produkts']})")
                                     for _, r in used.iterrows()]))
-                if not used.empty else ui.p("Lapai nav piesaistītu rindu.", class_="status-muted"))
+                if not used.empty else ui.p("Tabulai nav piesaistītu rindu.", class_="status-muted"))
         ui.modal_show(ui.modal(
-            ui.p(f"Dzēst lapu „{title}” no Excel faila? Tiks izveidots viens commit VM; lapa paliks Git vēsturē."),
+            ui.p(f"Dzēst tabulu „{title}” (Excel faila lapu)? Tiks izveidots viens commit VM; tabula paliks Git vēsturē."),
             rows,
             ui.input_text("delete_note", "Iemesls (commit aprakstam, neobligāts)", width="100%"),
-            title="Dzēst lapu",
+            title="Dzēst tabulu",
             footer=ui.div(ui.modal_button("Atcelt"),
                           ui.input_action_button("confirm_delete", "Dzēst", class_="btn-danger"))))
 

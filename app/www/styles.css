@@ -13,7 +13,7 @@
 }
 .summary-box { white-space: pre-wrap; font-size: .9rem; }
 
-/* Skrāpēšanas animācija (cilne „Darbības Virtuālajā mašīnā (VM)”): grābeklis velk likmes pa labi uz kaudzi, tad paceļas un atgriežas.
+/* Skrāpēšanas animācija (cilne „Skriptu iedarbināšana virtuālajā mašīnā (VM)”): grābeklis velk likmes pa labi uz kaudzi, tad paceļas un atgriežas.
    Grābekļa zobi sākumā x=58 un aiziet līdz 168; katra likme sāk kustēties, kad zobi to sasniedz. */
 .rake-anim { flex: none; font-family: Calibri, "Segoe UI", Arial, sans-serif; }
 .rake-ground { stroke: #c9b79c; stroke-width: 3; stroke-linecap: round; }
@@ -48,7 +48,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rake-tool, .rake-item, .rake-pile { animation: none; }
 }
-/* „Ko šī daļa maina” — cilnēs „Rinda un Excel” un „Skripts” */
+/* „Ko šī daļa maina” — logā „Rinda un rezultātu tabulas” un daļā „Skripts” */
 .info-note { background: #eef4ff; border-left: 4px solid #0d6efd; padding: .5rem .8rem; font-size: .9rem; }
 .toolbar .form-group { margin-bottom: 0; }
 .preview-box { background: #f8f9fa; padding: .5rem .8rem; font-size: .9rem; }
@@ -102,8 +102,16 @@
 .busy-btn.is-busy { cursor: progress; opacity: 0.85; }
 @media (prefers-reduced-motion: reduce) { .hourglass { animation: none; } }
 
-/* MI noteikumu redaktors (cilne „Iestatījumi”) */
+/* MI noteikumu redaktors (cilne „Mainīt iestatījumus”) */
 .rules-editor textarea { font-family: var(--bs-font-monospace); font-size: 0.85rem; line-height: 1.4; }
 
 /* Lietotāja vārds navigācijas joslā */
 .user-badge { white-space: nowrap; font-size: 0.9rem; padding: 0.3rem 0.6rem; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; background: #f8f9fa; }
+
+/* Augšējā josla un kreisā izvēlne */
+.app-topbar { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.25rem;
+  margin-bottom: 0.75rem; border-bottom: 1px solid var(--bs-border-color); }
+.menu-heading { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  color: #6c757d; padding: 0.9rem 0.75rem 0.3rem; }
+.nav-stacked .nav-item:first-child .menu-heading { padding-top: 0.2rem; }
+.nav-pills .nav-link { padding: 0.45rem 0.75rem; line-height: 1.3; }

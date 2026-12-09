@@ -32,14 +32,19 @@ except VMError as e:
 PLOTLY_DIR = Path(tempfile.mkdtemp(prefix="likmes_plotly_"))
 (PLOTLY_DIR / "plotly.min.js").write_text(plotly.offline.get_plotlyjs(), encoding="utf-8")
 
-TABS = [  # (cilnes nosaukums, modulis, id)
-    ("Darbības ar skriptiem", skripti, "skripti"),
-    ("Darbības Virtuālajā mašīnā (VM)", parskats, "parskats"),
-    ("Excel lapas", lapas, "lapas"),
-    ("Analītika", analitika, "analitika"),
-    ("Faili", faili, "faili"),
-    ("Iestatījumi", iestatijumi, "iestatijumi"),
+MENU = [  # kreisās izvēlnes grupas: (virsraksts, [(sadaļas nosaukums, modulis, id)])
+    ("Darbības", [
+        ("Veikt izmaiņas skriptos", skripti, "skripti"),
+        ("Veikt izmaiņas tabulās", lapas, "lapas"),
+        ("Skriptu iedarbināšana virtuālajā mašīnā (VM)", parskats, "parskats"),
+        ("Mainīt iestatījumus", iestatijumi, "iestatijumi"),
+    ]),
+    ("Skrāpēšanas rezultātu analīze", [
+        ("Analītika", analitika, "analitika"),
+        ("Faili", faili, "faili"),
+    ]),
 ]
+TABS = [tab for _, tabs in MENU for tab in tabs]
 MAX_NAME = 40  # commit autoram (likmes-cmd atļauj līdz 100 zīmēm)
 
 def versioned(name: str) -> str:
@@ -56,15 +61,20 @@ head = ui.head_content(
     ui.tags.script(src=versioned("editor.js")),
 )
 
-app_ui = ui.page_navbar(
-    *[ui.nav_panel(title, module.tab_ui(tab_id)) for title, module, tab_id in TABS],
-    ui.nav_spacer(),
-    ui.nav_control(ui.output_ui("user_badge")),
+def menu_items():
+    """Izvēlne kreisajā pusē: grupu virsraksti un zem tiem sadaļas."""
+    for heading, tabs in MENU:
+        yield ui.nav_control(ui.div(heading, class_="menu-heading"))
+        for title, module, tab_id in tabs:
+            yield ui.nav_panel(title, module.tab_ui(tab_id), value=tab_id)
+
+
+app_ui = ui.page_fluid(
+    head,
+    ui.div(ui.h4("Banku likmes", class_="m-0"), ui.output_ui("user_badge"), class_="app-topbar"),
+    ui.navset_pill_list(*menu_items(), id="nav", widths=(2, 10), well=False),
     title="Banku likmes",
-    window_title="Banku likmes",
-    header=head,
     lang="lv",
-    id="nav",
 )
 
 

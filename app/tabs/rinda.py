@@ -1,7 +1,7 @@
-"""Cilnes „Darbības ar skriptiem” rindas logs „Rinda un Excel”: saraksta rindas labošana un dzēšana (14.).
+"""Cilnes „Veikt izmaiņas skriptos” rindas logs „Rinda un rezultātu tabulas”: saraksta rindas labošana un dzēšana (14.).
 
 Logu atver tabulas rindas pogas „Labot rindu” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
-Rinda nosaka, KURU lapu skrāpē un kurās Excel lapās likmes nonāk; skripta kods šeit netiek mainīts.
+Rinda nosaka, KURU lapu skrāpē un kurās rezultātu tabulās likmes nonāk; skripta kods šeit netiek mainīts.
 Saglabāšana: lauku pārbaude → viss saraksts kā skrāpētājam → nosūtīšana uz VM DB ar commit.
 """
 import time
@@ -39,10 +39,10 @@ class RowApi:
 
 def row_modal():
     return ui.modal(
-        ui.p("Rinda nosaka, kuru bankas lapu skrāpē un kurās Excel lapās likmes nonāk. Skripta kods šeit netiek "
+        ui.p("Rinda nosaka, kuru bankas lapu skrāpē un kurās rezultātu tabulās likmes nonāk. Skripta kods šeit netiek "
              "mainīts. „Aizvērt” atmet nesaglabātās izmaiņas.", class_="info-note"),
         ui.output_ui("row_panel"),
-        title="Rinda un Excel", size="l", easy_close=False,
+        title="Rinda un rezultātu tabulas", size="l", easy_close=False,
         footer=ui.input_action_button("row_close", "Aizvērt", class_="btn-outline-secondary"))
 
 
@@ -154,7 +154,7 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
                 col_widths=[6, 6]),
             ui.input_select(INPUTS["skripts"], "Skripts", choices(bank_scripts(), v["skripts"]),
                             selected=v["skripts"]),
-            ui.input_selectize(INPUTS["lapas"], "Excel lapas (var izvēlēties vairākas; „Info” — automātiski)",
+            ui.input_selectize(INPUTS["lapas"], "Rezultātu tabulas (var izvēlēties vairākas; „Info” — automātiski)",
                                choices=sheet_options(v["lapas"]), selected=split_sheets(v["lapas"]),
                                multiple=True, width="100%",
                                options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
@@ -181,7 +181,7 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         titles = bank_rows.row_sheets(values, sheets)
         items = [ui.tags.li(t) for t in titles] + ([ui.tags.li(f"{INFO_TITLE} (apraksts un saite, automātiski)")]
                                                    if titles else [])
-        parts = [ui.strong("Excel failā šī rinda būs lapās:"), ui.tags.ul(*items)] if titles else [
+        parts = [ui.strong("Šī rinda būs rezultātu tabulās (Excel faila lapās):"), ui.tags.ul(*items)] if titles else [
             ui.div("Šī rinda Excel failā netiks iekļauta (likmes paliks vēsturē).", class_="status-error")]
         try:
             bank_rows.check_sheets(values["lapas"], values["produkts"], sheets)

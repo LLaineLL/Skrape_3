@@ -1,4 +1,4 @@
-"""Cilnes „Darbības ar skriptiem” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
+"""Cilnes „Veikt izmaiņas skriptos” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
 
 Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā → koda izmaiņu un likmju
 apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.
@@ -61,15 +61,15 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
                       "no tā nosaka valsti)", width="100%"),
         ui.input_text("new_url", "Saite uz likmju lapu", width="100%"),
         ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", width="100%"),
-        ui.input_selectize("new_sheets", "Excel lapas (var izvēlēties vairākas; „Info” — automātiski)",
+        ui.input_selectize("new_sheets", "Rezultātu tabulas (var izvēlēties vairākas; „Info” — automātiski)",
                            choices=sheet_choices, multiple=True, width="100%",
                            options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
-        ui.p(f"Excel lapu sarakstu neizdevās nolasīt: {sheets_error}", class_="status-error") if sheets_error else None,
+        ui.p(f"Rezultātu tabulu sarakstu neizdevās nolasīt: {sheets_error}", class_="status-error") if sheets_error else None,
         ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
              "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
              "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
         ui.p("Ja bankai der esošs skripts (piem., tas pats skripts uzņēmumu lapai), jauns skripts nav "
-             "vajadzīgs: izvēlies līdzīgu rindu tabulā un cilnē „Rinda un Excel” spied „Saglabāt kā jaunu rindu”.",
+             "vajadzīgs: izvēlies līdzīgu rindu tabulā un logā „Labot rindu” spied „Saglabāt kā jaunu rindu”.",
              class_="status-muted"),
         title="Jauna banka ar jaunu skriptu",
         footer=ui.div(ui.modal_button("Atcelt"),
@@ -275,7 +275,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
         note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
-                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē Excel” poga „Pievienot rindu”)."
+                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē rezultātu tabulas” poga „Pievienot rindu”)."
                 if not choices else "")
         return ui.div(
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),

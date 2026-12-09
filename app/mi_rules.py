@@ -1,4 +1,4 @@
-"""MI asistenta pastāvīgie noteikumi (system prompt), ko lietotājs var labot cilnē „Iestatījumi”.
+"""MI asistenta pastāvīgie noteikumi (system prompt), ko lietotājs var labot cilnē „Mainīt iestatījumus”.
 
 Galvenā kopija ir VM failā config/mi_noteikumi.md (Git vēsture + rezerves kopija, kā banku saraksts).
 Ja faila vēl nav, darbojas noklusējuma noteikumi no šī moduļa. Skripta paraugs (scrapers/_veidne.py)

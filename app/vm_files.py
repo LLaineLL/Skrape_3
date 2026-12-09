@@ -72,7 +72,7 @@ def _with_checksum(result, what: str) -> tuple[str, str]:
 
 def read_sheets(vm) -> tuple[list[SheetDef], str]:
     """Excel lapu saraksts no VM DB un kontrolsumma (pārbaudei pirms nosūtīšanas)."""
-    text, sheets_checksum = _with_checksum(vm.likmes_cmd("sheets", timeout=60), "Excel lapu sarakstu")
+    text, sheets_checksum = _with_checksum(vm.likmes_cmd("sheets", timeout=60), "rezultātu tabulu sarakstu")
     return parse_sheets(text), sheets_checksum
 
 
@@ -171,7 +171,7 @@ def save_config(vm, files: dict[str, tuple[str, str]], author: str, message: str
     if first.startswith("KONFLIKTS"):
         raise ConflictError(first.removeprefix("KONFLIKTS").strip() or BANKS_FILE, rest)
     if first.startswith("BLOĶĒTS:"):
-        raise BlockedError(first.removeprefix("BLOĶĒTS:").strip(), "Banku sarakstu vai Excel lapas")
+        raise BlockedError(first.removeprefix("BLOĶĒTS:").strip(), "Banku sarakstu vai rezultātu tabulas")
     return _commit_id(result)
 
 

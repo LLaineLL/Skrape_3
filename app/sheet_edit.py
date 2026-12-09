@@ -9,7 +9,7 @@ from runner.export import split_sheets
 from runner.sheets import INFO_TITLE, SHEETS_FILE, SheetDef, check_title, parse_sheets, parse_terms, sheets_csv
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCTS
 
-TABLE_COLUMNS = ["Nr.", "Lapa", "Veids", "Termiņi (mēn.)", "Rindas"]
+TABLE_COLUMNS = ["Nr.", "Tabula (Excel lapa)", "Veids", "Termiņi (mēn.)", "Rindas"]
 
 
 def sheets_table(sheets: list[SheetDef], banks: pd.DataFrame) -> pd.DataFrame:
@@ -47,7 +47,7 @@ def kind_problem(banks: pd.DataFrame, title: str, kind: str) -> str:
     if other.empty:
         return ""
     return (f"lapai „{title}” piesaistītas {len(other)} rindas ar produktu {other['produkts'].iloc[0]} — "
-            f"vispirms noņem lapu šīm rindām cilnē „Darbības ar skriptiem” → „Rinda un Excel”")
+            f"vispirms noņem lapu šīm rindām cilnē „Veikt izmaiņas skriptos” → „Labot rindu”")
 
 
 def _replace_in_banks(banks: pd.DataFrame, old: str, new: str | None) -> pd.DataFrame:

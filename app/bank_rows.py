@@ -1,9 +1,9 @@
-"""Cilnes „Darbības ar skriptiem” tabula: banku saraksta rindas pa Excel lapām, ar likmēm un skriptiem.
+"""Cilnes „Veikt izmaiņas skriptos” tabula: banku saraksta rindas pa rezultātu tabulām (Excel faila lapām), ar likmēm un skriptiem.
 
 Tikai datu loģika (bez Shiny), lai to var testēt. Katrai Excel lapai (config/excel_lapas.csv) — sava cilne
 ar tādām pašām kolonnām kā Excel failā (pēdējās zināmās likmes), un beigās skripts, statuss un laiks.
-Rinda, kas ir vairākās lapās, redzama visās. Pēdējā cilne „Skripti neietekmē Excel”: rindas, kas nav
-nevienā Excel lapā, un skripti bez rindām (piem., <banka>_common.py).
+Rinda, kas ir vairākās lapās, redzama visās. Pēdējā cilne „Skripti neietekmē rezultātu tabulas”: rindas, kas nav
+nevienā rezultātu tabulā, un skripti bez rindām (piem., <banka>_common.py).
 """
 import re
 
@@ -14,16 +14,16 @@ from runner.sheets import SheetDef
 from scrapers.base import BANKS_COLUMNS
 from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS
 
-NOT_INCLUDED = "netiek iekļauta Excel"
+NOT_INCLUDED = "netiek iekļauta rezultātu tabulās"
 NO_ROW = "bez rindas"
-NO_EXCEL_TAB = "Skripti neietekmē Excel"
+NO_EXCEL_TAB = "Skripti neietekmē rezultātu tabulas"
 HELPER = "palīgfails"
 ERROR = "kļūda"
 TAIL = ["Skripts", "Statuss", "Laiks"]  # pēc Excel kolonnām — kas rindu aizpilda un kā tam veicās
 STATUS_FILTER = {"": "Statuss: visi", ERROR: ERROR, "izdevās": "izdevās", "nav palaists": "nav palaists"}
 RATE_KEY = ["regcode", "segments", "produkts", "saite"]  # likmes ↔ saraksta rinda
 FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts (no regcode)",
-                "produkts": "produkts", "skripts": "skripts", "lapas": "Excel lapas"}
+                "produkts": "produkts", "skripts": "skripts", "lapas": "rezultātu tabulas"}
 
 
 def country_from_regcode(regcode: str) -> str:
@@ -101,7 +101,7 @@ def _not_included(table: pd.DataFrame, sheets: list[SheetDef]) -> list:
 
 
 def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef]):
-    """Cilne „Skripti neietekmē Excel”: rindas, kas nav nevienā lapā (visu banku skrāpēšanas notikumā VM tās izlaiž;
+    """Cilne „Skripti neietekmē rezultātu tabulas”: rindas, kas nav nevienā lapā (visu banku skrāpēšanas notikumā VM tās izlaiž;
     palaiž tikai ar roku), un skripti bez rindām (VM tos nepalaiž)."""
     part = _not_included(table, sheets)
     rows = [({"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"], "Segments": r["segments"],
@@ -158,7 +158,7 @@ def check_sheets(value: str, product: str, sheets: list[SheetDef]) -> str:
     known = {s.title: s for s in sheets}
     for title in chosen:
         if title not in known:
-            raise ValueError(f"lapas „{title}” nav Excel lapu sarakstā")
+            raise ValueError(f"lapas „{title}” nav rezultātu tabulu sarakstā")
         if product in PRODUCTS and known[title].kind != product:
             raise ValueError(f"lapa „{title}” ir {known[title].kind} lapa, bet rindas produkts ir {product}")
     return join_sheets(chosen, sheets)

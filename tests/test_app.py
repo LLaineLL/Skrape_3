@@ -123,7 +123,7 @@ def test_sheet_tabs_like_excel(vm):
     assert bank_rows.error_tabs(table, sheets) == {"Latvijas majsaimn kraj"}
     table.loc[4, "lapas"] = ""
     assert bank_rows.error_tabs(table, sheets) == {bank_rows.NO_EXCEL_TAB}
-    # Rinda bez lapas un skripts bez rindas — abi cilnē „Skripti neietekmē Excel”
+    # Rinda bez lapas un skripts bez rindas — abi cilnē „Skripti neietekmē rezultātu tabulas”
     df, refs = bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)
     assert refs == [(4, "citadele_krajkonts"), (None, "swedbank_common")]
     assert list(df["Statuss"]) == ["kļūda", bank_rows.HELPER] and df.loc[1, "Banka"] == ""
@@ -142,14 +142,14 @@ def test_row_sheets_and_message():
     assert bank_rows.sheet_choices(SHEETS, "krājkonts") == {"Krājkonti": "Krājkonti (krājkonts)"}
     assert bank_rows.join_sheets(["Visi", "Nav", "Noguldījumi"], SHEETS) == "Noguldījumi;Visi;Nav"
     message = bank_rows.change_message("Citadele", row, row | {"url": "https://b.lv", "lapas": "Visi"}, "jauna lapa")
-    assert message == "banks.csv: Citadele (noguldījums, Mājsaimniecība) — mainīts: saite, Excel lapas; jauna lapa"
+    assert message == "banks.csv: Citadele (noguldījums, Mājsaimniecība) — mainīts: saite, rezultātu tabulas; jauna lapa"
     assert bank_rows.change_message("X", None, row, "").endswith("pievienota rinda")
     with pytest.raises(ValueError, match="saite"):
         bank_rows.clean_values(row | {"url": "a.lv"}, ["a_noguldijums"], SHEETS)
     assert bank_rows.clean_values(row, ["a_noguldijums"], SHEETS)["lapas"] == "Noguldījumi;Visi"
 
 
-@pytest.mark.parametrize("value, message", [("Krājkonti", "krājkonts lapa"), ("Nav", "nav Excel lapu sarakstā")])
+@pytest.mark.parametrize("value, message", [("Krājkonti", "krājkonts lapa"), ("Nav", "nav rezultātu tabulu sarakstā")])
 def test_check_sheets_rejects(value, message):
     with pytest.raises(ValueError, match=message):
         bank_rows.check_sheets(value, "noguldījums", SHEETS)
@@ -160,7 +160,7 @@ def test_sheet_edit_rename_delete_and_kind():
     banks = pd.DataFrame([{"produkts": "noguldījums", "lapas": "Noguldījumi;Visi"},
                           {"produkts": "krājkonts", "lapas": "Krājkonti"}])
     table = sheet_edit.sheets_table(SHEETS, banks)
-    assert list(table["Lapa"]) == ["Noguldījumi", "Visi", "Krājkonti", "Info"]
+    assert list(table["Tabula (Excel lapa)"]) == ["Noguldījumi", "Visi", "Krājkonti", "Info"]
     assert list(table["Rindas"])[:3] == [1, 1, 1]
     assert list(sheet_edit.rename_in_banks(banks, "Visi", "Kopā")["lapas"]) == ["Noguldījumi;Kopā", "Krājkonti"]
     assert list(sheet_edit.rename_in_banks(banks, "Visi", "Noguldījumi")["lapas"])[0] == "Noguldījumi"

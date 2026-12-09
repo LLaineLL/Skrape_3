@@ -1,4 +1,4 @@
-"""Cilne „Darbības Virtuālajā mašīnā (VM)”: katras bankas pēdējais statuss, kļūdas un skrāpēšanas palaišana VM (12., 13., 18.)."""
+"""Cilne „Skriptu iedarbināšana virtuālajā mašīnā (VM)”: katras bankas pēdējais statuss, kļūdas un skrāpēšanas palaišana VM (12., 13., 18.)."""
 import time
 
 from shiny import module, reactive, render, ui
@@ -38,8 +38,8 @@ def tab_ui():
             ui.div(ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                    ui.input_action_button("run_all", "Palaist visas bankas", class_="btn-primary"),
                    class_="d-flex gap-2"),
-            ui.p("Tiek palaistas tikai rindas, kas ir Excel lapās (tāpat kā iknedēļas skrāpēšanas notikumā). Rindas cilnē "
-                 "„Skripti neietekmē Excel” var palaist ar roku cilnē „Darbības ar skriptiem”.",
+            ui.p("Tiek palaistas tikai rindas, kas ir rezultātu tabulās (tāpat kā iknedēļas skrāpēšanas notikumā). Rindas cilnē "
+                 "„Skripti neietekmē rezultātu tabulas” var palaist ar roku cilnē „Veikt izmaiņas skriptos”.",
                  class_="status-muted small mt-2"),
         ),
         ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary")),
@@ -173,8 +173,8 @@ def tab_server(input, output, session, ctx: Ctx):
         if found is None or found[1].empty:
             return None
         names = ", ".join(f"{r['banka']} ({r['skripts']}.py)" for _, r in found[1].iterrows())
-        return ui.p(f"Nav parādītas {len(found[1])} rindas ar kļūdu, kas nav nevienā Excel lapā: {names}. "
-                    "Tās redzamas cilnē „Darbības ar skriptiem” → „Skripti neietekmē Excel”.",
+        return ui.p(f"Nav parādītas {len(found[1])} rindas ar kļūdu, kas nav nevienā rezultātu tabulā: {names}. "
+                    "Tās redzamas cilnē „Veikt izmaiņas skriptos” → „Skripti neietekmē rezultātu tabulas”.",
                     class_="status-muted small mt-2")
 
     def selected_row():

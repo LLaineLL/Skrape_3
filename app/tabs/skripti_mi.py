@@ -1,4 +1,4 @@
-"""MI čats cilnē „Darbības ar skriptiem” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
+"""MI čats cilnē „Veikt izmaiņas skriptos” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
 
 MI strādā ar to pašu redaktoru un testu kā lietotājs. Uz VM skriptu nosūta tikai lietotājs
 ar pogu „Apstiprināt un nosūtīt uz VM” — MI rīkiem šādas iespējas nav.
@@ -57,7 +57,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         return
 
     sample = script_edit.template_text()
-    try:  # lietotāja noteikumi no VM (cilne „Iestatījumi”); nolasa sarunas sākumā
+    try:  # lietotāja noteikumi no VM (cilne „Mainīt iestatījumus”); nolasa sarunas sākumā
         rules = mi_rules.read_rules(ctx.vm)[0]
     except (VMError, OSError):  # VM kļūda nedrīkst apturēt čatu — tad noklusējuma noteikumi
         rules = mi_rules.DEFAULT_RULES

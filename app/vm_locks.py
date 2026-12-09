@@ -8,7 +8,7 @@ import io
 from runner.locks import BANKS_OBJECT, SHEETS_OBJECT
 from sync.vm import VMError
 
-LABELS = {BANKS_OBJECT: "Banku sarakstu", SHEETS_OBJECT: "Excel lapu sarakstu"}
+LABELS = {BANKS_OBJECT: "Banku sarakstu", SHEETS_OBJECT: "Rezultātu tabulu sarakstu"}
 OLD_VM = ("VM kods ir vecāks par lietotni. Atjaunini VM: iekopē runner/, scrapers/, vm/ "
           "un palaid sudo bash vm/setup.sh")
 

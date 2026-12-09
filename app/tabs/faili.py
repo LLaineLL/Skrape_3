@@ -12,7 +12,7 @@ def tab_ui():
             ui.card_header("Excel fails"),
             ui.output_ui("no_vm"),
             ui.p("Excel tiek izveidots tikai tad, ja skrāpēšana izdevusies visām bankām, kuru likmes nonāk "
-                 "Excel lapās (rindas cilnē „Skripti neietekmē Excel” netiek palaistas un to neaptur). "
+                 "rezultātu tabulās (rindas cilnē „Skripti neietekmē rezultātu tabulas” netiek palaistas un to neaptur). "
                  "Pirmais sarakstā ir pēdējais veiksmīgais fails.", class_="status-muted"),
             ui.input_select("excel", "Fails", choices=[], width="100%"),
             ui.download_button("download_excel", "Lejupielādēt Excel", class_="btn-primary"),

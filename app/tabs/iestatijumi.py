@@ -1,4 +1,4 @@
-"""Cilne „Iestatījumi”: savienojums, VM koda versija un „Atjaunināt VM kodu” (19.), rezerves kopija (11.),
+"""Cilne „Mainīt iestatījumus”: savienojums, VM koda versija un „Atjaunināt VM kodu” (19.), rezerves kopija (11.),
 MI asistenta noteikumi (glabājas VM config/mi_noteikumi.md)."""
 import os
 import shutil
