@@ -116,6 +116,7 @@ Skriptu var labot arī ar roku (bez MI) sadaļā „Darbības ar skriptiem”. �
   - izstrādē: `LLM_PROVIDER=anthropic`, Claude modelis, `LLM_API_KEY` = Anthropic API atslēga (lokālajā `.env` failā, kas netiek pievienots Git);
   - ieviešanā: `LLM_PROVIDER=openwebui`, `LLM_URL` = Open WebUI adrese, `LLM_API_KEY` = Open WebUI API atslēga, `LLM_MODEL` = Open WebUI pieejams modelis, kas atbalsta rīku izsaukšanu.
 - Ieviestajā versijā programma nedrīkst būt atkarīga no Anthropic API.
+- **MI pastāvīgie noteikumi** (system prompt: skripta uzbūve, datu noteikumi, sinonīmi, darba gaita) glabājas VM failā `config/mi_noteikumi.md` (Git vēsture un rezerves kopija; ja faila nav — noklusējuma noteikumi no `app/mi_rules.py`). Lietotājs tos apskata un labo cilnē „Iestatījumi” → „MI asistenta noteikumi” (pogas „Saglabāt VM” — viens commit ar kontrolsummas pārbaudi, „Atcelt izmaiņas”, „Atjaunot noklusējumu”). Skripta paraugs `_veidne.py` noteikumiem tiek pievienots automātiski; MI rīkus noteikumi nemaina. Noteikumi tiek nolasīti sarunas sākumā (system prompt sarunas laikā nemaina — Claude domāšanas bloki tam piesaistīti), tāpēc izmaiņas darbojas pēc lapas pārlādēšanas. Informācija par atvērto skriptu tiek pievienota katrai lietotāja ziņai.
 - **Rīkiem jābūt vienkāršiem** (īsi apraksti, maz parametru, skaidri rezultāti), lai ar tiem tiktu galā arī mazāks modelis Open WebUI vidē. Piemēram, „aizvietot visu skripta saturu”, nevis daļēji labojumi.
 - Bankas lapas HTML pirms nodošanas MI tiek saīsināts: tiek atstātas tabulas un teksts ap likmēm, izņemti skripti, stili un navigācija.
 - Visi rīki ir vienā modulī `app/tools.py` kā parastas Python funkcijas, lai tos vēlāk varētu atklāt arī caur MCP serveri (7. posms).
@@ -208,7 +209,7 @@ Latvijas uznem,noguldījums,1;3;6;9;12;18;24;36;48;60
 - `lapa` — nosaukums ≤ 31 zīme, bez `[ ] : * ? / \ ;`, neatkārtojas, nav `Info`;
 - `veids` — `krājkonts` vai `noguldījums`; lapā nonāk tikai šī produkta rindas;
 - `termini` — tikai noguldījumu lapām: mēneši, atdalīti ar semikolu; veseli skaitļi 1–600, bez atkārtojumiem; secība nav svarīga;
-- galvenā kopija ir VM (tāpat kā `banks.csv`); lietotājs to labo Shiny lietotnes cilnē „Excel lapas”: lapu tabula (secība, nosaukums, veids, termiņi, rindu skaits; `Info` — pēdējā, automātiska) un forma ar pogām „Saglabāt lapu VM”, „Pievienot kā jaunu lapu”, „Uz augšu”, „Uz leju”, „Dzēst lapu”. Katra izmaiņa ir viens commit ar automātisku aprakstu (kontrolsumma kā `banks.csv`). Pārdēvējot vai dzēšot lapu, tajā pašā commit tiek mainīta arī banku saraksta kolonna `lapas`; dzēšanas apstiprinājumā redzamas ietekmētās rindas. Lapas veidu nevar mainīt, ja tai piesaistītas cita produkta rindas;
+- galvenā kopija ir VM (tāpat kā `banks.csv`); lietotājs to labo Shiny lietotnes cilnē „Excel lapas”: lapu tabula (secība, nosaukums, veids, termiņi, rindu skaits; `Info` — pēdējā, automātiska) un katrā rindā pogas „Labot”, ▲, ▼ (secība) un „Dzēst”; virs tabulas poga „+ Pievienot Excel lapu”. Pievienošana un labošana notiek uznirstošā logā (nosaukums, veids, termiņi, kolonnu priekšskatījums, komentārs): jaunai lapai — „Pievienot lapu un saglabāt VM”, esošai — „Saglabāt VM” un „Dzēst lapu”; „Aizvērt” atmet nesaglabātās izmaiņas. Katra izmaiņa ir viens commit ar automātisku aprakstu (kontrolsumma kā `banks.csv`). Pārdēvējot vai dzēšot lapu, tajā pašā commit tiek mainīta arī banku saraksta kolonna `lapas`; dzēšanas apstiprinājumā redzamas ietekmētās rindas. Lapas veidu nevar mainīt, ja tai piesaistītas cita produkta rindas;
 - pāreja: ja VM ir vecais `excel_termini.csv` un `excel_lapas.csv` vēl nav, `runner/db.py` izveido `excel_lapas.csv` ar sākotnējām lapām un vecajiem termiņiem un dzēš `excel_termini.csv` (commit — ar nākamo saglabāšanu).
 
 ## Vēsture
@@ -295,7 +296,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 16. Analītikas sadaļa parāda, kuras likmes ir mainījušās salīdzinājumā ar iepriekšējo palaidienu (tabula + Plotly grafiks).
 17. Lietotājs var notestēt vienas bankas skriptu Posit vidē un redzēt rezultātu (bez ierakstīšanas vēsturē).
 18. Lietotājs var no saskarnes palaist atkārtotu skrāpēšanu VM (vienai bankai vai visām) un redzēt tās statusu.
-19. Poga „Atjaunināt VM kodu” nosūta uz VM kopīgos moduļus (`base.py`, `models.py`, `runner/`), nepārrakstot VM esošos banku skriptus.
+19. Poga „Atjaunināt VM kodu” nosūta uz VM kopīgos moduļus (`base.py`, `models.py`, `runner/`), nepārrakstot VM esošos banku skriptus. Cilnē „Iestatījumi” redzams, vai VM ir jaunākā VM koda versija (salīdzina šos failus un `likmes-cmd` ar lietotnes versiju, neņemot vērā rindu beigas) un kuri faili atšķiras.
 
 **MI čats un skriptu labošana**
 20. Lietotnē ir MI čats; no kļūdu saraksta ar pogu „Labot ar MI” čats saņem banku, kļūdas tekstu un skriptu.

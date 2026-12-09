@@ -379,3 +379,33 @@ def test_country_from_regcode():
     assert bank_rows.country_from_regcode("40003151743") == "LV"
     assert bank_rows.country_from_regcode(" lt ") == "LT"
     assert bank_rows.country_from_regcode("") == ""
+
+
+def test_mi_rules_default_save_and_conflict(vm):
+    import mi_rules
+    text, checksum = mi_rules.read_rules(vm)
+    assert text == mi_rules.DEFAULT_RULES and checksum is None  # VM faila vēl nav
+    result = mi_rules.save_rules(vm, "Jauni noteikumi\r\n", None, "Laine", "MI noteikumi: tests")
+    assert result.commit
+    text, checksum = mi_rules.read_rules(vm)
+    assert text == "Jauni noteikumi\n" and checksum
+    with pytest.raises(vm_files.ConflictError):  # kāds cits jau saglabāja
+        mi_rules.save_rules(vm, "Cits teksts", None, "Laine", "MI noteikumi: tests")
+    with pytest.raises(ValueError):
+        mi_rules.save_rules(vm, "   ", checksum, "Laine", "tukšs")
+
+
+def test_vm_code_status(vm, monkeypatch):
+    import vm_version
+    from sync.vm import CmdResult
+    for rel in vm_version.app_code_files():
+        (vm.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / rel, vm.root / rel)
+    command = (ROOT / "vm" / "likmes-cmd").read_text(encoding="utf-8").replace("@APP_DIR@", str(vm.app_dir))
+    monkeypatch.setattr(vm, "run", lambda argv, timeout=120: CmdResult(0, command.replace("\r\n", "\n"), ""))
+    assert vm_version.code_status(vm).up_to_date
+    (vm.root / "runner" / "export.py").write_text("# vecs\n", encoding="utf-8")
+    (vm.root / "runner" / "notify.py").unlink()
+    status = vm_version.code_status(vm)
+    assert status.differ == ["runner/export.py"] and status.missing == ["runner/notify.py"]
+    assert not status.up_to_date

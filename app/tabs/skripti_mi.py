@@ -10,54 +10,17 @@ from shiny import reactive, render, ui
 
 import bank_rows
 import llm
+import mi_rules
 import script_edit
 import tools
 import vm_data
+from sync.vm import VMError
 from .common import Ctx, call
 from .skripti_labot import EditApi
 
 GREETING = ("Sveiki! Varu **izveidot jaunu skriptu** (iedod bankas saiti, produktu, segmentu, "
             "regcode un paveidu) vai **salabot esošu** (nosauc skriptu vai tabulas rindā spied „Skripts” un "
             "tad „Labot ar MI”). Gatavo skriptu es notestēšu, bet uz VM to nosūtīsi tu pēc apskates.")
-
-SYSTEM_PROMPT = """Tu esi Python izstrādātājs, kas raksta un labo banku likmju skrāpēšanas skriptus.
-Atbildi latviešu valodā, īsi un saprotami iesācējam.
-
-Skripta uzbūve (fails scrapers/<banka>_<produkts>.py):
-- konstantes PRODUCT ("noguldījums" vai "krājkonts") un PAVEIDS (tieši viens produkta paveids);
-- fetch(entry, session) -> dict[str, str]: lejupielādē lapu (session.get(entry.url, timeout=TIMEOUT))
-  vai render_page(entry.url), ja likmes ielādē JavaScript; atgriež {faila nosaukums: saturs};
-- parse(raw, entry) -> list[Rate]: no satura iegūst likmes.
-- Importi tikai relatīvi: from .base import ..., from .models import ...; bankas kopīgā loģika
-  failā <banka>_common.py (from .<banka>_common import ...).
-- base.py palīgfunkcijas: TIMEOUT, ScrapeError, render_page(url, wait_for=None), parse_percent,
-  parse_number, parse_term_months("1 gads" -> 12), parse_date_lv, is_discontinued, segment_from_label.
-- models.py: Rate(regcode, country, segment, product, variant, currency, term_months, rate, url,
-  min_amount=None, max_amount=None, valid_from=None), CURRENCY="EUR".
-  regcode/country/segment ņem no entry; product=PRODUCT; variant=PAVEIDS; currency=CURRENCY.
-
-Datu noteikumi:
-- tikai EUR likmes; tikai entry.segment segments (mājsaimniecības = privātpersonas, fiziskas personas;
-  uzņēmumi = juridiskas personas, bizness);
-- noguldījumam termiņš mēnešos (vesels skaitlis, gadi -> mēneši), krājkontam term_months=None un
-  tieši viena likme; likme procentos, piem. 2.75;
-- tikai paveids PAVEIDS; ja to nevar viennozīmīgi atrast — raise ScrapeError, nevis cits paveids;
-- izlaid produktus, kuriem jauni līgumi netiek slēgti; tukšs rezultāts ir kļūda (ScrapeError).
-Sinonīmi: noguldījums = termiņnoguldījums, depozīts, termiņdepozīts; krājkonts = krājkase,
-uzkrājumu konts.
-
-Darba gaita:
-1. Esošam skriptam: read_script, vm_errors (kļūdas teksts), fetch_page(saite).
-   Jaunam skriptam: ja lietotājs saka, ka skripts jau izveidots un atvērts redaktorā, new_script
-   neizsauc — uzreiz fetch_page. Citādi, ja trūkst informācijas (saite, produkts, segments,
-   regcode, paveids, bankas īsais nosaukums; valsti nosaka no regcode), pajautā lietotājam; tad new_script, tad fetch_page.
-   Jauns skripts redaktorā ir tukšs — uzraksti to pēc zemāk dotā parauga.
-2. Uzraksti visu skriptu un izsauc write_script ar pilnu tekstu (nevis daļu).
-3. Izsauc test_script. Ja tests neizdodas, izlabo un mēģini vēlreiz (ne vairāk kā 3 reizes).
-4. Beigās īsi pastāsti, kas mainīts un cik likmju atrasts, un aicini lietotāju apskatīt rezultātu
-   un nospiest „Apstiprināt un nosūtīt uz VM”. Tu pats uz VM neko nesūti.
-Nekad neizdomā likmes — tām jānāk no lapas. Neapej pieteikšanos vai aizsardzības mehānismus.
-"""
 
 
 def chat_card():
@@ -94,7 +57,11 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         return
 
     sample = script_edit.template_text()
-    base_prompt = (f"{SYSTEM_PROMPT}\nSkripta paraugs (scrapers/_veidne.py; aizvieto PRODUCT, "
+    try:  # lietotāja noteikumi no VM (cilne „Iestatījumi”); nolasa sarunas sākumā
+        rules = mi_rules.read_rules(ctx.vm)[0]
+    except (VMError, OSError):  # VM kļūda nedrīkst apturēt čatu — tad noklusējuma noteikumi
+        rules = mi_rules.DEFAULT_RULES
+    base_prompt = (f"{rules}\nSkripta paraugs (scrapers/_veidne.py; aizvieto PRODUCT, "
                    f"PAVEIDS, fetch un parse saturu):\n```python\n{sample}```\n")
     # System prompt sarunas laikā nemaina: Claude domāšanas bloki ir piesaistīti tam, un izmaiņa
     # sarunas vidū dod API kļūdu „Invalid signature in thinking block”

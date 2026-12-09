@@ -101,3 +101,6 @@
 @keyframes hourglass-flip { 0%, 40% { transform: rotate(0deg); } 50%, 90% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
 .busy-btn.is-busy { cursor: progress; opacity: 0.85; }
 @media (prefers-reduced-motion: reduce) { .hourglass { animation: none; } }
+
+/* MI noteikumu redaktors (cilne „Iestatījumi”) */
+.rules-editor textarea { font-family: var(--bs-font-monospace); font-size: 0.85rem; line-height: 1.4; }
