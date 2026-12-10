@@ -109,8 +109,8 @@ def test_old_table_is_upgraded(base):
     old.close()
     conn = db.connect(base)
     columns = {r[1] for r in conn.execute("PRAGMA table_info(bankas)")}
-    assert "lapas" in columns and "baltija" not in columns
-    [row] = conn.execute("SELECT lapas, statuss FROM bankas").fetchall()
-    assert tuple(row) == ("", "izdevās")  # baltija=nē — nevienā lapā
-    assert (base / "config" / "banks.csv").read_text(encoding="utf-8").splitlines()[0].endswith(",lapas")
+    assert {"lapas", "nosaukums"} <= columns and "baltija" not in columns
+    [row] = conn.execute("SELECT lapas, nosaukums, statuss FROM bankas").fetchall()
+    assert tuple(row) == ("", "", "izdevās")  # baltija=nē — nevienā lapā
+    assert (base / "config" / "banks.csv").read_text(encoding="utf-8").splitlines()[0].endswith(",lapas,nosaukums")
     conn.close()

@@ -46,6 +46,12 @@ def rate_sheets(rates: pd.DataFrame) -> pd.Series:
                       zip(rates["produkts"], rates["segments"], rates["valsts"], flags)], index=rates.index)
 
 
+def product_title(rate) -> str:
+    """Krājkonta nosaukums lapā: kolonna "nosaukums" (no banku saraksta); vecā vēsturē bez tās — paveids."""
+    name = rate.get("nosaukums")
+    return name.strip() if isinstance(name, str) and name.strip() else rate["paveids"]
+
+
 def _by_term(bank: str, group: pd.DataFrame) -> dict[int, float]:
     if group["termiņš_mēn"].duplicated().any():
         raise ValueError(f"{bank}: vienā lapā termiņi atkārtojas — vai bankai lapā ir divas rindas?")
@@ -64,7 +70,7 @@ def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> list[
     for bank, group in df.groupby("banka", sort=True):
         if sheet.kind == PRODUCT_SAVINGS:
             r = _single_rate(bank, group)
-            rows.append([bank, r["paveids"], float(r["likme"])])
+            rows.append([bank, product_title(r), float(r["likme"])])
             continue
         by_term = _by_term(bank, group)
         extra = sorted(set(by_term) - set(sheet.terms))

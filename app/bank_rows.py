@@ -9,9 +9,9 @@ import re
 
 import pandas as pd
 
-from runner.export import BANK_HEADER, sheet_header, split_sheets
+from runner.export import BANK_HEADER, product_title, sheet_header, split_sheets
 from runner.sheets import SheetDef
-from scrapers.base import BANKS_COLUMNS
+from scrapers.base import BANKS_COLUMNS, MAX_PRODUCT_NAME
 from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS
 
 NOT_INCLUDED = "netiek iekļauta rezultātu tabulās"
@@ -23,7 +23,8 @@ TAIL = ["Skripts", "Statuss", "Laiks"]  # pēc Excel kolonnām — kas rindu aiz
 STATUS_FILTER = {"": "Statuss: visi", ERROR: ERROR, "izdevās": "izdevās", "nav palaists": "nav palaists"}
 RATE_KEY = ["regcode", "segments", "produkts", "saite"]  # likmes ↔ saraksta rinda
 FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts (no regcode)",
-                "produkts": "produkts", "skripts": "skripts", "lapas": "rezultātu tabulas"}
+                "produkts": "produkts", "skripts": "skripts", "lapas": "rezultātu tabulas",
+                "nosaukums": "nosaukums rezultātu tabulā"}
 
 
 def country_from_regcode(regcode: str) -> str:
@@ -71,6 +72,12 @@ def _row_rates(latest: pd.DataFrame, row) -> pd.DataFrame:
                   & (latest["produkts"] == row["produkts"]) & (latest["saite"] == row["url"])]
 
 
+def last_variant(latest: pd.DataFrame, row) -> str:
+    """Skripta PAVEIDS no rindas pēdējām likmēm (tukšs, ja rinda vēl nav skrāpēta)."""
+    rr = _row_rates(latest, row)
+    return str(rr["paveids"].iloc[0]) if len(rr) else ""
+
+
 def _tail(row) -> dict:
     return {"Skripts": f"{row['skripts']}.py", "Statuss": row["statuss"], "Laiks": row["laiks"]}
 
@@ -86,7 +93,9 @@ def sheet_view(sheet: SheetDef, table: pd.DataFrame, latest: pd.DataFrame, sheet
     for i, r in _sheet_part(sheet, table, sheets):
         rr, bank = _row_rates(latest, r), r["banka"] or r["regcode"]
         if sheet.kind == PRODUCT_SAVINGS:
-            values = [bank, rr["paveids"].iloc[0] if len(rr) else "", num(rr["likme"].iloc[0] if len(rr) else None)]
+            # Rindas nosaukums redzams uzreiz pēc saglabāšanas; Excel failā — pēc nākamās skrāpēšanas
+            name = str(r.get("nosaukums", "") or "").strip() or (product_title(rr.iloc[0]) if len(rr) else "")
+            values = [bank, name, num(rr["likme"].iloc[0] if len(rr) else None)]
         else:
             by_term = {int(t): x for t, x in zip(rr["termiņš_mēn"], rr["likme"]) if not pd.isna(t)} if len(rr) else {}
             values = [bank, *(num(by_term.get(t)) for t in sheet.terms)]
@@ -181,6 +190,8 @@ def check_cell(column: str, value: str, scripts: list[str]) -> str:
         raise ValueError(f"VM nav skripta „{value}”; ir: {', '.join(scripts)}")
     if column == "regcode" and not value:
         raise ValueError("LV bankām reģ. nr., ārzemju — valsts kods")
+    if column == "nosaukums" and len(value) > MAX_PRODUCT_NAME:
+        raise ValueError(f"ne garāks par {MAX_PRODUCT_NAME} zīmēm")
     return value
 
 
@@ -207,6 +218,6 @@ def change_message(bank: str, old: dict | None, new: dict | None, note: str) -> 
     elif new is None:
         text = f"{who} — dzēsta rinda"
     else:
-        changed = [FIELD_LABELS[c] for c in BANKS_COLUMNS if old[c] != new[c]]
+        changed = [FIELD_LABELS[c] for c in BANKS_COLUMNS if old.get(c, "") != new.get(c, "")]
         text = f"{who} — mainīts: {', '.join(changed)}"
     return f"{text}; {note.strip()}" if note.strip() else text

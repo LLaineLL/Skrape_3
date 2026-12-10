@@ -49,13 +49,14 @@ Nekad neizdomā likmes — tām jānāk no lapas. Neapej pieteikšanos vai aizsa
 """
 
 
-def read_rules(vm) -> tuple[str, str | None]:
-    """(noteikumu teksts, VM faila kontrolsumma vai None, ja VM faila nav — tad noklusējums)."""
+def read_rules(vm, path: str = RULES_FILE, default: str = DEFAULT_RULES) -> tuple[str, str | None]:
+    """(noteikumu teksts, VM faila kontrolsumma vai None, ja VM faila nav — tad noklusējums).
+    To pašu izmanto arī analītikas noteikumiem (cits fails un noklusējums)."""
     try:
-        text, file_checksum = vm_files.read_file(vm, RULES_FILE)
+        text, file_checksum = vm_files.read_file(vm, path)
     except FileNotFoundError:
-        return DEFAULT_RULES, None
-    return (text if text.strip() else DEFAULT_RULES), file_checksum
+        return default, None
+    return (text if text.strip() else default), file_checksum
 
 
 def check_rules(text: str) -> str:
@@ -67,10 +68,11 @@ def check_rules(text: str) -> str:
     return ""
 
 
-def save_rules(vm, text: str, expected: str | None, author: str, message: str) -> vm_files.SaveResult:
+def save_rules(vm, text: str, expected: str | None, author: str, message: str,
+               path: str = RULES_FILE) -> vm_files.SaveResult:
     """Viens commit VM ar autoru; ja fails VM mainīts kopš nolasīšanas — ConflictError."""
     problem = check_rules(text)
     if problem:
         raise ValueError(problem)
     text = text.replace("\r\n", "\n").rstrip() + "\n"
-    return vm_files.save_files(vm, {RULES_FILE: (text, expected)}, author, message)
+    return vm_files.save_files(vm, {path: (text, expected)}, author, message)

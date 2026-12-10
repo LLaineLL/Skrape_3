@@ -90,6 +90,27 @@
     document.getElementById("user_ok")?.click();
   });
 
+  // Smilšu pulkstenis pa visu ekrānu: poga ar data-overlay to parāda uzreiz (bez servera), serveris aizver ar "busy_done"
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-overlay]");
+    if (!btn) return;
+    let el = document.getElementById("busy-overlay");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "busy-overlay";
+      el.setAttribute("role", "status");
+      el.innerHTML = '<div class="busy-box"><div class="busy-hourglass" aria-hidden="true">⏳</div>' +
+        '<div class="busy-text"></div></div>';
+      document.body.appendChild(el);
+    }
+    el.querySelector(".busy-text").textContent = btn.dataset.overlay;
+    el.style.display = "flex";
+  });
+  Shiny.addCustomMessageHandler("busy_done", (_msg) => {  // Shiny prasa tieši vienu argumentu
+    const el = document.getElementById("busy-overlay");
+    if (el) el.style.display = "none";
+  });
+
   // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
   Shiny.addCustomMessageHandler("show_area", function (msg) {
     const el = document.getElementById(msg.id);

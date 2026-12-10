@@ -9,7 +9,7 @@ import pandas as pd
 
 from scrapers.models import EntryResult
 
-RATE_COLUMNS = ["banka", "regcode", "valsts", "segments", "produkts", "paveids", "valūta",
+RATE_COLUMNS = ["banka", "regcode", "valsts", "segments", "produkts", "paveids", "nosaukums", "valūta",
                 "termiņš_mēn", "likme", "min_summa", "maks_summa", "spēkā_no", "saite", "lapas"]
 STATUS_COLUMNS = ["banka", "regcode", "valsts", "segments", "produkts", "skripts", "saite",
                   "statuss", "likmju_skaits", "kļūda"]
@@ -22,6 +22,7 @@ def rates_frame(results: list[EntryResult]) -> pd.DataFrame:
         {
             "banka": res.bank_name, "regcode": r.regcode, "valsts": r.country,
             "segments": r.segment, "produkts": r.product, "paveids": r.variant,
+            "nosaukums": res.entry.product_name or r.variant,  # kā rezultātu tabulā
             "valūta": r.currency, "termiņš_mēn": r.term_months, "likme": r.rate,
             "min_summa": r.min_amount, "maks_summa": r.max_amount,
             "spēkā_no": r.valid_from, "saite": r.url,

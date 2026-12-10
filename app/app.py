@@ -78,11 +78,16 @@ app_ui = ui.page_fluid(
 )
 
 
-def name_modal(value: str = ""):
+def name_modal(suggestion: str = ""):
+    """Vārda logs. Lauks vienmēr tukšs; iepriekšējais vārds tikai piedāvāts izvēlnē (datalist)."""
+    field = ui.input_text("user_name", "Tavs vārds", value="", width="100%")
+    if suggestion:
+        field.children[1].attrs["list"] = "user_name_list"
+        field.append(ui.tags.datalist(ui.tags.option(value=suggestion), id="user_name_list"))
     return ui.modal(
         ui.p("Vārds ir redzams otram lietotājam, kamēr tu labo skriptu vai sarakstu, un tiek ierakstīts "
              "izmaiņu vēsturē (commit autors)."),
-        ui.input_text("user_name", "Tavs vārds", value=value, width="100%"),
+        field,
         ui.output_ui("name_error"),
         title="Ievadi savu vārdu", easy_close=False,
         footer=ui.input_action_button("user_ok", "Turpināt", class_="btn-primary"))
@@ -122,7 +127,7 @@ def server(input, output, session):
             release_all(ctx)  # atzīmes ar veco vārdu; labojot tās tiek ieņemtas no jauna ar jauno
         user.set(name)
         ui.modal_remove()
-        await session.send_custom_message("save_user", {"name": name})  # nākamreiz logā jau ierakstīts
+        await session.send_custom_message("save_user", {"name": name})  # nākamreiz piedāvāts izvēlnē
 
     @render.ui
     def user_badge():

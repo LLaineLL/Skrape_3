@@ -19,7 +19,9 @@ TIMEOUT = 30            # sekundes vienam pieprasījumam
 REQUEST_INTERVAL = 1.0  # min. pauze starp pieprasījumiem (pieklājīga skrāpēšana)
 USER_AGENT = "Mozilla/5.0 (compatible; likmes-skrapetajs/1.0; noguldijumu likmju apkopojums)"
 # "lapas" — Excel lapas, atdalītas ar ";" (lapu saraksts: config/excel_lapas.csv, sk. runner/sheets.py)
-BANKS_COLUMNS = ["regcode", "url", "segments", "valsts", "produkts", "skripts", "lapas"]
+# "nosaukums" — produkta nosaukums rezultātu tabulā (krājkontiem kolonna „Nosaukums”); tukšs — skripta PAVEIDS
+BANKS_COLUMNS = ["regcode", "url", "segments", "valsts", "produkts", "skripts", "lapas", "nosaukums"]
+MAX_PRODUCT_NAME = 100
 
 # Sinonīmi no SINONIMI.md — segmenta noteikšanai pēc teksta bankas lapā
 SEGMENT_SYNONYMS = {
@@ -136,12 +138,13 @@ def parse_banks(text: str) -> list[BankEntry]:
     """Banku saraksts no CSV teksta (arī no lietotnes nosūtītā saraksta pirms ierakstīšanas DB)."""
     with io.StringIO(text.lstrip("﻿"), newline="") as f:
         reader = csv.DictReader(f)
-        # Vecais formāts (kolonna "baltija") tiek pārveidots runner/db.py, pirms nonāk šeit
-        if reader.fieldnames != BANKS_COLUMNS:
+        # Vecais formāts (kolonna "baltija") tiek pārveidots runner/db.py, pirms nonāk šeit;
+        # iepriekšējā formātā vēl nebija kolonnas "nosaukums" — tā ir tukša
+        if reader.fieldnames not in (BANKS_COLUMNS, BANKS_COLUMNS[:-1]):
             raise ValueError(f"banks.csv kolonnas {reader.fieldnames}, gaidītas {BANKS_COLUMNS}")
         entries = []
         for n, row in enumerate(reader, start=2):  # 1. rinda ir galvene
-            row = {k: (v or "").strip() for k, v in row.items()}
+            row = {c: (row.get(c) or "").strip() for c in BANKS_COLUMNS}
             sheets = [t.strip() for t in row["lapas"].split(";") if t.strip()]
             problems = []
             if row["segments"] not in SEGMENTS:
@@ -156,10 +159,12 @@ def parse_banks(text: str) -> list[BankEntry]:
                 problems.append(f"skripts '{row['skripts']}'")
             if len(sheets) != len(set(sheets)):
                 problems.append(f"lapas '{row['lapas']}' (lapa atkārtojas)")
+            if len(row["nosaukums"]) > MAX_PRODUCT_NAME:
+                problems.append(f"nosaukums (garāks par {MAX_PRODUCT_NAME} zīmēm)")
             if problems:
                 raise ValueError(f"banks.csv {n}. rinda: nepareizs " + "; ".join(problems))
             entries.append(BankEntry(row["regcode"], row["url"], row["segments"], row["valsts"],
-                                     row["produkts"], row["skripts"], tuple(sheets)))
+                                     row["produkts"], row["skripts"], tuple(sheets), row["nosaukums"]))
     return entries
 
 

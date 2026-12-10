@@ -64,9 +64,12 @@ def test_load_banks(tmp_path):
     p.write_text("regcode,url,segments,valsts,produkts,skripts,lapas\n"
                  "1,https://a.lv,Uzņēmums,LV,noguldījums,a_noguldijums,A; B\n"
                  "2,https://b.lv,Uzņēmums,LV,krājkonts,b_krajkonts,\n", encoding="utf-8-sig")
-    a, b = load_banks(p)
+    a, b = load_banks(p)  # iepriekšējais formāts bez kolonnas "nosaukums"
     assert a.segment == "Uzņēmums" and a.script == "a_noguldijums" and a.sheets == ("A", "B")
-    assert b.sheets == ()
+    assert b.sheets == () and b.product_name == ""
+    p.write_text("regcode,url,segments,valsts,produkts,skripts,lapas,nosaukums\n"
+                 "2,https://b.lv,Uzņēmums,LV,krājkonts,b_krajkonts,, Krājkonts EUR \n", encoding="utf-8")
+    assert load_banks(p)[0].product_name == "Krājkonts EUR"
 
 
 @pytest.mark.parametrize("header, line, message", [

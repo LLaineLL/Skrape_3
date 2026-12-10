@@ -1,4 +1,5 @@
 """Excel faila struktūras testi (AGENTS.md „Rezultāts — Excel fails”, „Excel lapas”)."""
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -73,6 +74,18 @@ def test_savings_sheets(workbook):
     assert values(wb["Latvijas majsaimn kraj"], 1) == ["KREDITIESTADE", "Nosaukums", "Procentu likme"]
     assert values(wb["Latvijas majsaimn kraj"], 2) == ["Banka A", "Krājrīks", 2.0]
     assert values(wb["Krājkonti Uzņēmumi LV"], 2) == ["Banka A", "Biznesa krājkonts", 0.5]
+
+
+def test_savings_name_from_bank_row(tmp_path):
+    """Rindas kolonna "nosaukums" aizstāj PAVEIDS krājkontu lapā un vēsturē; vecā vēsturē bez tās — paveids."""
+    named = replace(LV_HH_SAV, product_name="Krājkonts EUR")
+    rates = rates_frame([EntryResult(named, "Banka A", [rate(named, None, 2.0, variant="Krājrīks")])])
+    assert rates[["paveids", "nosaukums"]].values.tolist() == [["Krājrīks", "Krājkonts EUR"]]
+    wb, _ = make(tmp_path, [EntryResult(named, "Banka A", [rate(named, None, 2.0, variant="Krājrīks")])])
+    assert values(wb["Latvijas majsaimn kraj"], 2) == ["Banka A", "Krājkonts EUR", 2.0]
+    path = tmp_path / "vecais.xlsx"
+    build_excel(rates.drop(columns="nosaukums"), path, load_sheets(CONFIG_SHEETS))
+    assert values(load_workbook(path)["Latvijas majsaimn kraj"], 2) == ["Banka A", "Krājrīks", 2.0]
 
 
 def test_deposit_sheets(workbook):

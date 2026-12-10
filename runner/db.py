@@ -50,7 +50,7 @@ def connect(base: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     for schema in (SCHEMA, SHEETS_SCHEMA, locks.SCHEMA):
         conn.execute(schema)
-    changed = False
+    changed = _upgrade_table(conn)  # pirms ierakstīšanas: vecai tabulai vēl nav jauno kolonnu
     if not conn.execute("SELECT 1 FROM excel_lapas LIMIT 1").fetchone():
         ensure_sheets_file(base / "config")  # pāreja: excel_termini.csv → excel_lapas.csv
         with conn:
@@ -60,8 +60,6 @@ def connect(base: Path) -> sqlite3.Connection:
     if not conn.execute("SELECT 1 FROM bankas LIMIT 1").fetchone() and csv_path.exists():
         replace_banks(conn, upgrade_banks_text(csv_path.read_text(encoding="utf-8-sig")))
         _status_from_history(conn, base / HISTORY_DIR)
-        changed = True
-    elif _upgrade_table(conn):
         changed = True
     if changed:
         export_csv(conn, base)  # Git kopija jaunajā formātā (commit — ar nākamo saglabāšanu)
@@ -86,10 +84,15 @@ def upgrade_banks_text(text: str) -> str:
 
 
 def _upgrade_table(conn: sqlite3.Connection) -> bool:
-    """Veca DB tabula (kolonna "baltija") → kolonna "lapas". True — tabula pārveidota."""
+    """Veca DB tabula: kolonna "baltija" → "lapas"; pievieno kolonnu "nosaukums". True — tabula pārveidota."""
     columns = {r[1] for r in conn.execute("PRAGMA table_info(bankas)")}
+    changed = False
+    if "nosaukums" not in columns:
+        with conn:
+            conn.execute("ALTER TABLE bankas ADD COLUMN nosaukums TEXT NOT NULL DEFAULT ''")
+        changed = True
     if "lapas" in columns:
-        return False
+        return changed
     baltija = "baltija" if "baltija" in columns else "''"
     with conn:
         conn.execute("ALTER TABLE bankas ADD COLUMN lapas TEXT NOT NULL DEFAULT ''")
@@ -160,7 +163,7 @@ def write_banks(conn: sqlite3.Connection, entries: list[BankEntry]) -> None:
     old = {tuple(row[c] for c in KEY): [row[c] for c in STATUS_COLUMNS] for row in _rows(conn)}
     conn.execute("DELETE FROM bankas")
     for e in entries:
-        values = [e.regcode, e.url, e.segment, e.country, e.product, e.script, ";".join(e.sheets)]
+        values = [e.regcode, e.url, e.segment, e.country, e.product, e.script, ";".join(e.sheets), e.product_name]
         status = old.get((e.regcode, e.url, e.segment, e.product, e.script), ["", NOT_RUN, 0, "", ""])
         conn.execute(f"INSERT INTO bankas ({', '.join(BANKS_COLUMNS + STATUS_COLUMNS)}) "
                      f"VALUES ({', '.join('?' * (len(BANKS_COLUMNS) + len(STATUS_COLUMNS)))})",

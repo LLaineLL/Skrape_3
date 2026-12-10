@@ -64,6 +64,6 @@ def test_product_check_uses_unsent_script(tmp_path):
 
 def test_banks_text_roundtrip():
     text = script_edit.banks_text(BANKS)
-    assert text.splitlines()[0] == "regcode,url,segments,valsts,produkts,skripts,lapas"
+    assert text.splitlines()[0] == "regcode,url,segments,valsts,produkts,skripts,lapas,nosaukums"
     # Rindām bez "lapas" vērtības (piem., MI jaunais skripts) kolonna paliek tukša — nevienā Excel lapā
-    assert script_edit.read_banks("﻿" + text).equals(BANKS.assign(lapas=""))
+    assert script_edit.read_banks("﻿" + text).equals(BANKS.assign(lapas="", nosaukums=""))

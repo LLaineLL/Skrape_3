@@ -124,6 +124,12 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         options = bank_rows.sheet_choices(data["sheets"] if data else [])
         return options | {t: f"{t} (nav lapu sarakstā)" for t in split_sheets(value) if t not in options}
 
+    def variant_hint(row) -> str:
+        """Tukšā nosaukuma laukā redzams, kāds nosaukums tiks rādīts (PAVEIDS no pēdējām likmēm)."""
+        data = overview()
+        variant = bank_rows.last_variant(data["latest"], row) if data is not None and row is not None else ""
+        return f"tukšs — {variant}" if variant else "tukšs — skripta PAVEIDS"
+
     @render.ui
     def row_panel():
         reset()
@@ -158,6 +164,9 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
                                choices=sheet_options(v["lapas"]), selected=split_sheets(v["lapas"]),
                                multiple=True, width="100%",
                                options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
+            ui.input_text(INPUTS["nosaukums"], "Nosaukums rezultātu tabulā (krājkontiem — kolonna „Nosaukums”; "
+                          "tukšs — skripta PAVEIDS)", value=v["nosaukums"], width="100%",
+                          placeholder=variant_hint(row)),
             ui.output_ui("row_preview"),
             ui.input_text("row_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
             ui.div(ui.input_action_button("row_save", "Saglabāt rindu VM", class_="btn-primary")
@@ -166,7 +175,7 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
                                           class_="btn-outline-primary" if row is not None else "btn-primary"),
                    ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
                    class_="d-flex gap-2 flex-wrap"),
-            ui.div(ui.input_action_button("row_run", "Palaist šo rindu VM", class_="btn-outline-secondary btn-sm"),
+            ui.div(ui.input_action_button("row_run", "Skrāpēt skriptu VM", class_="btn-outline-secondary btn-sm"),
                    ui.input_action_button("row_delete", "Dzēst rindu", class_="btn-outline-danger btn-sm"),
                    class_="d-flex gap-2 mt-2") if row is not None else None)
 

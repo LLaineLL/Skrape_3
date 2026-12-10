@@ -27,6 +27,7 @@ class BankEntry:
     product: str
     script: str
     sheets: tuple[str, ...] = ()    # kolonna "lapas": Excel lapas, kurās iekļaut rindas likmes
+    product_name: str = ""          # kolonna "nosaukums": nosaukums rezultātu tabulā; tukšs — PAVEIDS
 
 
 @dataclass

@@ -1,4 +1,4 @@
-"""Lietotnes datu slāņa testi (bez Shiny un bez īstas VM): vm_data, vm_files, analytics, backup."""
+"""Lietotnes datu slāņa testi (bez Shiny un bez īstas VM): vm_data, vm_files, backup."""
 import base64
 import io
 import shutil
@@ -13,7 +13,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
-import analytics  # noqa: E402
 import bank_rows  # noqa: E402
 import sheet_edit  # noqa: E402
 import vm_data  # noqa: E402
@@ -82,16 +81,6 @@ def test_new_banks_row_is_not_run(vm, monkeypatch):
     df = vm_data.latest_status(vm)
     assert df.iloc[-1]["statuss"] == vm_data.NOT_RUN and df.iloc[-1]["banka"] == "LT"
     assert (df["statuss"] != vm_data.NOT_RUN).sum() == 5  # pārējām rindām statuss saglabājies
-
-
-def test_rate_changes(vm):
-    changes = analytics.rate_changes(vm_data.all_rates(vm))
-    dep = changes[changes["produkts"] == "noguldījums"].set_index("termiņš")
-    assert dep.loc["3 mēn.", "statuss"] == analytics.CHANGED and dep.loc["3 mēn.", "izmaiņa"] == 0.25
-    assert dep.loc["12 mēn.", "statuss"] == analytics.SAME
-    assert dep.loc["24 mēn.", "statuss"] == analytics.NEW
-    chart = analytics.chart_html(vm_data.all_rates(vm), "40103303559|Mājsaimniecība|noguldījums")
-    assert "Plotly.newPlot" in chart and chart.count('"mode":"lines+markers"') == 3  # 3, 12, 24 mēn.
 
 
 def test_sheet_tabs_like_excel(vm):

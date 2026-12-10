@@ -1,4 +1,4 @@
-"""MI rīki kā parastas Python funkcijas (21. funkcija; vēlāk tās pašas var atklāt caur MCP — 25.).
+"""MI rīki kā parastas Python funkcijas (21. funkcija un analītika — 16.; vēlāk tās pašas var atklāt caur MCP — 25.).
 
 Rīki tikai lasa (VM, bankas lapu) vai sagatavo tekstu. Nosūtīt uz VM var tikai lietotājs
 ar pogu „Apstiprināt”. Rezultāti ir īss teksts, lai ar tiem tiktu galā arī mazāks modelis.
@@ -7,6 +7,8 @@ import re
 
 from bs4 import BeautifulSoup, Comment
 
+import analytics
+import excel_data
 import vm_data
 import vm_files
 from scrapers.base import make_session, render_page
@@ -104,3 +106,36 @@ def describe_test(result) -> str:
     if result.output.strip():
         parts.append(f"Skripta izvade:\n{result.output[-1500:]}")
     return "\n".join(parts)
+
+
+# ---------- Rezultātu analītika (tikai izveidotie Excel faili) ----------
+
+def results_overview(vm) -> str:
+    """Excel failu datumi un katras rezultātu tabulas veids, kolonnas un bankas (jaunākajā failā)."""
+    data = excel_data.load_results(vm)
+    names = excel_data.files(data)
+    if not names:
+        return "VM vēl nav neviena Excel faila."
+    lines = [f"Excel faili (jaunākais pirmais): {', '.join(excel_data.file_date(n) for n in names)}"]
+    for sheet in excel_data.sheets(data, names[0]):
+        part = data[(data["fails"] == names[0]) & (data["lapa"] == sheet)]
+        banks = sorted(b for b in part["banka"].unique() if b)
+        lines.append(f"- „{sheet}” ({part['veids'].iloc[0]}); kolonnas: "
+                     f"{'; '.join(excel_data.sheet_columns(data, names[0], sheet))}; bankas: {'; '.join(banks) or 'nav'}")
+    return "\n".join(lines)
+
+
+def result_table(vm, sheet: str, date: str = "", compare_to: str = "") -> dict:
+    return analytics.result_table(excel_data.load_results(vm), sheet, date, compare_to)
+
+
+def chart_history(vm, sheet: str, column: str, banks: str = "") -> dict:
+    return analytics.chart_history(excel_data.load_results(vm), sheet, column, banks)
+
+
+def chart_banks(vm, sheet: str, column: str, date: str = "") -> dict:
+    return analytics.chart_banks(excel_data.load_results(vm), sheet, column, date)
+
+
+def chart_terms(vm, sheet: str, banks: str = "", date: str = "") -> dict:
+    return analytics.chart_terms(excel_data.load_results(vm), sheet, banks, date)
