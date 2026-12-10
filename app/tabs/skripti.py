@@ -1,6 +1,6 @@
 """Cilne „Veikt izmaiņas skriptos”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
 
-Katrā tabulas rindā pogas: „Labot rindu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un „Skripts”,
+Katrā tabulas rindā pogas: „Labot” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un „Skripts”,
 kas zem tabulas atver „Skripts” (saturs, labošana, tests — skripti_labot.py) un „Skripta vēsture”
 (Git vēsture, salīdzinājums, atjaunošana); blakus MI čats.
 """
@@ -134,12 +134,17 @@ def tab_server(input, output, session, ctx: Ctx):
 
     row_api = rinda.row_server(input, ctx, overview)
 
-    def action_buttons(n: int, idx: int | None, script: str):
+    def action_buttons(n: int, idx: int | None, script: str, movable: bool):
         """Rindas pogas; nospiežot lietotnei tiek nosūtīts „darbība:rindas nr. tabulā”."""
-        def button(action: str, label: str, cls: str):
+        def button(action: str, label: str, cls: str, title: str = "", overlay: str = ""):
             js = f"Shiny.setInputValue({json.dumps(action_id)}, {json.dumps(f'{action}:{n}')}, {{priority: 'event'}})"
-            return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", onclick=js)
-        parts = ([button("edit", "Labot rindu", "btn-outline-primary"), button("delete", "Dzēst", "btn-outline-danger")]
+            return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", onclick=js,
+                                  title=title or None, **{"data-overlay": overlay or None})
+        saving = "Saglabā jauno secību VM…"  # smilšu pulkstenis, līdz tabula pārzīmēta (editor.js)
+        move = [button("up", "▲", "btn-outline-secondary", "Pārvietot uz augšu (tāda secība būs arī Excel failā)", saving),
+                button("down", "▼", "btn-outline-secondary", "Pārvietot uz leju", saving)] if movable and idx is not None else []
+        parts = ([*move, button("edit", "Labot", "btn-outline-primary"),
+                  button("delete", "Dzēst", "btn-outline-danger")]
                  if idx is not None else
                  [] if script.endswith("_common") else  # palīgfailu dzēš tikai no skripta daļas (pārbauda importus)
                  [button("add", "Pievienot rindu", "btn-outline-primary"),
@@ -158,6 +163,8 @@ def tab_server(input, output, session, ctx: Ctx):
             row_api.open(idx, script)
         elif action == "delete" and idx is not None:
             row_api.ask_delete(idx)
+        elif action in ("up", "down") and idx is not None:
+            row_api.move(idx, input.sheet_tab(), -1 if action == "up" else 1)
         elif action == "delete_script" and idx is None:
             ask_delete_script(f"scrapers/{script}.py")
         elif action == "script":
@@ -234,7 +241,8 @@ def tab_server(input, output, session, ctx: Ctx):
             marked = [i for i, s in enumerate(df["Statuss"]) if s == status]
             if marked:  # statusa šūna iekrāsota; likmju šūnas paliek baltas kā Excel
                 styles.append({"rows": marked, "cols": [status_col], "style": {"background-color": color}})
-        df["Darbības"] = [action_buttons(n, idx, script) for n, (idx, script) in enumerate(refs)]
+        movable = input.sheet_tab() != bank_rows.NO_EXCEL_TAB  # secība ir tikai rezultātu tabulās
+        df["Darbības"] = [action_buttons(n, idx, script, movable) for n, (idx, script) in enumerate(refs)]
         return render.DataGrid(df, selection_mode="none", width="100%", height="24rem", styles=styles or None)
 
     @render.ui

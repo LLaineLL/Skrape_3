@@ -15,7 +15,7 @@ from scrapers.base import BANKS_COLUMNS, parse_banks
 from scrapers.models import BankEntry, EntryResult
 
 from . import locks
-from .sheets import SHEETS_FILE, SheetDef, ensure_sheets_file, legacy_sheets, parse_sheets, sheets_csv
+from .sheets import SHEETS_FILE, SheetDef, ensure_sheets_file, legacy_sheets, parse_lapas, parse_sheets, sheets_csv
 
 DB_FILE = "data/likmes.db"
 BANKS_FILE = "config/banks.csv"
@@ -219,7 +219,7 @@ def check_refs(conn: sqlite3.Connection) -> None:
     """Katrai rindas lapai jābūt lapu sarakstā un tā paša veida kā rindas produkts (ValueError)."""
     kinds = {s.title: s.kind for s in read_sheets(conn)}
     for n, row in enumerate(_rows(conn), start=2):  # 1. rinda ir galvene
-        for title in (t.strip() for t in row["lapas"].split(";") if t.strip()):
+        for title in parse_lapas(row["lapas"]):
             if title not in kinds:
                 raise ValueError(f"banks.csv {n}. rinda: lapas „{title}” nav Excel lapu sarakstā")
             if kinds[title] != row["produkts"]:

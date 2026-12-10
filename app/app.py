@@ -90,7 +90,9 @@ def name_modal(suggestion: str = ""):
         field,
         ui.output_ui("name_error"),
         title="Ievadi savu vārdu", easy_close=False,
-        footer=ui.input_action_button("user_ok", "Turpināt", class_="btn-primary"))
+        # data-overlay: smilšu pulkstenis, kamēr pēc vārda ielādējas saturs no VM (editor.js)
+        footer=ui.input_action_button("user_ok", "Turpināt", class_="btn-primary",
+                                      **{"data-overlay": "Ielādē lietotnes saturu no VM…"}))
 
 
 def server(input, output, session):

@@ -90,7 +90,14 @@
     document.getElementById("user_ok")?.click();
   });
 
-  // Smilšu pulkstenis pa visu ekrānu: poga ar data-overlay to parāda uzreiz (bez servera), serveris aizver ar "busy_done"
+  // Smilšu pulkstenis pa visu ekrānu: poga ar data-overlay to parāda uzreiz (bez servera). Tas pazūd, kad
+  // serveris pabeidz visu darbu (shiny:idle pēc shiny:busy — arī tabulas pārzīmēšanu) vai sūta "busy_done"
+  let busySeen = false, busyTimer = null;
+  const hideBusy = () => {
+    const el = document.getElementById("busy-overlay");
+    if (el) el.style.display = "none";
+    clearTimeout(busyTimer);
+  };
   document.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-overlay]");
     if (!btn) return;
@@ -105,11 +112,14 @@
     }
     el.querySelector(".busy-text").textContent = btn.dataset.overlay;
     el.style.display = "flex";
+    // Ja serveris jau strādā (piem., saturs vēl ielādējas aiz vārda loga), jauns shiny:busy nepienāks
+    busySeen = document.documentElement.classList.contains("shiny-busy");
+    clearTimeout(busyTimer);
+    busyTimer = setTimeout(() => { if (!busySeen) hideBusy(); }, 2000);  // serveris neko nedara — neaizsedz ekrānu
   });
-  Shiny.addCustomMessageHandler("busy_done", (_msg) => {  // Shiny prasa tieši vienu argumentu
-    const el = document.getElementById("busy-overlay");
-    if (el) el.style.display = "none";
-  });
+  $(document).on("shiny:busy", () => { busySeen = true; });
+  $(document).on("shiny:idle", () => { if (busySeen) hideBusy(); });
+  Shiny.addCustomMessageHandler("busy_done", (_msg) => hideBusy());  // Shiny prasa tieši vienu argumentu
 
   // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
   Shiny.addCustomMessageHandler("show_area", function (msg) {

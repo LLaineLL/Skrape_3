@@ -6,7 +6,8 @@ rindas, tāpēc abi faili tiek nosūtīti uz VM vienā commit.
 import pandas as pd
 
 from runner.export import split_sheets
-from runner.sheets import INFO_TITLE, SHEETS_FILE, SheetDef, check_title, parse_sheets, parse_terms, sheets_csv
+from runner.sheets import (INFO_TITLE, SHEETS_FILE, SheetDef, check_title, format_lapas, parse_lapas, parse_sheets,
+                           parse_terms, sheets_csv)
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCTS
 
 TABLE_COLUMNS = ["Nr.", "Tabula (Excel lapa)", "Veids", "Termiņi (mēn.)", "Rindas"]
@@ -47,13 +48,17 @@ def kind_problem(banks: pd.DataFrame, title: str, kind: str) -> str:
     if other.empty:
         return ""
     return (f"lapai „{title}” piesaistītas {len(other)} rindas ar produktu {other['produkts'].iloc[0]} — "
-            f"vispirms noņem lapu šīm rindām cilnē „Veikt izmaiņas skriptos” → „Labot rindu”")
+            f"vispirms noņem lapu šīm rindām cilnē „Veikt izmaiņas skriptos” → „Labot”")
 
 
 def _replace_in_banks(banks: pd.DataFrame, old: str, new: str | None) -> pd.DataFrame:
-    def change(value: str) -> str:
-        titles = [new if t == old else t for t in split_sheets(value)]
-        return ";".join(dict.fromkeys(t for t in titles if t))
+    def change(value: str) -> str:  # rindas vieta lapā („lapa:N”) paliek arī pārdēvētai lapai
+        out: dict[str, int | None] = {}
+        for title, pos in parse_lapas(value).items():
+            title = new if title == old else title
+            if title:
+                out.setdefault(title, pos)
+        return format_lapas(out)
     out = banks.copy()
     out["lapas"] = out["lapas"].apply(change)
     return out

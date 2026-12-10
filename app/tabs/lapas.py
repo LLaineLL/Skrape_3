@@ -1,7 +1,7 @@
 """Cilne „Veikt izmaiņas tabulās”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
 dzēšana un secība (30.). Lapa „Info” aizpildās automātiski un vienmēr ir pēdējā.
 
-Izkārtojums kā cilnē „Veikt izmaiņas skriptos”: tabula ar pogām katrā rindā (Labot, ▲, ▼, Dzēst),
+Izkārtojums kā cilnē „Veikt izmaiņas skriptos”: tabula ar pogām katrā rindā (▲, ▼, Labot, Dzēst),
 lapas pievienošana un labošana — uznirstošā logā. Lapas pārdēvēšana vai dzēšana maina arī banku
 saraksta rindas (kolonna "lapas") — tajā pašā commit.
 """
@@ -29,7 +29,7 @@ def tab_ui():
              "Krājkontu tabulu kolonnas: "
              "KREDITIESTADE | Nosaukums | Procentu likme; noguldījumu tabulās — KREDITIESTADE un termiņu kolonnas. "
              "Secību maina ar ▲ ▼ rindā. Kurās tabulās ir katra banka, izvēlas cilnē „Veikt izmaiņas skriptos” "
-             "→ „Labot rindu”.", class_="info-note"),
+             "→ „Labot”.", class_="info-note"),
         ui.div(ui.input_action_button("new_sheet", "+ Pievienot rezultātu tabulu", class_="btn-primary"),
                ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                class_="d-flex gap-2 mb-2"),
@@ -69,10 +69,11 @@ def tab_server(input, output, session, ctx: Ctx):
         def button(action: str, label: str, cls: str, title: str = "", disabled: bool = False):
             js = f"Shiny.setInputValue({json.dumps(action_id)}, {json.dumps(f'{action}:{n}')}, {{priority: 'event'}})"
             return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", onclick=js,
-                                  title=title or None, disabled=disabled or None)
-        return ui.div(button("edit", "Labot", "btn-outline-primary"),
-                      button("up", "▲", "btn-outline-secondary", "Uz augšu", n == 0),
+                                  title=title or None, disabled=disabled or None,
+                                  **{"data-overlay": "Saglabā jauno secību VM…" if action in ("up", "down") else None})
+        return ui.div(button("up", "▲", "btn-outline-secondary", "Uz augšu", n == 0),
                       button("down", "▼", "btn-outline-secondary", "Uz leju", n == last),
+                      button("edit", "Labot", "btn-outline-primary"),
                       button("delete", "Dzēst", "btn-outline-danger"), class_="d-flex gap-1")
 
     @render.data_frame

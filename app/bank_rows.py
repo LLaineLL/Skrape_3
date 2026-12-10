@@ -10,7 +10,7 @@ import re
 import pandas as pd
 
 from runner.export import BANK_HEADER, product_title, sheet_header, split_sheets
-from runner.sheets import SheetDef
+from runner.sheets import SheetDef, format_lapas, parse_lapas
 from scrapers.base import BANKS_COLUMNS, MAX_PRODUCT_NAME
 from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS
 
@@ -86,11 +86,36 @@ def _sheet_part(sheet: SheetDef, table: pd.DataFrame, sheets: list[SheetDef]) ->
     return [(i, r) for i, r in table.iterrows() if sheet.title in row_sheets(r, sheets)]
 
 
+def ordered_part(sheet: SheetDef, table: pd.DataFrame, sheets: list[SheetDef]) -> list:
+    """Lapas rindas tādā secībā kā Excel failā: iestatītā vieta („lapa:N”), pārējās — beigās pēc bankas nosaukuma."""
+    def key(item):
+        r = item[1]
+        pos = parse_lapas(r["lapas"]).get(sheet.title)
+        return pos is None, pos or 0, str(r["banka"] or r["regcode"])
+    return sorted(_sheet_part(sheet, table, sheets), key=key)
+
+
+def move_in_sheet(table: pd.DataFrame, sheets: list[SheetDef], title: str, idx, step: int) -> pd.DataFrame:
+    """Pārvieto rindu lapā par vienu vietu (step -1 — uz augšu); visām lapas rindām ieraksta vietas 1..n."""
+    sheet = next((s for s in sheets if s.title == title), None)
+    order = [i for i, _ in ordered_part(sheet, table, sheets)] if sheet else []
+    if idx not in order or not 0 <= order.index(idx) + step < len(order):
+        raise ValueError("rindu tālāk pārvietot nevar")
+    n = order.index(idx)
+    order[n], order[n + step] = order[n + step], order[n]
+    out = table.copy()
+    for pos, i in enumerate(order, start=1):
+        positions = parse_lapas(out.at[i, "lapas"])
+        positions[title] = pos
+        out.at[i, "lapas"] = format_lapas(positions)
+    return out
+
+
 def sheet_view(sheet: SheetDef, table: pd.DataFrame, latest: pd.DataFrame, sheets: list[SheetDef]):
     """Viena Excel lapa: tās kolonnas ar pēdējām likmēm + skripts, statuss; un atsauces (rinda, skripts)."""
     columns = sheet_header(sheet)
     rows = []
-    for i, r in _sheet_part(sheet, table, sheets):
+    for i, r in ordered_part(sheet, table, sheets):
         rr, bank = _row_rates(latest, r), r["banka"] or r["regcode"]
         if sheet.kind == PRODUCT_SAVINGS:
             # Rindas nosaukums redzams uzreiz pēc saglabāšanas; Excel failā — pēc nākamās skrāpēšanas
@@ -99,8 +124,7 @@ def sheet_view(sheet: SheetDef, table: pd.DataFrame, latest: pd.DataFrame, sheet
         else:
             by_term = {int(t): x for t, x in zip(rr["termiņš_mēn"], rr["likme"]) if not pd.isna(t)} if len(rr) else {}
             values = [bank, *(num(by_term.get(t)) for t in sheet.terms)]
-        rows.append((dict(zip(columns, values)) | _tail(r), (i, r["skripts"]), bank))
-    rows.sort(key=lambda x: x[2])  # kā Excel: pēc bankas nosaukuma
+        rows.append((dict(zip(columns, values)) | _tail(r), (i, r["skripts"])))
     df = pd.DataFrame([x[0] for x in rows], columns=columns + TAIL)
     return df, [x[1] for x in rows]
 
@@ -155,10 +179,12 @@ def number_columns(df: pd.DataFrame) -> list[int]:
     return [n for n, c in enumerate(df.columns) if c not in text]
 
 
-def join_sheets(chosen: list[str], sheets: list[SheetDef]) -> str:
-    """Kolonnas "lapas" vērtība lapu saraksta secībā (nezināmās — beigās), lai izmaiņu nerada secība."""
+def join_sheets(chosen: list[str], sheets: list[SheetDef], old: str = "") -> str:
+    """Kolonnas "lapas" vērtība lapu saraksta secībā (nezināmās — beigās), lai izmaiņu nerada secība;
+    rindas vietas lapās („lapa:N”) paliek no iepriekšējās vērtības old."""
     known = [s.title for s in sheets if s.title in chosen]
-    return ";".join(known + [t for t in dict.fromkeys(chosen) if t not in known])
+    positions = parse_lapas(old)
+    return format_lapas({t: positions.get(t) for t in known + [t for t in dict.fromkeys(chosen) if t not in known]})
 
 
 def check_sheets(value: str, product: str, sheets: list[SheetDef]) -> str:
@@ -170,7 +196,7 @@ def check_sheets(value: str, product: str, sheets: list[SheetDef]) -> str:
             raise ValueError(f"lapas „{title}” nav rezultātu tabulu sarakstā")
         if product in PRODUCTS and known[title].kind != product:
             raise ValueError(f"lapa „{title}” ir {known[title].kind} lapa, bet rindas produkts ir {product}")
-    return join_sheets(chosen, sheets)
+    return join_sheets(chosen, sheets, value)
 
 
 def check_cell(column: str, value: str, scripts: list[str]) -> str:

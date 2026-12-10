@@ -1,6 +1,6 @@
 """Cilnes „Veikt izmaiņas skriptos” rindas logs „Rinda un rezultātu tabulas”: saraksta rindas labošana un dzēšana (14.).
 
-Logu atver tabulas rindas pogas „Labot rindu” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
+Logu atver tabulas rindas pogas „Labot” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
 Rinda nosaka, KURU lapu skrāpē un kurās rezultātu tabulās likmes nonāk; skripta kods šeit netiek mainīts.
 Saglabāšana: lauku pārbaude → viss saraksts kā skrāpētājam → nosūtīšana uz VM DB ar commit.
 """
@@ -35,6 +35,7 @@ def _ascii(text: str) -> str:
 class RowApi:
     open: Callable[[int | None, str], None]   # atver rindas logu (rindas nr. vai None — jauna rinda skriptam)
     ask_delete: Callable[[int], None]         # dzēšanas apstiprinājums
+    move: Callable[[int, str, int], None]     # rindas vieta rezultātu tabulā (rinda, lapa, -1 / +1)
 
 
 def row_modal():
@@ -64,7 +65,7 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         if idx is not None and idx in table.index:
             row = table.loc[idx]
             values = {c: row[c] for c in BANKS_COLUMNS}
-            values["lapas"] = bank_rows.join_sheets(split_sheets(values["lapas"]), data["sheets"])
+            values["lapas"] = bank_rows.join_sheets(split_sheets(values["lapas"]), data["sheets"], values["lapas"])
             values["valsts"] = bank_rows.country_from_regcode(values["regcode"])  # formā valsts lauka nav
             return {"index": idx, "values": values, "row": row}
         # Izvēlnēm sākuma vērtība nevar būt tukša (pārlūks izvēlas pirmo) — citādi forma uzreiz būtu „mainīta”
@@ -76,8 +77,9 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
     def form_values() -> dict:
         values = {c: str(input[name]() or "") for c, name in INPUTS.items() if c not in ("lapas", "valsts")}
         values["valsts"] = bank_rows.country_from_regcode(values["regcode"])
-        data = overview()
-        values["lapas"] = bank_rows.join_sheets(list(input[INPUTS["lapas"]]() or ()), data["sheets"] if data else [])
+        data, fb = overview(), form_base()
+        values["lapas"] = bank_rows.join_sheets(list(input[INPUTS["lapas"]]() or ()), data["sheets"] if data else [],
+                                                fb["values"]["lapas"] if fb else "")  # vietas lapās paliek
         return values
 
     def changed() -> bool:
@@ -236,6 +238,7 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         table = data["table"][BANKS_COLUMNS]
         bank = fb["row"]["banka"] if fb["row"] is not None and fb["row"]["banka"] else values["regcode"]
         if as_new:
+            values["lapas"] = ";".join(split_sheets(values["lapas"]))  # jauna rinda — lapu beigās
             if (table == pd.Series(values)).all(axis=1).any():
                 ui.notification_show("Tāda rinda jau ir — nomaini, piem., saiti vai segmentu", type="warning")
                 return
@@ -304,6 +307,23 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
             form_script.set("")
             ctx.bump()
 
+    def move(idx: int, title: str, step: int) -> None:
+        """▲/▼ tabulā: rindas vieta šajā rezultātu tabulā (tāda pati secība būs Excel failā)."""
+        data = overview()
+        if data is None or idx not in data["table"].index:
+            return
+        try:
+            # Pilnā tabula (ar bankas nosaukumu — secībai), uz VM sūta tikai saraksta kolonnas
+            new_table = bank_rows.move_in_sheet(data["table"], data["sheets"], title, idx, step)[BANKS_COLUMNS]
+        except ValueError as e:
+            ui.notification_show(str(e).capitalize(), type="warning")
+            return
+        row = data["table"].loc[idx]
+        message = (f"banks.csv: rezultātu tabula „{title}” — {row['banka'] or row['regcode']} ({row['produkts']}, "
+                   f"{row['segments']}) pārvietota uz {'augšu' if step < 0 else 'leju'}")
+        if send(new_table, message, "Secība saglabāta VM"):
+            ctx.bump()
+
     @reactive.effect
     @reactive.event(input.row_run)
     def _run():
@@ -330,4 +350,4 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
                 ctx.bump()
                 ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
 
-    return RowApi(open_row, ask_delete)
+    return RowApi(open_row, ask_delete, move)

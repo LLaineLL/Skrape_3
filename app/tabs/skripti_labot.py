@@ -69,7 +69,7 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
              "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
              "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
         ui.p("Ja bankai der esošs skripts (piem., tas pats skripts uzņēmumu lapai), jauns skripts nav "
-             "vajadzīgs: izvēlies līdzīgu rindu tabulā un logā „Labot rindu” spied „Saglabāt kā jaunu rindu”.",
+             "vajadzīgs: izvēlies līdzīgu rindu tabulā un logā „Labot” spied „Saglabāt kā jaunu rindu”.",
              class_="status-muted"),
         title="Jauna banka ar jaunu skriptu",
         footer=ui.div(ui.modal_button("Atcelt"),

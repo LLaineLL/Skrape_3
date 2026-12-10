@@ -157,8 +157,12 @@ def parse_banks(text: str) -> list[BankEntry]:
                 problems.append(f"url '{row['url']}'")
             if not re.fullmatch(r"[a-z0-9_]+", row["skripts"]):
                 problems.append(f"skripts '{row['skripts']}'")
-            if len(sheets) != len(set(sheets)):
+            # "lapa:N" — rindas vieta lapā (secība Excel failā)
+            titles = [t.partition(":")[0].strip() for t in sheets]
+            if len(titles) != len(set(titles)):
                 problems.append(f"lapas '{row['lapas']}' (lapa atkārtojas)")
+            if any(t.partition(":")[2].strip() and not t.partition(":")[2].strip().isdigit() for t in sheets):
+                problems.append(f"lapas '{row['lapas']}' (aiz „:” jābūt rindas vietai — skaitlim)")
             if len(row["nosaukums"]) > MAX_PRODUCT_NAME:
                 problems.append(f"nosaukums (garāks par {MAX_PRODUCT_NAME} zīmēm)")
             if problems:

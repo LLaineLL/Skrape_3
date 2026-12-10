@@ -14,7 +14,7 @@ from openpyxl.utils import get_column_letter
 
 from scrapers.models import PRODUCT_SAVINGS
 
-from .sheets import INFO_TITLE, SHEETS_FILE, SheetDef, legacy_sheets
+from .sheets import INFO_TITLE, SHEETS_FILE, SheetDef, legacy_sheets, parse_lapas
 
 BANK_HEADER = "KREDITIESTADE"
 SAVINGS_HEADER = [BANK_HEADER, "Nosaukums", "Procentu likme"]
@@ -33,8 +33,24 @@ def sheet_header(sheet: SheetDef) -> list[str]:
 
 
 def split_sheets(value) -> list[str]:
-    """Banku saraksta / vēstures kolonna "lapas": „A;B” → ["A", "B"]."""
-    return [t.strip() for t in value.split(";") if t.strip()] if isinstance(value, str) else []
+    """Banku saraksta / vēstures kolonna "lapas": „A:2;B” → ["A", "B"] (bez rindas vietas lapā)."""
+    return list(parse_lapas(value))
+
+
+def bank_order(title: str, banks: pd.Series, lapas) -> list[str]:
+    """Banku secība lapā: lietotāja iestatītā vieta („lapa:N” kolonnā "lapas"), pārējās — beigās pēc nosaukuma."""
+    pos: dict[str, int] = {}
+    for bank, value in zip(banks, lapas):
+        p = parse_lapas(value).get(title)
+        if p is not None:
+            pos[bank] = min(p, pos.get(bank, p))
+    return sorted(dict.fromkeys(banks), key=lambda b: (b not in pos, pos.get(b, 0), b))
+
+
+def _ordered_groups(sheet: SheetDef, df: pd.DataFrame):
+    lapas = df["lapas"] if "lapas" in df else [""] * len(df)
+    for bank in bank_order(sheet.title, df["banka"], lapas):
+        yield bank, df[df["banka"] == bank]
 
 
 def rate_sheets(rates: pd.DataFrame) -> pd.Series:
@@ -67,7 +83,7 @@ def _single_rate(bank: str, group: pd.DataFrame) -> pd.Series:
 def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> list[list]:
     """Lapas rindas (viena banka = viena rinda); termiņus ārpus kolonnām pievieno brīdinājumiem."""
     rows = []
-    for bank, group in df.groupby("banka", sort=True):
+    for bank, group in _ordered_groups(sheet, df):
         if sheet.kind == PRODUCT_SAVINGS:
             r = _single_rate(bank, group)
             rows.append([bank, product_title(r), float(r["likme"])])
@@ -84,7 +100,7 @@ def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> list[
 def _info_rows(sheet: SheetDef, df: pd.DataFrame) -> list[list]:
     """Lapas Info rindas: VEIDS, KREDITIESTADE, MIN_SUMMA (krājkontiem — „Krājkonti”), SAIKNE."""
     rows = []
-    for bank, group in df.groupby("banka", sort=True):
+    for bank, group in _ordered_groups(sheet, df):
         if sheet.kind == PRODUCT_SAVINGS:
             amount = INFO_SAVINGS
         else:  # ja termiņiem summas atšķiras — mazākā

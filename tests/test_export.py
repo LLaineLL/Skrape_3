@@ -136,6 +136,17 @@ def test_row_in_several_sheets_and_custom_sheets(tmp_path):
     assert any("Nav tādas" in w for w in warnings) and any("krājkonts lapa" in w for w in warnings)
 
 
+def test_user_row_order_in_sheet(tmp_path):
+    """„lapa:N” kolonnā "lapas" nosaka banku secību lapā un Info; bez vietas — beigās pēc nosaukuma."""
+    sheets = [SheetDef("Visi", "noguldījums", (12,))]
+    a, b, c = (BankEntry(r, f"https://{r}.lv", "Mājsaimniecība", "LV", "noguldījums", "x", (s,))
+               for r, s in (("1", "Visi:2"), ("2", "Visi:1"), ("3", "Visi")))
+    results = [EntryResult(e, n, [rate(e, 12, 2.0)]) for e, n in ((a, "A"), (b, "B"), (c, "AA"))]
+    wb, _ = make(tmp_path, results, sheets)
+    assert [values(wb["Visi"], r)[0] for r in (2, 3, 4)] == ["B", "A", "AA"]
+    assert [values(wb["Info"], r)[1] for r in (2, 3, 4)] == ["B", "A", "AA"]
+
+
 def test_info_only_banks_with_rates_in_sheet(tmp_path):
     """Ja bankai lapā nav nevienas likmes (termiņi ārpus kolonnām), Info tai rindas nav."""
     sheets = [SheetDef("Īsie", "noguldījums", (1, 3)), SheetDef("Garie", "noguldījums", (12,))]

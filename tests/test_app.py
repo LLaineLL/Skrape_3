@@ -138,6 +138,27 @@ def test_row_sheets_and_message():
     assert bank_rows.clean_values(row, ["a_noguldijums"], SHEETS)["lapas"] == "Noguldījumi;Visi"
 
 
+def test_row_order_in_sheet():
+    """▲/▼: rindas vieta katrā lapā atsevišķi („lapa:N”); pārējās lapas un formas labošana vietas nemaina."""
+    base = {"regcode": "1", "url": "https://a.lv", "segments": "Mājsaimniecība", "valsts": "LV",
+            "produkts": "noguldījums", "skripts": "s", "nosaukums": "", "statuss": "", "laiks": ""}
+    table = pd.DataFrame([base | {"banka": "A", "lapas": "Noguldījumi;Visi"},
+                          base | {"banka": "B", "lapas": "Noguldījumi;Visi"},
+                          base | {"banka": "C", "lapas": "Noguldījumi"}])
+    order = lambda t, title: [r["banka"] for _, r in bank_rows.ordered_part(SHEETS[[s.title for s in SHEETS].index(title)], t, SHEETS)]
+    assert order(table, "Noguldījumi") == ["A", "B", "C"]  # pēc noklusējuma — pēc nosaukuma
+    moved = bank_rows.move_in_sheet(table, SHEETS, "Noguldījumi", 2, -1)
+    assert list(moved["lapas"]) == ["Noguldījumi:1;Visi", "Noguldījumi:3;Visi", "Noguldījumi:2"]
+    assert order(moved, "Noguldījumi") == ["A", "C", "B"] and order(moved, "Visi") == ["A", "B"]
+    with pytest.raises(ValueError):
+        bank_rows.move_in_sheet(moved, SHEETS, "Noguldījumi", 0, -1)
+    # Forma: lapu izvēle saglabā vietas; pārdēvēšana tāpat
+    assert bank_rows.join_sheets(["Visi", "Noguldījumi"], SHEETS, "Noguldījumi:3;Visi") == "Noguldījumi:3;Visi"
+    assert bank_rows.check_sheets("Visi;Noguldījumi:2", "noguldījums", SHEETS) == "Noguldījumi:2;Visi"
+    assert list(sheet_edit.rename_in_banks(moved, "Noguldījumi", "N")["lapas"])[2] == "N:2"
+    assert list(sheet_edit.remove_from_banks(moved, "Noguldījumi")["lapas"])[:2] == ["Visi", "Visi"]
+
+
 @pytest.mark.parametrize("value, message", [("Krājkonti", "krājkonts lapa"), ("Nav", "nav rezultātu tabulu sarakstā")])
 def test_check_sheets_rejects(value, message):
     with pytest.raises(ValueError, match=message):

@@ -46,6 +46,24 @@ def check_title(title: str) -> str:
     return title
 
 
+def parse_lapas(value) -> dict[str, int | None]:
+    """Banku saraksta kolonna "lapas": „A:2;B” → {"A": 2, "B": None}.
+
+    Skaitlis aiz „:” ir rindas vieta šajā lapā (lietotājs to maina ar ▲/▼); bez skaitļa rinda ir aiz
+    sakārtotajām, pēc bankas nosaukuma. „:” lapas nosaukumā nav atļauts (Excel), tāpēc tas ir drošs atdalītājs.
+    """
+    out: dict[str, int | None] = {}
+    for part in value.split(";") if isinstance(value, str) else []:
+        title, _, pos = part.partition(":")
+        if title.strip():
+            out.setdefault(title.strip(), int(pos) if pos.strip().isdigit() else None)
+    return out
+
+
+def format_lapas(positions: dict[str, int | None]) -> str:
+    return ";".join(f"{t}:{p}" if p else t for t, p in positions.items())
+
+
 def parse_terms(text: str) -> tuple[int, ...]:
     """„12; 3;1” → (1, 3, 12); ValueError, ja nav veseli mēneši vai atkārtojas."""
     parts = [p.strip() for p in (text or "").split(";") if p.strip()]

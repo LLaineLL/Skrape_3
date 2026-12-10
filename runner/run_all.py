@@ -24,7 +24,7 @@ from .export import build_excel
 from .history import rates_frame, save_run
 from .notify import notify, summary_text
 from .registry import Registry
-from .sheets import SheetDef
+from .sheets import SheetDef, parse_lapas
 
 log = logging.getLogger("run_all")
 
@@ -66,7 +66,7 @@ def scrape_all(entries: list[BankEntry], registry: Registry) -> list[EntryResult
 def affects_excel(entry: BankEntry, sheets: list[SheetDef]) -> bool:
     """Vai rindas likmes nonāk kādā Excel lapā (lapa ir sarakstā un ir rindas produkta veida)."""
     kinds = {s.title: s.kind for s in sheets}
-    return any(kinds.get(title) == entry.product for title in entry.sheets)
+    return any(kinds.get(title) == entry.product for title in parse_lapas(";".join(entry.sheets)))
 
 
 def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> int:
