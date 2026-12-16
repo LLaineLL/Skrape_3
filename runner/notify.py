@@ -50,7 +50,7 @@ def body_text(results: list[EntryResult], started: datetime, excel_name: str | N
     parts = [f"Skrāpēšana sākta {started:%Y-%m-%d %H:%M}.", "", summary_text(results), ""]
     saved = [r for r in results if r.manual and r.ok]
     if saved:  # lietotājam jāredz, ka viņa ievadītās likmes VM ir saglabātas
-        parts += ["Manuāli ievadītās likmes veiksmīgi saglabātas VM (likmju vēsturē):",
+        parts += ["Manuāli ievadītās likmes veiksmīgi saglabātas VM:",
                   *(f"  ✓ {r.bank_name} — {r.entry.product}, {r.entry.segment}: {len(r.rates)} likmes" for r in saved),
                   ""]
     if excel_name:

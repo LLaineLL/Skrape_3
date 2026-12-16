@@ -371,7 +371,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             if call(vm_data.is_running, ctx.vm) is False:
                 recording.set("")
                 ctx.bump()
-                ui.notification_show(f"{label}: likmes ierakstītas VM vēsturē — tabulā statuss „Traucē robots”",
+                ui.notification_show(f"{label}: likmes saglabātas VM — tabulā statuss „Traucē robots”",
                                      type="message", duration=8)
 
     return ManualApi(state, open_row, from_form, fill)
