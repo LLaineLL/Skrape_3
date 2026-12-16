@@ -132,15 +132,23 @@
   Shiny.addCustomMessageHandler("save_user", (msg) => {
     try { localStorage.setItem(USER_KEY, msg.name); } catch (e) { /* privātais režīms */ }
   });
-  document.addEventListener("keydown", (ev) => {  // Enter vārda logā = „Turpināt”
-    if (ev.key !== "Enter" || ev.target.id !== "user_name") return;
-    Shiny.setInputValue("user_name", ev.target.value);  // teksta lauks citādi vērtību nosūta ar aizturi
+  document.addEventListener("keydown", (ev) => {  // Enter vārda vai paroles laukā = „Turpināt”
+    if (ev.key !== "Enter" || !["user_name", "user_password"].includes(ev.target.id)) return;
+    ["user_name", "user_password"].forEach((id) => {  // teksta lauks citādi vērtību nosūta ar aizturi
+      const el = document.getElementById(id);
+      if (el) Shiny.setInputValue(id, el.value);
+    });
     document.getElementById("user_ok")?.click();
   });
-  Shiny.addCustomMessageHandler("name_ready", (_msg) => {  // iestatījumi ielādēti — vārdu var ievadīt
+  Shiny.addCustomMessageHandler("name_ready", (msg) => {  // savienojums ar serveri ir — laukus var aizpildīt
     document.getElementById("name_loading")?.remove();
-    ["user_name", "user_ok"].forEach((id) => document.getElementById(id)?.removeAttribute("disabled"));
-    document.getElementById("user_name")?.focus();
+    ["user_name", "user_password", "user_ok"].forEach((id) => document.getElementById(id)?.removeAttribute("disabled"));
+    const name = document.getElementById("user_name");
+    if (name && msg.name) {  // Posit vārds no pieteikšanās — jāievada tikai parole
+      name.value = msg.name;
+      name.readOnly = true;
+    }
+    (msg.name ? document.getElementById("user_password") : name)?.focus();
   });
 
   // Kreisās izvēlnes poga sarkana, kamēr VM kods atšķiras no lietotnes koda

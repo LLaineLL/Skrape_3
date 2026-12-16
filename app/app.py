@@ -19,6 +19,7 @@ from shiny import App, reactive, render, ui  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
+import auth  # noqa: E402
 import vm_locks  # noqa: E402
 from sync.vm import VMClient, VMError  # noqa: E402
 from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti, vm_code  # noqa: E402
@@ -74,25 +75,32 @@ def menu_items():
                                 class_="menu-quit"))
 
 
-def name_modal(suggestion: str = "", ready: bool = True):
+def name_modal(suggestion: str = "", start: bool = False):
     """Vārda logs. Lauks vienmēr tukšs; iepriekšējais vārds tikai piedāvāts izvēlnē (datalist).
-    ready=False — iestatījumi vēl ielādējas: lauks un poga atslēgti, līdz serveris sūta "name_ready"."""
+    start=True — logs lapas ielādē: ar paroli (ja tā prasīta); lauki atslēgti, līdz serveris sūta "name_ready"."""
     field = ui.input_text("user_name", "Tavs vārds", value="", width="100%")
     field.children[1].attrs["list"] = "user_name_list"  # lapas ielādes logā izvēlni aizpilda editor.js
     field.append(ui.tags.datalist(ui.tags.option(value=suggestion) if suggestion else None, id="user_name_list"))
     button = ui.input_action_button("user_ok", "Turpināt", class_="btn-primary",
                                     # smilšu pulkstenis, kamēr pēc vārda ielādējas saturs no VM (editor.js)
                                     **{"data-overlay": "Ielādē lietotnes saturu no VM…"})
-    loading = None
-    if not ready:
-        field.children[1].attrs["disabled"] = True
-        button.attrs["disabled"] = True
-        loading = ui.p(ui.span(class_="spinner-border spinner-border-sm me-2"), "Ielādē iestatījumus…",
+    password = loading = None
+    problem = auth.setup_problem() if start else ""
+    if start and not auth.disabled() and not problem:
+        password = ui.input_password("user_password", "Parole", value="", width="100%")
+        password.children[1].attrs["autocomplete"] = "current-password"
+    if start:
+        for tag in (field.children[1], button, *([password.children[1]] if password else [])):
+            tag.attrs["disabled"] = True
+        loading = ui.p(ui.span(class_="spinner-border spinner-border-sm me-2"), "Savienojas ar lietotni…",
                        id="name_loading", class_="status-muted small mt-2")
+    if problem:  # bez paroles iestatījuma lietotni lietot nevar
+        loading, button = ui.div(problem, class_="error-box mt-2"), None
     return ui.modal(
         ui.p("Vārds ir redzams otram lietotājam, kamēr tu labo skriptu vai sarakstu, un tiek ierakstīts "
              "izmaiņu vēsturē (commit autors)."),
         field,
+        password,
         loading,
         ui.output_ui("name_error"),
         title="Ievadi savu vārdu", easy_close=False, footer=button)
@@ -102,28 +110,39 @@ app_ui = ui.page_fluid(
     head,
     ui.div(ui.h4("Banku likmes", class_="m-0"), ui.output_ui("user_badge"), class_="app-topbar"),
     ui.navset_pill_list(*menu_items(), id="nav", widths=(2, 10), well=False),
-    # Vārda logs jau lapas HTML: redzams uzreiz, nevis tikai pēc cilņu datu ielādes no VM.
-    # Serveris to aizver (Posit vārds) vai ieslēdz lauku (name_ready), kad iestatījumi ielādēti.
-    ui.div(name_modal(ready=False), id="shiny-modal-wrapper", class_="name-start"),
+    # Vārda (un paroles) logs jau lapas HTML: redzams uzreiz. Serveris to aizver (Posit vārds bez paroles)
+    # vai ieslēdz laukus (name_ready); cilnes ar VM un MI darbojas tikai pēc pareizas paroles.
+    ui.div(name_modal(start=True), id="shiny-modal-wrapper", class_="name-start"),
     title="Banku likmes",
     lang="lv",
 )
 
 
 def server(input, output, session):
-    user = reactive.Value((session.user or "").strip())  # Posit Connect nodod pieteikušos lietotāju
+    posit_user = (session.user or "").strip()  # Posit Connect nodod pieteikušos lietotāju
+    user = reactive.Value("")
     ctx = Ctx(vm=VM, vm_error=VM_ERROR, user=user.get, refresh=reactive.Value(0))
+    started = reactive.Value(False)  # parole pārbaudīta, cilnes (VM un MI) darbojas
 
-    @reactive.effect(priority=100)  # pirms cilņu datiem: vārdu var ievadīt, kamēr cilnes vēl ielādējas
-    async def _start():
-        """Vārda logs ir lapā jau no sākuma; šeit ielādē iestatījumus un atļauj ievadīt vārdu."""
-        with reactive.isolate():
-            known = bool(user())
-        if known:  # Posit vārds no pieteikšanās — logs nav vajadzīgs
-            ui.modal_remove()
+    def start_work(name: str) -> None:
+        """Pēc pareizas paroles: VM koda versija un cilņu serveri. Līdz tam serverī nav nekā, kas sazinās
+        ar VM vai MI, tāpēc svešinieks bez paroles neko nevar palaist."""
+        user.set(name)
+        started.set(True)
         vm_code.check(ctx)
-        if not known:
-            await session.send_custom_message("name_ready", {})
+        for _, module, tab_id in TABS:
+            module.tab_server(tab_id, ctx=ctx)
+
+    @reactive.effect(priority=100)
+    async def _start():
+        """Vārda logs ir lapā jau no sākuma; šeit atļauj ievadīt vārdu (un paroli)."""
+        if auth.setup_problem():
+            return  # logā redzams, kāpēc lietotni nevar lietot
+        if posit_user and auth.disabled():  # Posit vārds no pieteikšanās, parole nav prasīta — logs nav vajadzīgs
+            ui.modal_remove()
+            start_work(posit_user)
+            return
+        await session.send_custom_message("name_ready", {"name": posit_user})
 
     @reactive.effect
     def _seen_tab():  # cilnes, kuras lietotājs ir atvēris (sk. Ctx.opened)
@@ -151,6 +170,8 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.notice_update)
     async def _notice_update():
+        if not started():
+            return
         try:
             vm_code.update(ctx)
         finally:  # smilšu pulkstenis jāaizver arī kļūdas gadījumā
@@ -165,29 +186,40 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.change_user)
     def _change_name():
+        if not started() or posit_user:
+            return
         error_text.set("")
         ui.modal_show(name_modal(user()))
 
     @reactive.effect
     @reactive.event(input.user_ok)
     async def _name():
-        name = " ".join((input.user_name() or "").split())
+        name = posit_user or " ".join((input.user_name() or "").split())
         if not name or len(name) > MAX_NAME:
             error_text.set(f"Ievadi vārdu (1–{MAX_NAME} zīmes)")
             return
+        if not started():
+            problem = auth.check(input.user_password() if not auth.disabled() else "")
+            if problem:
+                error_text.set(problem)
+                ui.update_text("user_password", value="")
+                return
         error_text.set("")
-        if user() and name != user():
-            release_all(ctx)  # atzīmes ar veco vārdu; labojot tās tiek ieņemtas no jauna ar jauno
-        user.set(name)
         ui.modal_remove()
-        await session.send_custom_message("save_user", {"name": name})  # nākamreiz piedāvāts izvēlnē
+        if not started():
+            start_work(name)
+        elif name != user():
+            release_all(ctx)  # atzīmes ar veco vārdu; labojot tās tiek ieņemtas no jauna ar jauno
+            user.set(name)
+        if not posit_user:
+            await session.send_custom_message("save_user", {"name": name})  # nākamreiz piedāvāts izvēlnē
 
     @render.ui
     def user_badge():
         name = user()
         if not name:
             return None
-        change = (None if session.user else  # Posit vārds nāk no pieteikšanās — to nemaina
+        change = (None if posit_user else  # Posit vārds nāk no pieteikšanās — to nemaina
                   ui.input_action_link("change_user", "Mainīt", class_="ms-2 small"))
         return ui.div("Lietotni tagad lieto: ", ui.strong(name), change, class_="user-badge")
 
@@ -202,7 +234,7 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.back_pressed)  # pārlūka „Atpakaļ” (editor.js)
     async def _ask_back():
-        if not user():  # vārda logs vēl atvērts — to neaizstāj; „Atpakaļ” atkal tiek aizturēts
+        if not started():  # vārda logs vēl atvērts — to neaizstāj; „Atpakaļ” atkal tiek aizturēts
             await session.send_custom_message("back_trap", {})
             return
         quit_back.set(True)
@@ -227,8 +259,6 @@ def server(input, output, session):
         await session.send_custom_message("app_quit", {"back": quit_back()})
         await session.close()  # on_ended noņem bloķēšanas atzīmes
 
-    for _, module, tab_id in TABS:
-        module.tab_server(tab_id, ctx=ctx)
     # Aizverot lapu, šīs sesijas bloķēšanas atzīmes tiek noņemtas (citādi tās beidzas pēc 60 min)
     session.on_ended(lambda: release_all(ctx))
 
