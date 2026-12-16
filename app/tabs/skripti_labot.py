@@ -18,6 +18,7 @@ import script_test
 import vm_data
 import vm_files
 import vm_git
+from runner.manual import MANUAL_FILE, manual_csv
 from scrapers.base import load_banks
 from scrapers.models import PRODUCTS, SEGMENTS
 from sync.vm import VMError
@@ -52,7 +53,31 @@ RUN_HINT = ("Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzam
             "(visām rindām, kas izmanto šo skriptu; Excel fails netiek veidots).")
 
 
-def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
+def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manual: bool = False):
+    """Logs „Jauna banka ar jaunu skriptu”; manual — „Pievienot likmes manuāli” (tie paši lauki, citas pogas)."""
+    if manual:
+        notes = [ui.p("Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”). „Ievadīt manuāli” — likmes "
+                      "ieraksti pats; „Ievadīt ar MI” — iedod MI asistentam likmju tabulas ekrānšāviņu, un tas "
+                      "aizpildīs likmes; „Ar MI testēt vietni” — MI pārbauda, vai lapa atveras bez robotu pārbaudes, "
+                      "un, ja atveras, piedāvā uzrakstīt skriptu. Uz VM likmes kopā ar jauno banku saraksta rindu "
+                      "nonāks tikai pēc tavas apskates un apstiprināšanas; rinda tabulā būs ar statusu „Traucē robots”.",
+                      class_="status-muted")]
+        footer = [ui.modal_button("Atcelt"),
+                  ui.input_action_button("man_manual", "Ievadīt manuāli", class_="btn-outline-primary"),
+                  ui.input_action_button("man_ai", "Ievadīt ar MI", class_="btn-primary"),
+                  ui.input_action_button("man_site", "Ar MI testēt vietni", class_="btn-outline-primary")]
+        title = "Pievienot likmes manuāli"
+    else:
+        notes = [ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
+                      "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
+                      "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
+                 ui.p("Ja bankai der esošs skripts (piem., tas pats skripts uzņēmumu lapai), jauns skripts nav "
+                      "vajadzīgs: tabulas rindā spied „Mainīt atrašanās vietu” un „Saglabāt kā jaunu rindu”.",
+                      class_="status-muted")]
+        footer = [ui.modal_button("Atcelt"),
+                  ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
+                  ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary")]
+        title = "Jauna banka ar jaunu skriptu"
     return ui.modal(
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
         ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS)),
@@ -65,17 +90,9 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = ""):
                            choices=sheet_choices, multiple=True, width="100%",
                            options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
         ui.p(f"Rezultātu tabulu sarakstu neizdevās nolasīt: {sheets_error}", class_="status-error") if sheets_error else None,
-        ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
-             "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
-             "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
-        ui.p("Ja bankai der esošs skripts (piem., tas pats skripts uzņēmumu lapai), jauns skripts nav "
-             "vajadzīgs: izvēlies līdzīgu rindu tabulā un logā „Labot” spied „Saglabāt kā jaunu rindu”.",
-             class_="status-muted"),
-        title="Jauna banka ar jaunu skriptu",
-        footer=ui.div(ui.modal_button("Atcelt"),
-                      ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
-                      ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary"),
-                      class_="d-flex gap-2"),
+        *notes,
+        title=title,
+        footer=ui.div(*footer, class_="d-flex gap-2 flex-wrap"),
     )
 
 
@@ -138,14 +155,22 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     def open_existing(rel: str, start_text: str | None = None) -> None:
         busy_error()
         lock_all([rel])
+        name = rel.removeprefix("scrapers/")[:-3]
         try:
-            text, checksum = vm_files.read_file(ctx.vm, rel)
             banks, df = read_banks()
+            try:
+                text, checksum = vm_files.read_file(ctx.vm, rel)
+            except FileNotFoundError:
+                # Rinda ar manuāli ievadītām likmēm, kurai skripta vēl nav — skriptu var uzrakstīt tagad
+                if script_edit.test_rows(df, name).empty:
+                    raise
+                text, checksum = "", None
+                start_text = script_edit.NEW_SCRIPT_TEXT if start_text is None else start_text
         except Exception:
             release(ctx, rel)
             raise
         current.set(rel)
-        start({"rel": rel, "name": rel.removeprefix("scrapers/")[:-3], "base": checksum, "original": text,
+        start({"rel": rel, "name": name, "base": checksum, "original": text,
                "banks_df": df, "banks": banks, "new_row": False, "locks": [rel],
                "start": text if start_text is None else start_text})
 
@@ -367,9 +392,17 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if problems:
             ui.notification_show(f"Nevar nosūtīt: {problems}", type="error", duration=12)
             return
+        manual = call(vm_files.read_manual, ctx.vm)
+        if manual is None:
+            return
         files = {ed["rel"]: (text, ed["base"])}
         if ed["new_row"]:
             files[BANKS] = (script_edit.banks_text(ed["banks_df"]), ed["banks"][1])
+        # Skripts atkal strādā: tā rindām likmes vairs neievada manuāli (statuss mainīsies pēc skrāpēšanas VM)
+        robot_keys = [k for k in manual[0] if k[4] == ed["name"]]
+        if robot_keys:
+            files[MANUAL_FILE] = (manual_csv({k: v for k, v in manual[0].items() if k not in robot_keys}), manual[1])
+            message += f"; {len(robot_keys)} rind{'a' if len(robot_keys) == 1 else 'as'} vairs netiek ievadītas manuāli"
         try:
             result = vm_files.save_files(ctx.vm, files, ctx.user(), f"{ed['name']}.py: {message}")
         except ConflictError as e:  # lietotājs redz abas versijas

@@ -15,6 +15,7 @@ HOME_COUNTRY = "LV"
 
 STATUS_OK = "izdevās"
 STATUS_ERROR = "kļūda"
+STATUS_ROBOT = "Traucē robots"  # bankas lapā robotu pārbaude — likmes ievada cilvēks (runner/manual.py)
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ class EntryResult:
     bank_name: str
     rates: list[Rate] = field(default_factory=list)
     error: str | None = None
+    manual: bool = False            # likmes ievadītas manuāli (skripts netika palaists)
 
     @property
     def ok(self) -> bool:
@@ -61,4 +63,6 @@ class EntryResult:
 
     @property
     def status(self) -> str:
+        if self.manual:
+            return STATUS_ROBOT
         return STATUS_OK if self.ok else STATUS_ERROR

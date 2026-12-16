@@ -52,7 +52,7 @@ def show_backup(result: BackupResult | None) -> None:
 
 
 def status_class(status: str) -> str:
-    return {"izdevās": "status-ok", "kļūda": "status-error"}.get(status, "status-muted")
+    return {"izdevās": "status-ok", "kļūda": "status-error", "Traucē robots": "status-robot"}.get(status, "status-muted")
 
 
 def acquire(ctx: Ctx, obj: str) -> str:

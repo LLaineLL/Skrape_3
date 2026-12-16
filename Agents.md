@@ -92,6 +92,12 @@ Izkārtojums: augšā viena tabula pa visu platumu (bez virsraksta); katrā rind
   - „Izveidot ar MI” — tiek izveidots tas pats tukšais skripts, un loga informācija automātiski tiek nosūtīta MI čatam ar lūgumu uzrakstīt un notestēt skriptu.
   Veidne `scrapers/_veidne.py` (ar `PRODUCT`, `PAVEIDS`, `fetch`, `parse`) redaktorā netiek ievietota; to MI saņem kā skripta uzbūves paraugu. Pēc veiksmīga testa un apstiprinājuma uz VM tiek nosūtīts skripts un jaunā `banks.csv` rinda vienā commit. Pēc nosūtīšanas (arī labotam skriptam) atveras logs „Skripts nosūtīts uz VM” ar pogām „Palaist VM” un „Vēlāk” (poga „Palaist VM” paliek redzama arī skripta daļā); palaišanas laikā atsevišķā logā redzams, ka skrāpēšana notiek, un beigās tajā pašā logā — katras rindas statuss un kļūdas teksts, kas palaiž skrāpēšanu VM visām šī skripta rindām (Excel netiek veidots); kad tā beidzas, lietotājs redz katras rindas statusu, un tabula tiek atjaunota.
 - Koda redaktors ir JavaScript komponents (piemēram, CodeMirror), kas iegults Shiny lapā bez ārējiem pakalpojumiem. Pirms testa lietotne pārbauda Python sintaksi un parāda kļūdas rindu.
+- **Likmes manuāli (traucē robots):** dažu banku lapās ir robotu pārbaude („Vai esi robots?”), tāpēc skripts likmes iegūt nevar. Poga „+ Pievienot likmes manuāli” (blakus „+ Jauna banka ar jaunu skriptu”) atver logu ar tiem pašiem laukiem kā jaunai bankai un pogām „Atcelt”, „Ievadīt manuāli”, „Ievadīt ar MI”, „Ar MI testēt vietni”. Esošai rindai to pašu atver poga „Ievadīt likmes manuāli” logā „Rinda un rezultātu tabulas” un (manuālām rindām) tabulas rindas poga „Ievadīt likmes”.
+  - Zem tabulas skripta vietā atveras „Likmes manuāli”: saite uz bankas lapu, paveids (nosaukums rezultātu tabulā), noguldījumiem — lauks katram rindas rezultātu tabulu termiņam (ja rinda nav nevienā noguldījumu tabulā — 1, 3, 6, 9, 12, 18, 24, 36, 48, 60 mēn.) un minimālā summa, krājkontiem — viena likme; laukos — iepriekš ievadītās vai pēdējās noskrāpētās likmes. Zem laukiem — apskate (tās pašas pārbaudes kā skripta rezultātam, `DATU_FORMATS.md`), komentārs un pogas „Apstiprināt un nosūtīt uz VM”, „Atcelt”. MI čats paliek blakus.
+  - „Ievadīt ar MI”: čatā uzreiz redzama saite un lūgums iedot likmju tabulas ekrānšāviņu (čata poga „+” vai Ctrl+V; der arī nokopēts teksts). MI nolasa likmes un ar rīku `set_manual_rates` aizpilda laukus; uz VM tās nosūta tikai lietotājs pēc apskates. Ieviešanā Open WebUI modelim jāatbalsta attēli.
+  - „Ar MI testēt vietni” (tabulā — rindām bez skripta): MI atver lapu (`fetch_page` atpazīst robotu pārbaudi) un pasaka, vai tā atveras bez robotu pārbaudes; ja atveras — piedāvā uzrakstīt skriptu (parastā ceļā: tests, apstiprinājums), citādi lūdz ekrānšāviņu.
+  - Nosūtot: viens commit VM ar `config/manualas_likmes.csv` (jaunai bankai — arī banku saraksta rinda; skripta faila VM vēl var nebūt, nosaukums `<banka>_<produkts>`), rezerves kopija, un VM šai rindai palaiž skrāpēšanu, kas ieraksta likmes vēsturē. Rinda tabulā ir ar statusu **„Traucē robots”** (dzeltens). Ja VM nav jaunākā VM koda versija, nosūtīšana tiek atteikta.
+  - Kad rindas skripts atkal izdodas (tests + „Apstiprināt un nosūtīt uz VM”), tā paša commit laikā rindas likmes tiek izņemtas no `manualas_likmes.csv`, un pēc skrāpēšanas VM rinda ir parasta.
 
 ## Divi lietotāji
 Programmu lieto divi cilvēki, tāpēc viens skripts nedrīkst tikt labots vienlaikus:
@@ -144,6 +150,10 @@ Galvenā kopija ir VM; to labo Shiny lietotnes cilnē „Veikt izmaiņas skripto
 - `skripts` — skrāpēšanas skripta nosaukums bez `.py` mapē `scrapers/` (piemēram, `citadele_krajkonts`);
 - `lapas` — rezultātu tabulas (Excel lapas), kurās iekļaut rindas likmes, atdalītas ar semikolu (piem., `Latvija majsaimn. term:2;Baltija majsaimn`; `:N` — rindas vieta šajā lapā, ko iestata pogas ▲/▼; bez tā rinda ir aiz sakārtotajām, pēc bankas nosaukuma); tukšs — rinda Excel failā netiek iekļauta (likmes paliek vēsturē). Lapām jābūt `excel_lapas.csv` sarakstā un tā paša veida kā rindas produkts. Lietotājs tās izvēlas logā „Rinda un rezultātu tabulas”. Vecā formāta kolonnu `baltija` (un vecos noteikumus) `runner/db.py` automātiski pārveido par `lapas`;
 - `nosaukums` — produkta nosaukums rezultātu tabulā (krājkontu lapās kolonna `Nosaukums`, vēsturē lauks `nosaukums`); neobligāts, ≤ 100 zīmes; tukšs — skripta `PAVEIDS`. Tas ļauj mainīt redzamo nosaukumu, nemainot skriptu (skripts pēc `PAVEIDS` var meklēt sadaļu bankas lapā). Statusa atslēgā tas neietilpst. Iepriekšējā formāta `banks.csv` bez šīs kolonnas tiek pieņemts (kolonna tukša), un `runner/db.py` to pievieno datubāzes tabulai.
+
+### Manuāli ievadītās likmes
+`config/manualas_likmes.csv` (Git vēsture un rezerves kopija; to raksta Posit lietotne, `runner/manual.py`): kolonnas `regcode,url,segments,produkts,skripts` (rindas atslēga, tāpat kā statusam), `paveids`, `termins_men` (krājkontam tukšs), `likme`, `min_summa`, `ievadits` (`GGGG-MM-DD HH:MM`), `ievadija`; viena rinda katrai likmei. Banku saraksta rinda ir „manuāla”, ja šajā failā ir tās likmes: VM tās skriptu nepalaiž, bet ņem likmes no faila, statuss **„Traucē robots”**. Mainot rindu („Mainīt atrašanās vietu”), tās likmes seko rindai; dzēšot — tiek dzēstas.
+**Visu banku skrāpēšanā (cron, „Palaist visas bankas”) likmēm jābūt ievadītām pēc iepriekšējās visu banku skrāpēšanas** (tās laiks — VM failā `data/pedeja_visu_banku_skrapesana.txt`); citādi rindai ir kļūda („ievadi likmes no jauna”), Excel netiek veidots, un e-pastā ir atgādinājums ievadīt likmes un palaist visas bankas vēlreiz. Vienas rindas skrāpēšanā šī pārbaude nenotiek.
 
 Viena rinda = viena saite + viens produkts + viens skripts. Viena banka var būt vairākās rindās (dažādi produkti vai segmenti); viens skripts var tikt izmantots vairākās rindās (piemēram, tas pats noguldījumu skripts mājsaimniecību un uzņēmumu lapai).
 
@@ -269,7 +279,7 @@ app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py,
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
 ```
-VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/likmes.db` (banku saraksts + statuss, Excel lapas, bloķēšanas atzīmes), `data/vesture/`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
+VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/likmes.db` (banku saraksts + statuss, Excel lapas, bloķēšanas atzīmes), `data/vesture/`, `data/pedeja_visu_banku_skrapesana.txt`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
 
 # 4. Funkcijas
 
@@ -303,7 +313,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 
 **MI čats un skriptu labošana**
 20. Lietotnē ir MI čats; no kļūdu saraksta ar pogu „Labot ar MI” čats saņem banku, kļūdas tekstu un skriptu.
-21. MI pieejami rīki vismaz: banku saraksta nolasīšana, VM kļūdu nolasīšana, bankas lapas HTML iegūšana (tiešsaistē, saīsināts), skripta nolasīšana, labota skripta sagatavošana, skripta testēšana. Analītikā (tikai lasīšana, tikai Excel faili): `results_overview`, `show_table`, `chart_history`, `chart_banks`, `chart_terms`.
+21. MI pieejami rīki vismaz: banku saraksta nolasīšana, VM kļūdu nolasīšana, bankas lapas HTML iegūšana (tiešsaistē, saīsināts), skripta nolasīšana, labota skripta sagatavošana, skripta testēšana, manuālo likmju lauku aizpildīšana no ekrānšāviņa (`set_manual_rates`). Analītikā (tikai lasīšana, tikai Excel faili): `results_overview`, `show_table`, `chart_history`, `chart_banks`, `chart_terms`.
 22. Labotais skripts un tā testa rezultāts tiek parādīts lietotājam (koda izmaiņas + noskrāpētās likmes); uz VM to nosūta tikai pēc veiksmīga testa un lietotāja apstiprinājuma.
 23. Pirms nosūtīšanas VM tiek izveidota rezerves kopija; commit aprakstā ir banka un īss izmaiņu apraksts; jebkuru labojumu var atsaukt no saskarnes.
 24. MI pakalpojumu (Claude / Open WebUI) maina tikai ar vides mainīgajiem, bez koda izmaiņām.
@@ -313,6 +323,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 27. Lietotājs redz visu banku skriptu sarakstu ar statusu, var apskatīt skripta saturu koda redaktorā un redzēt tā izmaiņu vēsturi ar divu versiju salīdzinājumu un atjaunošanu, kā arī dzēst skriptu kopā ar tā `banks.csv` rindām (ar commit un rezerves kopiju).
 28. Lietotājs var labot skriptu ar roku koda redaktorā; labojums tiek nosūtīts uz VM tikai pēc sintakses pārbaudes, veiksmīga testa Posit vidē un apstiprinājuma.
 29. Lietotājs var izveidot jaunu skriptu no veidnes (ar roku vai ar MI) un kopā ar to pievienot `banks.csv` rindu.
+31. Bankām, kuru lapā traucē robotu pārbaude, lietotājs var ievadīt likmes manuāli (ar roku vai MI nolasa no ekrānšāviņa), apskatīt un nosūtīt uz VM; rinda ir ar statusu „Traucē robots” (dzeltens), VM tās skriptu nepalaiž, Excel bez svaigi ievadītām likmēm netiek veidots; kad skripts atkal izdodas, rinda kļūst parasta (sk. „Likmes manuāli”).
 
 **MCP serveris (vēlāk, neobligāti)**
 25. MCP serveris ar **tikai lasīšanas** rīkiem (jaunākās likmes, likmju vēsture un izmaiņas, banku saraksts, pēdējā palaidiena statuss), ko var pieslēgt Open WebUI (ieviešanā) vai Claude (izstrādē). Izmanto tās pašas funkcijas no `app/tools.py`. Rakstīšanas rīki caur MCP netiek piedāvāti.

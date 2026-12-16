@@ -24,7 +24,8 @@ def summary_text(results: list[EntryResult]) -> str:
     ok = [r for r in results if r.ok]
     failed = [r for r in results if not r.ok]
     lines = [f"Izdevās: {len(ok)} no {len(results)}"]
-    lines += [f"  ✓ {r.bank_name} — {r.entry.product}, {r.entry.segment} ({len(r.rates)} likmes)" for r in ok]
+    lines += [f"  ✓ {r.bank_name} — {r.entry.product}, {r.entry.segment} ({len(r.rates)} likmes"
+              + (", ievadītas manuāli — traucē robots)" if r.manual else ")") for r in ok]
     if failed:
         lines.append(f"Neizdevās: {len(failed)}")
         lines += [f"  ✗ {r.bank_name} — {r.entry.product}, {r.entry.segment}: {r.error}" for r in failed]
@@ -53,6 +54,9 @@ def body_text(results: list[EntryResult], started: datetime, excel_name: str | N
     elif any(not r.ok for r in results):
         parts.append("Excel fails netika izveidots, jo ne visām bankām izdevās. "
                      "Lietotnē pieejams pēdējais veiksmīgais fails; kļūdas var labot sadaļā „Darbības ar skriptiem”.")
+    if any(r.manual and not r.ok for r in results):  # atgādinājums: likmes jāievada cilvēkam
+        parts += ["", "Bankām, kuru lapā traucē robotu pārbaude, likmes jāievada manuāli lietotnē: "
+                      "„Veikt izmaiņas skriptos” → rindas poga „Ievadīt likmes”. Pēc tam palaid visas bankas vēlreiz."]
     if warnings:
         parts += ["", "Brīdinājumi:", *(f"  ! {w}" for w in warnings)]
     return "\n".join(parts)

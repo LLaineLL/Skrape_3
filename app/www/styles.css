@@ -1,6 +1,10 @@
 /* Lietotnes papildu stils (pārējo nodrošina Bootstrap) */
 .status-ok { color: #1e7b34; font-weight: 600; }
 .status-error { color: #b42318; font-weight: 600; }
+.status-robot { color: #8a6100; font-weight: 600; }
+/* Manuālā likmju ievade: termiņu lauki režģī */
+.manual-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0 .6rem; }
+.manual-grid .form-group, .manual-grid .shiny-input-container { width: 100% !important; }
 .status-muted { color: #6c757d; }
 
 .error-box {

@@ -22,6 +22,7 @@ from scrapers.models import BankEntry, EntryResult
 from . import db
 from .export import build_excel
 from .history import rates_frame, save_run
+from .manual import Groups, entry_key, last_full_run, manual_result, read_manual, save_full_run
 from .notify import notify, summary_text
 from .registry import Registry
 from .sheets import SheetDef, parse_lapas
@@ -45,12 +46,25 @@ def setup_logging(logs_dir: Path) -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)  # katrs pieprasījums žurnālā nav vajadzīgs
 
 
-def scrape_all(entries: list[BankEntry], registry: Registry) -> list[EntryResult]:
-    """Skrāpē katru rindu; vienas bankas kļūda neaptur pārējās."""
+def scrape_all(entries: list[BankEntry], registry: Registry, manual: Groups | None = None,
+               since: datetime | None = None) -> list[EntryResult]:
+    """Skrāpē katru rindu; vienas bankas kļūda neaptur pārējās.
+
+    manual — manuāli ievadītās likmes: šīm rindām skripts netiek palaists (statuss „Traucē robots”).
+    """
     results = []
+    manual = manual or {}
     with make_session() as session:
         for entry in entries:
             result = EntryResult(entry, registry.bank_name(entry))
+            lines = manual.get(entry_key(entry))
+            if lines:
+                result.manual = True
+                result.rates, result.error = manual_result(entry, lines, since)
+                log.info("Traucē robots: %s %s (%s) — %s", result.bank_name, entry.product, entry.segment,
+                         result.error or f"{len(result.rates)} manuāli ievadītas likmes")
+                results.append(result)
+                continue
             try:
                 result.rates = scrape_entry(entry, session)
                 log.info("Izdevās: %s %s (%s) — %d likmes", result.bank_name, entry.product,
@@ -94,7 +108,16 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
         log.error("Neviena banku saraksta rinda neatbilst filtram")
         return 2
 
-    results = scrape_all(entries, Registry(base / "data" / "registry_cache.json"))
+    try:
+        manual = read_manual(base)
+    except ValueError as e:  # bojāts fails — manuālās rindas tad būs ar kļūdu (skripts tām nestrādā)
+        log.error("%s", e)
+        manual = {}
+    # Visu banku skrāpēšanā manuālajām likmēm jābūt ievadītām pēc iepriekšējās visu banku skrāpēšanas
+    since = last_full_run(base) if full_run else None
+    results = scrape_all(entries, Registry(base / "data" / "registry_cache.json"), manual, since)
+    if full_run:
+        save_full_run(base, started)
     conn = db.connect(base)
     db.update_status(conn, results, started)
     conn.close()

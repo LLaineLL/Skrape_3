@@ -12,15 +12,18 @@ from shiny.types import SilentException
 
 import bank_rows
 import excel_grid
+import manual_rates
 import script_edit
 import vm_data
 import vm_files
 import vm_git
 import vm_locks
-from . import rinda, skripti_labot, skripti_mi
+from scrapers.models import STATUS_ROBOT
+from . import manuali, rinda, skripti_labot, skripti_mi
 from .common import Ctx, call, locked_call, need_vm, show_backup
 
 STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: zaļš / sarkans
+                 STATUS_ROBOT: "#fff3cd",                     # dzeltens — likmes ievada manuāli
                  bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
 SCRIPT_TAB = "Skripts"
 SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skriptu zem tabulas
@@ -49,13 +52,17 @@ def tab_ui():
     )
     toolbar = ui.div(
         ui.input_action_button("new_script", "+ Jauna banka ar jaunu skriptu", class_="btn-outline-primary btn-sm"),
+        ui.input_action_button("new_manual", "+ Pievienot likmes manuāli", class_="btn-outline-warning btn-sm",
+                               title="Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
         ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
     # Augšā tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel), zem tās blakus rinda/skripts un MI logs
     table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
                          ui.output_ui("sheets_note"), ui.div(ui.output_ui("rows"), class_="excel-grid"))
-    # Skripts un MI čats — paslēpti, līdz lietotājs atver skriptu (rindas poga „Apskatīt/labot skriptu” vai jauns skripts)
-    return ui.div(table_card, ui.div(ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]),
+    # Skripts (vai manuālā likmju ievade) un MI čats — paslēpti, līdz lietotājs atver skriptu
+    # (rindas poga „Apskatīt/labot skriptu”, jauns skripts) vai sāk ievadīt likmes manuāli
+    left = ui.div(ui.output_ui("manual_panel"), ui.div(viewer, id=module.resolve_id("viewer_box")))
+    return ui.div(table_card, ui.div(ui.layout_columns(left, skripti_mi.chat_card(), col_widths=[7, 5]),
                                      id=module.resolve_id("script_area"), style="display: none"))
 
 
@@ -86,8 +93,10 @@ def tab_server(input, output, session, ctx: Ctx):
         except (ValueError, OSError, vm_files.VMError) as e:  # VM kļūda — paziņojums, nevis pelēks ekrāns
             sheets_error = str(e)
         locks = call(vm_locks.list_locks, ctx.vm) or {}  # kurš pašlaik ko labo
+        manual = call(vm_files.read_manual, ctx.vm)  # rindas, kuru likmes ievada manuāli (traucē robots)
         return {"table": found[0], "checksum": found[1], "scripts": names, "sheets": sheets,
-                "sheets_error": sheets_error, "latest": bank_rows.latest_rates(rates), "locks": locks}
+                "sheets_error": sheets_error, "latest": bank_rows.latest_rates(rates), "locks": locks,
+                "manual": manual[0] if manual else {}, "manual_checksum": manual[1] if manual else None}
 
     # Cilnes (lapas) un sarkanās cilnes; pārzīmē tikai tad, ja tās mainās, lai izvēle nepazūd
     tab_state = reactive.Value(None)
@@ -133,9 +142,11 @@ def tab_server(input, output, session, ctx: Ctx):
                         class_="status-error small")
         return None
 
-    row_api = rinda.row_server(input, ctx, overview)
+    manual_api = manuali.manual_server(input, ctx, overview, editing)
+    row_api = rinda.row_server(input, ctx, overview, manual_api.open_row)
 
-    def action_buttons(n: int, idx: int | None, script: str, movable: bool):
+    def action_buttons(n: int, idx: int | None, script: str, movable: bool, robot: bool = False,
+                       has_script: bool = True):
         """Rindas pogas; nospiežot lietotnei tiek nosūtīts „darbība:rindas nr. tabulā”."""
         def button(action: str, label: str, cls: str, title: str = "", overlay: str = ""):
             js = f"Shiny.setInputValue({json.dumps(action_id)}, {json.dumps(f'{action}:{n}')}, {{priority: 'event'}})"
@@ -151,7 +162,13 @@ def tab_server(input, output, session, ctx: Ctx):
                  [] if script.endswith("_common") else  # palīgfailu dzēš tikai no skripta daļas (pārbauda importus)
                  [button("add", "Pievienot rindu", "btn-outline-primary"),
                   button("delete_script", "Dzēst skriptu", "btn-outline-danger")])
-        return ui.div(*parts, button("script", SCRIPT_BUTTON, "btn-outline-secondary"), class_="d-flex gap-1")
+        if robot:  # bankas lapā traucē robotu pārbaude — likmes ievada manuāli
+            parts.append(button("manual", "Ievadīt likmes", "btn-outline-warning",
+                                "Ievadīt šīs rindas likmes manuāli (bankas lapā traucē robotu pārbaude)"))
+        last = (button("script", SCRIPT_BUTTON, "btn-outline-secondary") if has_script else
+                button("mi_site", "Ar MI testēt vietni", "btn-outline-secondary",
+                       "MI pārbauda, vai lapa atveras bez robotu pārbaudes; ja atveras — piedāvā uzrakstīt skriptu"))
+        return ui.div(*parts, last, class_="d-flex gap-1")
 
     @reactive.effect
     @reactive.event(input.row_action)
@@ -169,6 +186,11 @@ def tab_server(input, output, session, ctx: Ctx):
             row_api.move(idx, input.sheet_tab(), -1 if action == "up" else 1)
         elif action == "delete_script" and idx is None:
             ask_delete_script(f"scrapers/{script}.py")
+        elif action == "manual" and idx is not None:
+            manual_api.open_row(idx)
+        elif action == "mi_site" and idx is not None:
+            if manual_api.open_row(idx):
+                site_test()
         elif action == "script":
             rel = f"scrapers/{script}.py"
             if editing() is not None and editing()["rel"] != rel:
@@ -181,8 +203,11 @@ def tab_server(input, output, session, ctx: Ctx):
 
     @reactive.effect
     async def _show_script_area():
+        manual = manual_api.state() is not None
         await session.send_custom_message("show_area", {"id": module.resolve_id("script_area"),
-                                                        "show": bool(current() or editing())})
+                                                        "show": bool(current() or editing() or manual)})
+        # Manuālās ievades laikā skripta daļa paslēpta (MI čats paliek redzams)
+        await session.send_custom_message("show_area", {"id": module.resolve_id("viewer_box"), "show": not manual})
 
     @reactive.effect
     @reactive.event(input.close_script)
@@ -236,7 +261,12 @@ def tab_server(input, output, session, ctx: Ctx):
         df, refs = found
         movable = input.sheet_tab() != bank_rows.NO_EXCEL_TAB  # secība ir tikai rezultātu tabulās
         # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina)
-        actions = [action_buttons(n, idx, script, movable) for n, (idx, script) in enumerate(refs)]
+        data = overview()
+        table, robot = data["table"], set(data["manual"])
+        actions = [action_buttons(n, idx, script, movable,
+                                  robot=idx is not None and manual_rates.row_key(table.loc[idx]) in robot,
+                                  has_script=idx is None or script in data["scripts"])
+                   for n, (idx, script) in enumerate(refs)]
         # Virsraksti virs kolonnām: pa kreisi darbības ar skriptu, pa labi tas, ko skripts ir ieguvis
         right = RESULT_GROUP if movable else NO_EXCEL_GROUP
         groups = [(SCRIPT_GROUP, len(bank_rows.TAIL)), (right, len(df.columns) - len(bank_rows.TAIL))]
@@ -286,7 +316,7 @@ def tab_server(input, output, session, ctx: Ctx):
                     class_="status-muted")
 
     api = skripti_labot.edit_server(input, session, ctx, current, editing, editor_id)
-    skripti_mi.chat_server(input, session, ctx, api, current, editing)
+    site_test = skripti_mi.chat_server(input, session, ctx, api, current, editing, manual_api)
 
     @render.data_frame
     def history():

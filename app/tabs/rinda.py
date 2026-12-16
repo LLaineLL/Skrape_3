@@ -14,9 +14,11 @@ from shiny import reactive, render, ui
 from shiny.types import SilentException
 
 import bank_rows
+import manual_rates
 import vm_data
 import vm_files
 from runner.export import split_sheets
+from runner.manual import MANUAL_FILE, manual_csv
 from runner.sheets import INFO_TITLE
 from scrapers.base import BANKS_COLUMNS, load_banks
 from scrapers.models import PRODUCTS, SEGMENTS
@@ -47,7 +49,8 @@ def row_modal():
         footer=ui.input_action_button("row_close", "Aizvērt", class_="btn-outline-secondary"))
 
 
-def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
+def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int], bool]) -> RowApi:
+    """manual_open — atver rindas likmju manuālo ievadi (manuali.py)."""
     reset = reactive.Value(0)      # „Atcelt izmaiņas” / loga atvēršana — formu zīmē no jauna
     running = reactive.Value(False)
     started = [0.0]                      # palaišanas laiks (time.monotonic)
@@ -178,6 +181,9 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
                    ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
                    class_="d-flex gap-2 flex-wrap"),
             ui.div(ui.input_action_button("row_run", "Skrāpēt skriptu VM", class_="btn-outline-secondary btn-sm"),
+                   ui.input_action_button("row_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning btn-sm",
+                                          title="Ja bankas lapā traucē robotu pārbaude: VM šīs rindas skriptu "
+                                                "nepalaidīs, un likmes ievadīsi tu (statuss „Traucē robots”)"),
                    ui.input_action_button("row_delete", "Dzēst rindu", class_="btn-outline-danger btn-sm"),
                    class_="d-flex gap-2 mt-2") if row is not None else None)
 
@@ -206,19 +212,29 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
             parts.append(ui.div(busy, class_="error-box"))
         return ui.div(*parts, class_="preview-box my-2")
 
-    def send(new_table: pd.DataFrame, message: str, done: str = "Rinda saglabāta VM") -> bool:
-        """Pārbauda visu sarakstu un nosūta uz VM (kontrolsumma — no tabulas nolasīšanas brīža)."""
+    def send(new_table: pd.DataFrame, message: str, done: str = "Rinda saglabāta VM",
+             old_key: tuple | None = None, new_key: tuple | None = None) -> bool:
+        """Pārbauda visu sarakstu un nosūta uz VM (kontrolsumma — no tabulas nolasīšanas brīža).
+
+        old_key/new_key — rindas atslēga pirms un pēc izmaiņas: manuāli ievadītās likmes seko rindai
+        (new_key None — rinda dzēsta).
+        """
+        data = overview()
         text = new_table[BANKS_COLUMNS].to_csv(index=False, lineterminator="\n")
+        files = {vm_files.BANKS_FILE: (text, data["checksum"])}
+        manual = data["manual"]
+        if old_key in manual and old_key != new_key:
+            manual = manual_rates.replace(manual, old_key, new_key)
+            files[MANUAL_FILE] = (manual_csv(manual), data["manual_checksum"])
         error = vm_files.validate_text(load_banks, text)
         if not error:
-            error = call(vm_files.product_problems, ctx.vm, new_table.reset_index(drop=True))
+            error = call(vm_files.product_problems, ctx.vm, new_table.reset_index(drop=True), None, set(manual))
             if error is None:  # VM kļūda jau parādīta
                 return False
         if error:
             ui.notification_show(f"Nevar saglabāt: {error}", type="error", duration=12)
             return False
-        result = call(vm_files.save_files, ctx.vm, {vm_files.BANKS_FILE: (text, overview()["checksum"])},
-                      ctx.user(), message)
+        result = call(vm_files.save_files, ctx.vm, files, ctx.user(), message)
         if not result:
             return False
         ui.notification_show(done + (f" (commit {result.commit})" if result.commit else ""),
@@ -230,8 +246,12 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         fb, data = form_base(), overview()
         if fb is None or data is None:
             return
+        scripts = bank_scripts()
+        old_key = manual_rates.row_key(fb["values"]) if fb["row"] is not None else None
+        if old_key in data["manual"]:  # manuālai rindai skripta VM vēl var nebūt
+            scripts = scripts + [fb["values"]["skripts"]]
         try:
-            values = bank_rows.clean_values(form_values(), bank_scripts(), data["sheets"])
+            values = bank_rows.clean_values(form_values(), scripts, data["sheets"])
         except ValueError as e:
             ui.notification_show(f"Nepareizs lauks — {e}", type="error", duration=10)
             return
@@ -251,7 +271,8 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
             new_table = table.copy()
             new_table.loc[fb["index"]] = [values[c] for c in BANKS_COLUMNS]
             message = bank_rows.change_message(bank, fb["values"], values, input.row_note())
-        if send(new_table, message):
+        # Jauna rinda ir parasta (ar skriptu); labojot manuālo rindu, tās likmes paliek pie rindas
+        if send(new_table, message, old_key=None if as_new else old_key, new_key=manual_rates.row_key(values)):
             close()
             ctx.bump()
 
@@ -302,7 +323,8 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
         row = fb["row"]
         table = data["table"][BANKS_COLUMNS]
         message = bank_rows.change_message(row["banka"] or row["regcode"], fb["values"], None, input.row_note())
-        if send(table.drop(index=fb["index"]), message, "Rinda dzēsta no VM"):
+        if send(table.drop(index=fb["index"]), message, "Rinda dzēsta no VM",
+                old_key=manual_rates.row_key(fb["values"])):
             current_row.set(None)
             form_script.set("")
             ctx.bump()
@@ -323,6 +345,18 @@ def row_server(input, ctx: Ctx, overview: Callable) -> RowApi:
                    f"{row['segments']}) pārvietota uz {'augšu' if step < 0 else 'leju'}")
         if send(new_table, message, "Secība saglabāta VM"):
             ctx.bump()
+
+    @reactive.effect
+    @reactive.event(input.row_manual)
+    def _manual():
+        fb = form_base()
+        if fb is None or fb["index"] is None:
+            return
+        if changed():
+            ui.notification_show("Vispirms saglabā vai atcel rindas izmaiņas", type="warning")
+            return
+        if manual_open(fb["index"]):
+            close()
 
     @reactive.effect
     @reactive.event(input.row_run)

@@ -14,6 +14,7 @@ from typing import Callable
 
 import pandas as pd
 
+from runner.manual import MANUAL_FILE, Groups, parse_manual
 from runner.sheets import LEGACY_TERMS_FILE, SHEETS_FILE, SheetDef, parse_sheets
 from scrapers import models
 from scrapers.base import BANKS_COLUMNS
@@ -97,13 +98,29 @@ def script_product(source: str) -> str | None:
     return None
 
 
-def product_problems(vm, banks: pd.DataFrame, overrides: dict[str, str] | None = None) -> str:
+def read_manual(vm) -> tuple[Groups, str | None]:
+    """Manuāli ievadītās likmes (config/manualas_likmes.csv) un kontrolsumma (None — faila VM vēl nav)."""
+    try:
+        text, file_checksum = read_file(vm, MANUAL_FILE)
+    except FileNotFoundError:
+        return {}, None
+    try:
+        return parse_manual(text), file_checksum
+    except ValueError as e:  # bojāts fails — paziņojums, nevis lietotnes kļūda
+        raise VMError(str(e)) from e
+
+
+def product_problems(vm, banks: pd.DataFrame, overrides: dict[str, str] | None = None,
+                     manual_keys: set | None = None) -> str:
     """Pārbauda, vai katras banks.csv rindas skripts paredzēts tieši šīs rindas produktam.
 
     overrides — {skripts: teksts} vēl nenosūtītiem skriptiem (labotiem vai jauniem).
+    manual_keys — rindas, kuru likmes ievada manuāli (tām skripta VM vēl var nebūt); None — nolasa no VM.
     """
     problems = []
     products = {name: script_product(text) for name, text in (overrides or {}).items()}
+    if manual_keys is None:
+        manual_keys = set(read_manual(vm)[0])
     for n, row in enumerate(banks.itertuples(index=False), start=2):  # 1. rinda ir galvene
         if row.skripts not in products:
             try:
@@ -111,6 +128,9 @@ def product_problems(vm, banks: pd.DataFrame, overrides: dict[str, str] | None =
             except FileNotFoundError:
                 products[row.skripts] = FileNotFoundError
         product = products[row.skripts]
+        if product is FileNotFoundError and (row.regcode, row.url, row.segments, row.produkts,
+                                             row.skripts) in manual_keys:
+            continue  # likmes ievada manuāli; skriptu var uzrakstīt vēlāk
         if product is FileNotFoundError:
             problems.append(f"{n}. rinda: skripts {row.skripts}.py VM nav atrasts")
         elif product is None:

@@ -4,11 +4,11 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-from runner import notify, run_all
+from runner import manual, notify, run_all
 from runner.history import RATE_COLUMNS, rates_frame, save_run
 from runner.registry import Registry, domain_name
 from scrapers.base import ScrapeError
-from scrapers.models import BankEntry, EntryResult, Rate
+from scrapers.models import STATUS_ROBOT, BankEntry, EntryResult, Rate
 
 LV_DEP = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums")
 LT_SAV = BankEntry("LT", "https://www.b.lt/x", "Uzņēmums", "LT", "krājkonts", "b_krajkonts")
@@ -43,7 +43,7 @@ def test_full_run_only_excel_rows(tmp_path, monkeypatch):
         monkeypatch.delenv(key, raising=False)
     failing, scraped = {"x_noguldijums"}, []
 
-    def fake_scrape(entries, registry):
+    def fake_scrape(entries, registry, *manual):
         scraped[:] = [e.script for e in entries]
         return [EntryResult(e, e.script, [] if e.script in failing else [make_rate(e, None if e.product == "krājkonts"
                                                                                      else 12, 2.0)],
@@ -95,3 +95,41 @@ def test_one_error_does_not_stop_others(tmp_path, monkeypatch):
     assert [r.ok for r in res] == [False, True]
     assert "lapa mainījusies" in res[0].error
     assert "Neizdevās: 1" in notify.summary_text(res)
+
+
+def manual_lines(entry, when: str, rate="2.5", term="12"):
+    return {manual.entry_key(entry): [dict(zip(manual.KEY, manual.entry_key(entry))) | {
+        "paveids": "P", "termins_men": term, "likme": rate, "min_summa": "", "ievadits": when, "ievadija": "Anna"}]}
+
+
+def test_manual_rows_skip_script(tmp_path, monkeypatch):
+    """Rindai ar manuāli ievadītām likmēm skripts netiek palaists; statuss „Traucē robots”."""
+    monkeypatch.setattr(run_all, "scrape_entry", lambda e, s: pytest.fail("skriptu nedrīkst palaist"))
+    res = run_all.scrape_all([LV_DEP], Registry(tmp_path / "c.json"), manual_lines(LV_DEP, "2026-12-01 10:00"))
+    assert res[0].ok and res[0].manual and res[0].status == STATUS_ROBOT
+    assert [(r.term_months, r.rate) for r in res[0].rates] == [(12, 2.5)]
+    assert "manuāli" in notify.summary_text(res)
+
+
+def test_manual_rates_must_be_fresh_for_full_run(tmp_path, monkeypatch):
+    """Visu banku skrāpēšanā vecas manuālās likmes ir kļūda (Excel netiek veidots) ar atgādinājumu."""
+    lines = manual_lines(LV_DEP, "2026-12-01 10:00")
+    old = run_all.scrape_all([LV_DEP], Registry(tmp_path / "c.json"), lines, datetime(2026, 12, 7, 6, 0))
+    assert not old[0].ok and old[0].status == STATUS_ROBOT and "ievadi likmes no jauna" in old[0].error
+    assert "jāievada manuāli" in notify.body_text(old, datetime(2026, 12, 7, 6, 0), None)
+    fresh = run_all.scrape_all([LV_DEP], Registry(tmp_path / "c.json"), lines, datetime(2026, 11, 30, 6, 0))
+    assert fresh[0].ok
+    bad = run_all.scrape_all([LV_DEP], Registry(tmp_path / "c.json"), manual_lines(LV_DEP, "2026-12-01 10:00", "99"))
+    assert not bad[0].ok and "nav derīgas" in bad[0].error  # tās pašas pārbaudes kā skriptam
+
+
+def test_manual_file_and_last_full_run(tmp_path):
+    groups = manual_lines(LV_DEP, "2026-12-01 10:00") | manual_lines(LT_SAV, "2026-12-01 10:05", "1", "")
+    (tmp_path / "config").mkdir()
+    (tmp_path / manual.MANUAL_FILE).write_text(manual.manual_csv(groups), encoding="utf-8")
+    assert manual.read_manual(tmp_path) == groups
+    assert manual.last_full_run(tmp_path) is None
+    manual.save_full_run(tmp_path, datetime(2026, 12, 7, 6, 0, 12))
+    assert manual.last_full_run(tmp_path) == datetime(2026, 12, 7, 6, 0)
+    with pytest.raises(ValueError):
+        manual.parse_manual("a,b\n1,2\n")

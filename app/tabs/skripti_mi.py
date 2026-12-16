@@ -5,33 +5,57 @@ ar pogu „Apstiprināt un nosūtīt uz VM” — MI rīkiem šādas iespējas n
 """
 import asyncio
 import functools
+from typing import Callable
 
+from chatlas import content_image_url
 from shiny import reactive, render, ui
 
 import bank_rows
 import llm
+import manual_rates
 import mi_rules
 import script_edit
 import tools
 import vm_data
+from scrapers.models import PRODUCT_DEPOSIT
 from sync.vm import VMError
 from .common import Ctx, call
+from .manuali import ManualApi
 from .skripti_labot import EditApi
 
 GREETING = ("Sveiki! Varu **izveidot jaunu skriptu** (iedod bankas saiti, produktu, segmentu, "
-            "regcode un paveidu) vai **salabot esošu** (nosauc skriptu vai tabulas rindā spied „Skripts” un "
-            "tad „Labot ar MI”). Gatavo skriptu es notestēšu, bet uz VM to nosūtīsi tu pēc apskates.")
+            "regcode un paveidu) vai **salabot esošu** (nosauc skriptu vai tabulas rindā spied „Apskatīt/labot "
+            "skriptu” un tad „Labot ar MI”). Ja bankas lapā traucē robotu pārbaude, varu **nolasīt likmes no "
+            "ekrānšāviņa** (poga „+” vai Ctrl+V čata laukā). Uz VM visu nosūtīsi tu pēc apskates.")
+
+
+IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]  # ekrānšāviņi (poga „+” vai Ctrl+V)
 
 
 def chat_card():
     return ui.card(
         ui.card_header("MI asistents"),
         ui.output_ui("chat_status"),
-        ui.chat_ui("chat", placeholder="Raksti MI asistentam…", height="650px",
-                   show_history=False, width="100%"))
+        ui.chat_ui("chat", placeholder="Raksti MI asistentam vai ielīmē ekrānšāviņu (Ctrl+V)…", height="650px",
+                   show_history=False, width="100%", allow_attachments=IMAGE_TYPES))
 
 
-def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value, editing: reactive.Value):
+def manual_note(st: dict) -> str:
+    """Ziņa MI: lietotājs ievada likmes manuāli (lietotājs to čatā neredz)."""
+    row = st["row"]
+    deposit = row["produkts"] == PRODUCT_DEPOSIT
+    what = (f"noguldījuma likmes pa termiņiem (lauki: {', '.join(map(str, st['terms']))} mēn.; citi termiņi arī derēs) "
+            "un minimālo summu, ja norādīta" if deposit else "vienu krājkonta likmi")
+    return (f"[Lietotnes piezīme: lietotājs ievada likmes manuāli — bankas lapā traucē robotu pārbaude. Rinda: "
+            f"{st['label']}, segments {row['segments']}, saite {row['url']}, paveids „{st['values'][0]}”"
+            f"{', jauna banka (sarakstā vēl nav)' if st['new_row'] else ''}. Ja lietotājs iedod ekrānšāviņu vai "
+            f"tekstu ar likmēm, nolasi tikai EUR {what} — tikai šim segmentam un paveidam; ja nav skaidrs, kuru "
+            "paveidu ņemt, pajautā. Tad izsauc set_manual_rates. Uz VM likmes nosūta lietotājs pēc apskates.]")
+
+
+def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value, editing: reactive.Value,
+                manual: ManualApi) -> Callable[[], None]:
+    """Atgriež funkciju, kas lūdz MI pārbaudīt atvērtās manuālās rindas bankas lapu („Ar MI testēt vietni”)."""
     problem = llm.settings_problem()
 
     @render.ui
@@ -49,12 +73,15 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         async def _no_llm(user_input: str):
             await chat.append_message(f"MI nevar atbildēt: {problem or ctx.vm_error}")
 
+        def no_llm_notice():
+            ui.notification_show(f"MI nav pieejams ({problem or ctx.vm_error}) — izmanto „Izveidot” vai "
+                                 "„Ievadīt manuāli”", type="warning", duration=10)
+
         @reactive.effect
-        @reactive.event(input.create_new_ai)
+        @reactive.event(input.create_new_ai, input.man_ai, input.man_site)
         def _no_llm_create():
-            ui.notification_show(f"MI nav pieejams ({problem or ctx.vm_error}) — izmanto „Izveidot”",
-                                 type="warning", duration=10)
-        return
+            no_llm_notice()
+        return no_llm_notice
 
     sample = script_edit.template_text()
     try:  # lietotāja noteikumi no VM (cilne „Mainīt iestatījumus”); nolasa sarunas sākumā
@@ -69,6 +96,8 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
 
     def open_script_note() -> str:
         """Ziņa MI pirms lietotāja teksta: kurš skripts atvērts un tā VM kļūda (lietotājs to čatā neredz)."""
+        if manual.state() is not None:
+            return manual_note(manual.state())
         rel, ed = current(), editing()
         rel = ed["rel"] if ed else rel
         if not rel:
@@ -166,15 +195,65 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         problem, result = await api.test()
         return f"Sintakses kļūda: {problem}" if problem else tools.describe_test(result)
 
+    @tool
+    def set_manual_rates(rates: str, variant: str = "", min_amount: str = "") -> str:
+        """Aizpilda manuālās likmju ievades laukus (uz VM nenosūta — to dara lietotājs).
+        rates — noguldījumam „termiņš mēnešos: likme; …”, piem., „1: 2.1; 3: 2.5; 12: 2.75”;
+        krājkontam viena likme, piem., „2.5”. Likmes procentos, tikai EUR.
+        variant — paveids (produkta nosaukums), ja jāmaina; min_amount — minimālā summa EUR (noguldījumam)."""
+        st = manual.state()
+        if st is None:
+            return "Kļūda: manuālā likmju ievade nav atvērta — lietotājam jāspiež „Ievadīt likmes”."
+        parsed = manual_rates.parse_rates_text(rates, st["row"]["produkts"])
+        problem = manual.fill(variant, parsed, manual_rates.parse_number(min_amount))
+        if problem:
+            return f"Lauki aizpildīti, bet likmes vēl nav derīgas: {problem}. Izlabo un izsauc vēlreiz."
+        return (f"Lauki aizpildīti ({len(parsed)} likmes). Pasaki lietotājam, lai pārbauda tās pret bankas lapu un "
+                "spiež „Apstiprināt un nosūtīt uz VM”.")
+
     chat = ui.Chat("chat", history=False, greeting=GREETING)
 
     @chat.on_user_submit
-    async def _answer(user_input: str):
-        # Čatā redzams lietotāja teksts; MI saņem to kopā ar piezīmi par atvērto skriptu
+    async def _answer(user_input: str, attachments: list):
+        # Čatā redzams lietotāja teksts; MI saņem to kopā ar piezīmi par atvērto skriptu (un ekrānšāviņus)
         with reactive.isolate():
             note = open_script_note()
-        response = await client.stream_async(f"{note}\n\n{user_input}", content="all")
+        images = [content_image_url(a.data_url) for a in attachments or [] if a.mime in IMAGE_TYPES]
+        response = await client.stream_async(f"{note}\n\n{user_input or 'Ekrānšāviņš pielikumā.'}", *images,
+                                             content="all")
         await chat.append_message_stream(response)
+
+    @reactive.effect
+    @reactive.event(input.man_ai)
+    async def _manual_with_ai():
+        if not manual.from_form():
+            return
+        st = manual.state()
+        # Atbilde uzreiz (bez MI izsaukuma): saite un lūgums iedot ekrānšāviņu
+        await chat.append_message(
+            f"Bankas lapu aizsargā robotu pārbaude, tāpēc likmes ievadīsim kopā. Atver saiti: [{st['row']['url']}]"
+            f"({st['row']['url']}) un iedod man likmju tabulas ekrānšāviņu (poga „+” vai Ctrl+V čata laukā; der arī "
+            "nokopēts teksts) — tad es izveidošu likmju saturu laukos pa kreisi.")
+
+    def site_test() -> None:
+        with reactive.isolate():
+            st = manual.state()
+        if st is None:
+            return
+        row = st["row"]
+        how = ("ar new_script (bank, product, segment, regcode, url, variant no šīs rindas)" if st["new_row"] else
+               f"ar write_script(name=\"{row['skripts']}\") — rinda jau ir sarakstā")
+        chat.update_user_input(value=(
+            f"Lūdzu, pārbaudi, vai bankas lapa {row['url']} atveras bez robotu pārbaudes (fetch_page; ja vajag — "
+            f"browser=true). Ja likmes ir redzamas, pasaki to un piedāvā uzrakstīt skriptu {row['skripts']}.py "
+            f"({st['label']}, paveids „{st['values'][0]}”); ja piekrītu — izveido to {how} un notestē. "
+            "Ja lapu aizsargā robotu pārbaude, pasaki to un palūdz man likmju tabulas ekrānšāviņu."), submit=True)
+
+    @reactive.effect
+    @reactive.event(input.man_site)
+    def _site_test():
+        if manual.from_form():
+            site_test()
 
     @reactive.effect
     @reactive.event(input.create_new_ai)
@@ -208,3 +287,5 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         reason = (f" Pēdējā skrāpēšanas notikumā kļūda: {errors.iloc[0]['kļūda']}" if not errors.empty else "")
         chat.update_user_input(value=f"Lūdzu, salabo skriptu {name} (tas jau atvērts redaktorā labošanai).{reason}",
                                submit=True)
+
+    return site_test

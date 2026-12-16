@@ -88,11 +88,27 @@ def fetch_page(url: str, browser: bool = False) -> str:
     else:
         with make_session() as session:
             response = session.get(url)
+            if response.status_code in (403, 429, 503):  # parasti — aizsardzība pret robotiem
+                raise ValueError(f"Lapa atteica (HTTP {response.status_code}) — iespējams, robotu aizsardzība; "
+                                 "mēģini browser=true, citādi lūdz lietotājam likmju tabulas ekrānšāviņu")
             response.raise_for_status()
             html = response.text
     page = shorten_html(html)
     hint = "" if browser or "%" in page else "\n[Lapā nav „%” — iespējams, likmes ielādē JavaScript; mēģini browser=true]"
+    if robot_check(html):
+        hint += ("\n[Lietotnes piezīme: lapā, šķiet, ir robotu pārbaude (captcha) — skripts likmes no tās iegūt "
+                 "nevarēs; lūdz lietotājam likmju tabulas ekrānšāviņu]")
     return page + hint
+
+
+ROBOT_MARKERS = ("captcha", "are you a robot", "are you human", "verify you are human", "cf-challenge",
+                 "challenge-platform", "just a moment...", "esi robots", "neesat robots", "bot protection")
+
+
+def robot_check(html: str) -> bool:
+    """Vai lapā ir robotu pārbaude („Vai esi robots?”) — tad likmes ievada manuāli."""
+    text = html.lower()
+    return any(m in text for m in ROBOT_MARKERS)
 
 
 def describe_test(result) -> str:
