@@ -4,6 +4,8 @@
 #
 # Palaišana no nokopētās programmas mapes (sk. instrukciju):
 #   sudo bash vm/setup.sh --posit-key "ssh-ed25519 AAAA... posit"
+# Ārējai sistēmai (tikai lasīšana: visu banku skrāpēšanas ieraksti un Excel faili, sk. vm/likmes-export):
+#   sudo bash vm/setup.sh --export-user <lietotājvārds> "ssh-ed25519 AAAA... arejais"
 # Skriptu var palaist atkārtoti: tas atjaunina kopīgos moduļus (base.py, models.py, runner/),
 # bet nepārraksta VM esošos banku skriptus, config/ failus un .env.
 set -euo pipefail
@@ -15,10 +17,14 @@ POSIT_USER="posit"       # savienojums no Posit lietotnes
 EDIT_GROUP="likmes-edit" # drīkst rakstīt scrapers/ un config/
 COMMON_MODULES="__init__.py base.py models.py _veidne.py"
 POSIT_KEY=""
+EXPORT_USER=""
+EXPORT_KEY=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --posit-key) POSIT_KEY="$2"; shift 2 ;;
+        --export-user) [[ $# -ge 3 ]] || { echo "--export-user vajag lietotājvārdu un publisko atslēgu" >&2; exit 2; }
+                       EXPORT_USER="$2"; EXPORT_KEY="$3"; shift 3 ;;
         *) echo "Nezināms arguments: $1" >&2; exit 2 ;;
     esac
 done
@@ -28,13 +34,19 @@ as_run_user() { sudo -u "$RUN_USER" -H "$@"; }
 
 [[ $EUID -eq 0 ]] || { echo "Palaid ar sudo" >&2; exit 1; }
 [[ -f "$SRC/runner/run_all.py" && -f "$SRC/scrapers/base.py" ]] || { echo "Nav atrasts programmas kods mapē $SRC" >&2; exit 1; }
+if [[ -n "$EXPORT_USER" ]]; then  # pārbauda pirms jebkādām izmaiņām
+    [[ "$EXPORT_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ && ! " root $RUN_USER $POSIT_USER " == *" $EXPORT_USER "* ]] \
+        || { echo "Nederīgs ārējās sistēmas lietotājvārds: $EXPORT_USER" >&2; exit 2; }
+    [[ "$EXPORT_KEY" != *$'\n'* && "$EXPORT_KEY" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521))\ [A-Za-z0-9+/=]+(\ [^\"]*)?$ ]] \
+        || { echo "Nederīga ārējās sistēmas publiskā atslēga (vajag vienu rindu „ssh-ed25519 AAAA…”)" >&2; exit 2; }
+fi
 cd /   # lietotājs likmes netiek administratora mājas mapē, no kuras skriptu palaiž
 
 step "Laika josla Europe/Riga un sistēmas pakotnes"
 timedatectl set-timezone Europe/Riga
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q python3 python3-venv python3-pip git acl util-linux openssh-server sudo cron
+apt-get install -y -q python3 python3-venv python3-pip git acl util-linux openssh-server sudo cron logrotate
 # cron laika joslu nolasa tikai startējot
 systemctl enable -q cron
 systemctl restart cron
@@ -117,6 +129,26 @@ visudo -cf "$SUDOERS.tmp" >/dev/null || { rm -f "$SUDOERS.tmp"; echo "KĻŪDA: n
 install -m 440 "$SUDOERS.tmp" "$SUDOERS"
 rm -f "$SUDOERS.tmp"
 
+step "Komanda likmes-export (ārējai sistēmai) un žurnālu rotācija"
+sed "s|@APP_DIR@|$APP_DIR|g" "$SRC/vm/likmes-export" > /usr/local/bin/likmes-export
+chown root:root /usr/local/bin/likmes-export
+chmod 755 /usr/local/bin/likmes-export
+# Žurnāli reizi mēnesī, glabā 12. visu_banku_skrapesana.jsonl negroza: to apgriež runner/run_log.py
+cat > /etc/logrotate.d/likmes <<EOF
+$APP_DIR/logs/*.log {
+    su $RUN_USER $RUN_USER
+    monthly
+    rotate 12
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
+EOF
+chmod 644 /etc/logrotate.d/likmes
+logrotate -d /etc/logrotate.d/likmes >/dev/null 2>&1 || { echo "KĻŪDA: nederīgi logrotate iestatījumi" >&2; exit 1; }
+
 step "SSH piekļuve"
 if [[ -n "$POSIT_KEY" ]]; then
     install -d -o "$POSIT_USER" -g "$POSIT_USER" -m 700 "/home/$POSIT_USER/.ssh"
@@ -125,6 +157,20 @@ if [[ -n "$POSIT_KEY" ]]; then
     grep -qxF "$POSIT_KEY" "$AUTH" || echo "$POSIT_KEY" >> "$AUTH"
     chown "$POSIT_USER:$POSIT_USER" "$AUTH"
     chmod 600 "$AUTH"
+fi
+if [[ -n "$EXPORT_USER" ]]; then
+    # Čaula vajadzīga, jo sshd forced command palaiž caur to; restrict aizliedz termināli un pāradresāciju
+    id "$EXPORT_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$EXPORT_USER"
+    passwd -l "$EXPORT_USER" >/dev/null
+    EXPORT_HOME="$(getent passwd "$EXPORT_USER" | cut -d: -f6)"
+    install -d -o "$EXPORT_USER" -g "$EXPORT_USER" -m 700 "$EXPORT_HOME/.ssh"
+    AUTH="$EXPORT_HOME/.ssh/authorized_keys"
+    LINE="restrict,command=\"/usr/local/bin/likmes-export\" $EXPORT_KEY"
+    touch "$AUTH"
+    grep -qxF "$LINE" "$AUTH" || echo "$LINE" >> "$AUTH"
+    chown "$EXPORT_USER:$EXPORT_USER" "$AUTH"
+    chmod 600 "$AUTH"
+    echo "  ārējās sistēmas lietotājs $EXPORT_USER: drīkst tikai likmes-export"
 fi
 ADMIN_KEYS="$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)/.ssh/authorized_keys"
 # Dažos mākoņos (piem., Google OS Login) atslēgas izsniedz sshd komanda, nevis authorized_keys
@@ -148,4 +194,6 @@ echo "Pārbaudes palaidiens:    sudo -u $RUN_USER /usr/local/bin/likmes-cmd run"
 echo
 echo "Grafiks jāiestata ar roku:  sudo crontab -u $RUN_USER -e"
 echo "Rinda (pirmdienās 06:00 pēc Rīgas laika):"
-echo "0 6 * * 1 /usr/local/bin/likmes-cmd run >/dev/null 2>&1"
+echo "0 6 * * 1 /usr/local/bin/likmes-cmd run >>$APP_DIR/logs/cron.log 2>&1"
+echo
+echo "Visu banku skrāpēšanas ieraksti (ārējai sistēmai):  sudo -u $RUN_USER /usr/local/bin/likmes-export pedejais"

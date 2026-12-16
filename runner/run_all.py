@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from scrapers.base import make_session, scrape_entry
 from scrapers.models import PRODUCT_DEPOSIT, BankEntry, EntryResult
 
-from . import db
+from . import db, run_log
 from .export import build_excel
 from .history import rates_frame, save_run
 from .manual import Groups, entered_note, entry_key, last_full_run, manual_result, read_manual, save_full_run
@@ -112,7 +112,17 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
     load_dotenv(base / ".env")
     setup_logging(base / "logs")
     started = datetime.now()
+    full_run = not regcodes and not scripts
+    try:
+        return _run(base, started, regcodes, scripts)
+    except Exception as e:  # neparedzēta kļūda: pilns izklāsts žurnālā, ārējai sistēmai — ieraksts
+        log.exception("Avārija — skrāpēšana netika pabeigta")
+        if full_run:
+            run_log.append(base / "logs", run_log.problem_record(started, run_log.CRASHED, run_log.crash_reason(e)))
+        return 3
 
+
+def _run(base: Path, started: datetime, regcodes: list[str] | None, scripts: list[str] | None) -> int:
     conn = db.connect(base)
     entries = db.read_entries(conn)
     sheets = db.read_sheets(conn)  # Excel lapas — palaidiena sākumā (tāpat kā saraksts)
@@ -130,6 +140,9 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
         entries = [e for e in entries if e.script in scripts]
     if not entries:
         log.error("Neviena banku saraksta rinda neatbilst filtram")
+        if full_run:
+            run_log.append(base / "logs", run_log.problem_record(
+                started, run_log.FAILED, "Neviena banku saraksta rinda nav nevienā Excel lapā"))
         return 2
 
     try:
@@ -174,6 +187,8 @@ def run(regcodes: list[str] | None = None, scripts: list[str] | None = None) -> 
         log.info("Excel netiek veidots — palaistas tikai izvēlētās bankas")
 
     log.info("Kopsavilkums:\n%s", summary_text(results))
+    if full_run:  # pirms e-pasta: ieraksts ārējai sistēmai nedrīkst būt atkarīgs no SMTP
+        run_log.append(base / "logs", run_log.result_record(started, results, excel_name, excel_error, warnings))
     notify(results, started, base / "data", excel_name, warnings, excel_error)
     return 0 if all_ok and not excel_error else 1
 

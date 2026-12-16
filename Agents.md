@@ -245,6 +245,13 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 - E-pasta kļūda neaptur palaidienu: kopsavilkums vienmēr tiek saglabāts failā `data/pedejais_kopsavilkums.json` un žurnālā, un lietotne to parāda saskarnē (4. sadaļas 9. funkcija).
 - Ja organizācijas pasta serveris SMTP ar paroli neatļauj (piemēram, Microsoft 365, kur paroles autentifikācija SMTP tiek atslēgta), sūtīšanas veidu maina tikai modulī `runner/notify.py` (piem., Microsoft Graph API), nemainot pārējo kodu.
 
+## Ārējā sistēma (žurnāls un Excel faili)
+Nākotnē apziņošanu var veikt ārēja sistēma (vēl nav izvēlēta), kas pieslēdzas VM ar SSH atslēgu, paņem izveidoto Excel failu un sūta to tālāk vai, ja Excel nav izveidots, uzzina iemeslu. Tad VM `.env` `SMTP_HOST` atstāj tukšu (VM e-pastu nesūta).
+- **Ieraksti:** pēc katras **visu banku** skrāpēšanas (cron, „Palaist visas bankas”), arī pēc avārijas, `runner/run_log.py` pievieno vienu JSON rindu failam `logs/visu_banku_skrapesana.jsonl` (paliek pēdējie 200 ierakstu; vienas bankas vai skripta palaišana netiek ierakstīta). Lauki: `sakts`, `beidzas`, `statuss` (`izdevās` — Excel izveidots / `kļūda` / `avārija`), `excel` (faila nosaukums vai `null`), `excel_iemesls`, `rindas` (`kopa`, `izdevas`), `kludas` (katrai neizdevušajai rindai `banka`, `produkts`, `segments`, `skripts`, `kluda`), `bridinajumi`. Pilns kļūdas izklāsts — `logs/run_all.log`.
+- **Piekļuve:** atsevišķs VM lietotājs, ko izveido `sudo bash vm/setup.sh --export-user <vārds> "<publiskā atslēga>"`; `authorized_keys` rindā `restrict,command="/usr/local/bin/likmes-export"`, tāpēc tas var izpildīt tikai `vm/likmes-export` (tikai lasīšana, bez sudo): `pedejais [N]` — pēdējie N ieraksti (noklusējums 2, 1–10), `excel likmes_GGGG-MM-DD.xlsx` — faila saturs (stdout). Citas komandas un faila nosaukumi tiek atteikti.
+- Ja jauna ieraksta pēc grafika laika nav, skrāpēšana nav sākusies (piem., VM izslēgta vai Python nestartēja); iemeslu meklē `logs/cron.log` (cron rinda izvadi raksta tur).
+- `logs/*.log` reizi mēnesī groza logrotate (`/etc/logrotate.d/likmes`, glabā 12); ierakstu failu negroza.
+
 # 3. Tehnoloģijas
 
 | Joma | Tehnoloģija |
@@ -258,7 +265,7 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 | Lietotnes izvietošana | izstrādē: lokāli (`shiny run app/app.py`); ieviešanā: Posit Connect (izvietošana no GitLab, piem., GitLab CI ar `rsconnect deploy`) |
 | MI čats | `shiny` `ui.Chat` + `chatlas`; izstrādē Claude (Anthropic API), ieviešanā Open WebUI (OpenAI saderīgs API) |
 | Skrāpēšanas serveris | Linux VM (Ubuntu 24.04 LTS; izstrādē Google Compute Engine, ieviešanā Azure), Python `venv`, Playwright ar Chromium |
-| Plānošana | `cron` uz VM (laika josla `Europe/Riga`); grafiku lietotājs iestata ar roku caur SSH (PuTTY): `sudo crontab -u likmes -e`, rinda `0 6 * * 1 /usr/local/bin/likmes-cmd run >/dev/null 2>&1` (pirmdienās 06:00) |
+| Plānošana | `cron` uz VM (laika josla `Europe/Riga`); grafiku lietotājs iestata ar roku caur SSH (PuTTY): `sudo crontab -u likmes -e`, rinda `0 6 * * 1 /usr/local/bin/likmes-cmd run >>/opt/likmes/logs/cron.log 2>&1` (pirmdienās 06:00; ceļš — `VM_APP_DIR`) |
 | Saziņa Posit ↔ VM | SSH ar atslēgu (`paramiko`): skriptu nolasīšana un nosūtīšana (SFTP), rezultātu lejupielāde, atkārtotas palaišanas komanda |
 | Skriptu vēsture | vietējs Git repozitorijs VM mapēs `scrapers/` un `config/`; rezerves kopiju ar `git push` uz rezerves repozitoriju (GitHub → GitLab) sūta Posit lietotne ar deploy key |
 | Programmas koda glabāšana | izstrādē GitHub, ieviešanā GitLab (privāts repozitorijs) |
@@ -276,7 +283,7 @@ config/banks.csv         # sākotnējais banku saraksts (pēc tam galvenā kopij
 config/excel_lapas.csv   # Excel lapas: secība, veids, termiņi (pēc tam galvenā kopija VM)
 tests/                   # testi un HTML paraugi
 runner/                  # run_all.py (izsauc VM), registry.py (UR), history.py, export.py, notify.py
-vm/                      # setup.sh, likmes-cmd, env.example
+vm/                      # setup.sh, likmes-cmd, likmes-export (ārējai sistēmai), env.example
 app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py, script_test.py
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
