@@ -56,3 +56,8 @@ desktop.ini
 
 # --- Attēla failu nevajag
 /Promptiem_intro.png
+
+# --- Dokumentācijas faili (netiek glabāti Git) ---
+/docs/arhitektura.drawio
+/docs/arhitektura.png
+/docs/Izmantotie savienojumi.xlsx
