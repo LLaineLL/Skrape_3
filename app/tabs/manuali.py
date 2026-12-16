@@ -20,7 +20,7 @@ import manual_rates
 import script_edit
 import vm_data
 import vm_files
-from runner.export import term_label
+from runner.export import split_sheets, term_label
 from runner.manual import MANUAL_FILE, manual_csv
 from scrapers.base import BANKS_COLUMNS, load_banks
 from scrapers.models import PRODUCT_DEPOSIT
@@ -86,6 +86,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             values = (str(row["nosaukums"]), *values[1:])
         terms = sorted(set(manual_rates.terms_for(row, data["sheets"])) | {t for t in values[1] if t})
         return open_state({"row": {c: str(row[c]) for c in BANKS_COLUMNS}, "new_row": False, "terms": terms,
+                           "old_lapas": str(row["lapas"]),
                            "label": f"{row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})",
                            "values": values})
 
@@ -164,6 +165,40 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             amount = number("man_min", "Minimālā summa")
         return input.man_variant(), {t: v for t, v in rates.items() if v is not None}, amount
 
+    def typed_values(st: dict) -> tuple[str, dict, float | None]:
+        """Pašlaik ievadītās vērtības (nederīgās šūnas izlaiž), lai tās nepazustu, pārzīmējot tabulu."""
+        def number(input_id: str):
+            try:
+                return manual_rates.parse_number(input[input_id]())
+            except (ValueError, SilentException):
+                return None
+        try:
+            variant = input.man_variant()
+        except SilentException:
+            variant = st["values"][0]
+        if st["row"]["produkts"] != PRODUCT_DEPOSIT:
+            return variant, {t: v for t, v in {None: number("man_rate")}.items() if v is not None}, None
+        rates = {t: number(_term_input(t)) for t in st["terms"]}
+        return variant, {t: v for t, v in rates.items() if v is not None}, number("man_min")
+
+    @reactive.effect
+    @reactive.event(input.man_sheets)
+    def _sheets_changed():
+        """Mainot rezultātu tabulas, mainās arī termiņu kolonnas (ievadītās likmes paliek)."""
+        with reactive.isolate():
+            st, data = state(), overview()
+        if st is None or data is None:
+            return
+        chosen = list(input.man_sheets() or ())
+        if set(chosen) == set(split_sheets(st["row"]["lapas"])):
+            return
+        old = st.get("old_lapas", st["row"]["lapas"])
+        row = {**st["row"], "lapas": bank_rows.join_sheets(chosen, data["sheets"], old)}
+        variant, rates, amount = typed_values(st)
+        terms = (sorted(set(manual_rates.terms_for(row, data["sheets"])) | {t for t in rates if t})
+                 if row["produkts"] == PRODUCT_DEPOSIT else [])
+        state.set({**st, "row": row, "terms": terms, "values": (variant, rates, amount)})
+
     def fill(variant: str, rates: dict, amount: float | None) -> str:
         with reactive.isolate():
             st = state()
@@ -194,6 +229,15 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         else:
             columns = [("Procentu likme", "man_rate", rates.get(None), None)]
         fields = rates_table(columns)
+        with reactive.isolate():  # pārzīmējot sarakstu, ievadītās likmes nedrīkst pazust
+            data = overview()
+        chosen = split_sheets(row["lapas"])
+        options = bank_rows.sheet_choices(data["sheets"] if data else [], row["produkts"])
+        options |= {t: f"{t} (nav lapu sarakstā)" for t in chosen if t not in options}
+        place = ui.input_selectize(
+            "man_sheets", "Rezultātu tabulas, kurās būs likmes (var izvēlēties vairākas; „Info” — automātiski)",
+            choices=options, selected=chosen, multiple=True, width="100%",
+            options={"placeholder": "nevienā tabulā — likmes tikai vēsturē", "plugins": ["remove_button"]})
         return ui.card(
             ui.card_header(f"Likmes manuāli — {st['label']}"),
             ui.p("Šīs bankas lapā traucē robotu pārbaude, tāpēc likmes ievada cilvēks. Atver bankas lapu ",
@@ -204,6 +248,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                  "laukā) — tas aizpildīs tabulu.", class_="info-note"),
             ui.p(f"Jauna banka: uz VM tiks nosūtīta arī banku saraksta rinda (skripts {row['skripts']}.py — to var "
                  "uzrakstīt vēlāk, kad lapa vairs netraucēs).", class_="status-muted") if st["new_row"] else None,
+            place,
             ui.input_text("man_variant", "Paveids — produkta nosaukums rezultātu tabulā", value=variant, width="100%"),
             fields,
             ui.output_ui("man_preview"),
@@ -241,6 +286,23 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             raise ValueError(error)
         return text, found[1]
 
+    def moved_banks(row: dict) -> tuple[str, str] | None:
+        """Banku saraksts, kurā esošajai rindai nomainītas rezultātu tabulas (kolonna lapas)."""
+        found = call(vm_files.read_banks_file, ctx.vm)
+        if found is None:
+            return None
+        df = script_edit.read_banks(found[0])
+        key = manual_rates.row_key(row)
+        hits = [i for i, r in df.iterrows() if manual_rates.row_key(r) == key]
+        if not hits:
+            raise ValueError("šīs rindas banku sarakstā vairs nav — pārlādē tabulu")
+        df.loc[hits[0], "lapas"] = row["lapas"]
+        text = script_edit.banks_text(df)
+        error = vm_files.validate_text(load_banks, text)
+        if error:
+            raise ValueError(error)
+        return text, found[1]
+
     @reactive.effect
     @reactive.event(input.man_send)
     def _send():
@@ -253,10 +315,14 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                                  type="warning", duration=10)
             return
         row = st["row"]
+        old_sheets = split_sheets(st.get("old_lapas", ""))
+        moved = not st["new_row"] and set(split_sheets(row["lapas"])) != set(old_sheets)
         manual = call(vm_files.read_manual, ctx.vm)
         if manual is None:
             return
         try:
+            data = overview()
+            bank_rows.check_sheets(row["lapas"], row["produkts"], data["sheets"] if data else [])
             found = manual_rates.build_rates(row, *read_form(st))
             files = {MANUAL_FILE: (manual_csv(manual_rates.replace(
                 manual[0], manual_rates.row_key(row),
@@ -266,12 +332,20 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                 if banks is None:
                     return
                 files[BANKS] = banks
+            elif moved:
+                banks = moved_banks(row)
+                if banks is None:
+                    return
+                files[BANKS] = banks
         except ValueError as e:
             ui.notification_show(f"Nevar nosūtīt: {e}", type="error", duration=12)
             return
         note = input.man_note().strip()
         message = (f"{st['label']}: manuāli ievadītas likmes ({len(found)}) — traucē robots"
-                   + ("; pievienota banku saraksta rinda" if st["new_row"] else "") + (f"; {note}" if note else ""))
+                   + ("; pievienota banku saraksta rinda" if st["new_row"] else "")
+                   + (f"; rezultātu tabulas: {' + '.join(old_sheets) or '—'} → "
+                      f"{' + '.join(split_sheets(row['lapas'])) or '—'}" if moved else "")
+                   + (f"; {note}" if note else ""))
         result = call(vm_files.save_files, ctx.vm, files, ctx.user(), message)
         if not result:
             return

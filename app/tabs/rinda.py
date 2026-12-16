@@ -174,10 +174,12 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
                           placeholder=variant_hint(row)),
             ui.output_ui("row_preview"),
             ui.input_text("row_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
-            ui.div(ui.input_action_button("row_save", "Saglabāt rindu VM", class_="btn-primary")
+            ui.div(ui.input_action_button("row_save", "Saglabāt rindu VM", class_="btn-primary busy-btn",
+                                          **{"data-busy": "Saglabā VM…"})
                    if row is not None else None,
                    ui.input_action_button("row_save_new", "Saglabāt kā jaunu rindu",
-                                          class_="btn-outline-primary" if row is not None else "btn-primary"),
+                                          class_=("btn-outline-primary" if row is not None else "btn-primary") + " busy-btn",
+                                          **{"data-busy": "Saglabā VM…"}),
                    ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
                    class_="d-flex gap-2 flex-wrap"),
             ui.div(ui.input_action_button("row_run", "Skrāpēt skriptu VM", class_="btn-outline-secondary btn-sm"),
@@ -304,7 +306,8 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
                  "rinda paliks Git vēsturē.", class_="status-muted"),
             title="Dzēst rindu",
             footer=ui.div(ui.modal_button("Atcelt"),
-                          ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger"))))
+                          ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger busy-btn",
+                                                 **{"data-busy": "Dzēš…"}))))
 
     @reactive.effect
     @reactive.event(input.row_delete)
