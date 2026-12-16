@@ -31,6 +31,7 @@ SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skriptu zem 
 SCRIPT_GROUP = "Darbības ar skriptiem"
 RESULT_GROUP = "Rezultāts pēc skriptu veiksmīgas iedarbināšanas"
 NO_EXCEL_GROUP = "Rinda banku sarakstā (nav nevienā rezultātu tabulā)"
+INFO_GROUP = "Info — aizpildās automātiski pēc skriptu veiksmīgas iedarbināšanas"
 
 
 @module.ui
@@ -268,7 +269,8 @@ def tab_server(input, output, session, ctx: Ctx):
         if found is None:
             return None
         df, refs = found
-        movable = input.sheet_tab() != bank_rows.NO_EXCEL_TAB  # secība ir tikai rezultātu tabulās
+        tab = input.sheet_tab()
+        movable = tab not in (bank_rows.NO_EXCEL_TAB, bank_rows.INFO_TAB)  # secība ir tikai rezultātu tabulās
         # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina)
         data = overview()
         table, robot = data["table"], set(data["manual"])
@@ -279,7 +281,7 @@ def tab_server(input, output, session, ctx: Ctx):
                                   has_script=idx is None or script in data["scripts"])
                    for n, (idx, script) in enumerate(refs)]
         # Virsraksti virs kolonnām: pa kreisi darbības ar skriptu, pa labi tas, ko skripts ir ieguvis
-        right = RESULT_GROUP if movable else NO_EXCEL_GROUP
+        right = RESULT_GROUP if movable else INFO_GROUP if tab == bank_rows.INFO_TAB else NO_EXCEL_GROUP
         groups = [(SCRIPT_GROUP, len(bank_rows.TAIL)), (right, len(df.columns) - len(bank_rows.TAIL))]
         # Likmes un summas — pa labi, kā Excel; statusa šūna iekrāsota, likmju šūnas paliek baltas
         return excel_grid.table(df, key=input.sheet_tab(), actions=actions, groups=groups,

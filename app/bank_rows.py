@@ -9,14 +9,15 @@ import re
 
 import pandas as pd
 
-from runner.export import BANK_HEADER, product_title, sheet_header, split_sheets
-from runner.sheets import SheetDef, format_lapas, parse_lapas
+from runner.export import BANK_HEADER, INFO_HEADER, INFO_SAVINGS, product_title, sheet_header, split_sheets
+from runner.sheets import INFO_TITLE, SheetDef, format_lapas, parse_lapas
 from scrapers.base import BANKS_COLUMNS, MAX_PRODUCT_NAME
 from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS
 
 NOT_INCLUDED = "netiek iekļauta rezultātu tabulās"
 NO_ROW = "bez rindas"
 NO_EXCEL_TAB = "Skripti neietekmē rezultātu tabulas"
+INFO_TAB = INFO_TITLE  # tāpat kā Excel failā — aiz rezultātu tabulām
 HELPER = "palīgfails"
 ERROR = "kļūda"
 TAIL = ["Skripts", "Statuss", "Laiks"]  # pa kreisi no Excel kolonnām — kas rindu aizpilda un kā tam veicās
@@ -33,7 +34,7 @@ def country_from_regcode(regcode: str) -> str:
 
 
 def tabs(sheets: list[SheetDef]) -> list[str]:
-    return [s.title for s in sheets] + [NO_EXCEL_TAB]
+    return [s.title for s in sheets] + [INFO_TAB, NO_EXCEL_TAB]
 
 
 def row_sheets(row, sheets: list[SheetDef]) -> list[str]:
@@ -128,6 +129,22 @@ def sheet_view(sheet: SheetDef, table: pd.DataFrame, latest: pd.DataFrame, sheet
     return df, [x[1] for x in rows]
 
 
+def info_view(table: pd.DataFrame, latest: pd.DataFrame, sheets: list[SheetDef]):
+    """Cilne „Info” kā Excel faila lapa Info: katrai rezultātu tabulai tās rindas (tabulas secībā), kurām ir likmes —
+    VEIDS (tabula), KREDITIESTADE, MIN_SUMMA (krājkontiem „Krājkonti”), SAIKNE."""
+    rows = []
+    for sheet in sheets:
+        for i, r in ordered_part(sheet, table, sheets):
+            rr = _row_rates(latest, r)
+            if rr.empty:  # bez likmēm rinda Info lapā nav
+                continue
+            amount = INFO_SAVINGS if sheet.kind == PRODUCT_SAVINGS else num(rr["min_summa"].min())
+            values = [sheet.title, r["banka"] or r["regcode"], amount, r["url"]]
+            rows.append((_tail(r) | dict(zip(INFO_HEADER, values)), (i, r["skripts"])))
+    df = pd.DataFrame([x[0] for x in rows], columns=TAIL + INFO_HEADER)
+    return df, [x[1] for x in rows]
+
+
 def _not_included(table: pd.DataFrame, sheets: list[SheetDef]) -> list:
     return [(i, r) for i, r in table.iterrows() if not row_sheets(r, sheets)]
 
@@ -150,6 +167,8 @@ def tab_view(tab: str, table: pd.DataFrame, scripts: list[str], latest: pd.DataF
     for sheet in sheets:
         if sheet.title == tab:
             return sheet_view(sheet, table, latest, sheets)
+    if tab == INFO_TAB:
+        return info_view(table, latest, sheets)
     return no_excel_view(table, scripts, sheets)
 
 
@@ -157,6 +176,8 @@ def error_tabs(table: pd.DataFrame, sheets: list[SheetDef], status: str = ERROR)
     """Cilnes, kurās ir vismaz viena rinda ar šo statusu: „kļūda” — cilne sarkana, „Traucē robots” — dzeltena."""
     failed = table[table["statuss"] == status]
     found = {t for _, r in failed.iterrows() for t in row_sheets(r, sheets)}
+    if found:  # Info lapā ir visu rezultātu tabulu rindas
+        found.add(INFO_TAB)
     if _not_included(failed, sheets):
         found.add(NO_EXCEL_TAB)
     return found
@@ -164,7 +185,7 @@ def error_tabs(table: pd.DataFrame, sheets: list[SheetDef], status: str = ERROR)
 
 def number_columns(df: pd.DataFrame) -> list[int]:
     """Kolonnas ar likmēm — Excel tās līdzina pa labi."""
-    text = {BANK_HEADER, "Banka", "Nosaukums", "Valsts", "Produkts", "Segments", *TAIL}
+    text = {BANK_HEADER, "Banka", "Nosaukums", "Valsts", "Produkts", "Segments", "VEIDS", "SAIKNE", *TAIL}
     return [n for n, c in enumerate(df.columns) if c not in text]
 
 

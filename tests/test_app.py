@@ -90,7 +90,8 @@ def test_sheet_tabs_like_excel(vm):
     latest = bank_rows.latest_rates(vm_data.all_rates(vm))
     sheets, _ = vm_files.read_sheets(vm)
     scripts = vm_files.bank_scripts(vm)
-    assert bank_rows.tabs(sheets)[0] == "Latvijas majsaimn kraj" and bank_rows.tabs(sheets)[-1] == bank_rows.NO_EXCEL_TAB
+    assert bank_rows.tabs(sheets)[0] == "Latvijas majsaimn kraj"
+    assert bank_rows.tabs(sheets)[-2:] == [bank_rows.INFO_TAB, bank_rows.NO_EXCEL_TAB]  # Info — aiz rezultātu tabulām
 
     term, refs = bank_rows.tab_view("Latvija majsaimn. term", table, scripts, latest, sheets)
     assert list(term.columns[:6]) == ["Skripts", "Statuss", "Laiks", "KREDITIESTADE", "1 month", "3 months"]
@@ -115,9 +116,15 @@ def test_sheet_tabs_like_excel(vm):
     assert '<th class="xf-actions xf-g0">Darbības</th>' in html and "background-color: #f8d7da" in html
 
     assert bank_rows.tab_view("Baltija majsaimn", table, scripts, latest, sheets)[0].empty
+    # Info kā Excel faila lapa: rezultātu tabulu secībā, krājkontiem „Krājkonti”, noguldījumiem mazākā summa
+    info, info_refs = bank_rows.tab_view(bank_rows.INFO_TAB, table, scripts, latest, sheets)
+    assert list(info.columns) == ["Skripts", "Statuss", "Laiks", "VEIDS", "KREDITIESTADE", "MIN_SUMMA", "SAIKNE"]
+    assert info["VEIDS"].iloc[0] == "Latvijas majsaimn kraj" and set(info[info["VEIDS"] == "Latvijas majsaimn kraj"]["MIN_SUMMA"]) == {"Krājkonti"}
+    assert len(info) == len(info_refs) and (info["SAIKNE"].str.startswith("http")).all()
+    assert bank_rows.number_columns(info) == [5]
     assert bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)[1] == [(None, "swedbank_common")]
     # Sarkana ir tikai cilne, kurā ir rinda ar kļūdu
-    assert bank_rows.error_tabs(table, sheets) == {"Latvijas majsaimn kraj"}
+    assert bank_rows.error_tabs(table, sheets) == {"Latvijas majsaimn kraj", bank_rows.INFO_TAB}
     table.loc[4, "lapas"] = ""
     assert bank_rows.error_tabs(table, sheets) == {bank_rows.NO_EXCEL_TAB}
     # Dzeltena — cilne ar rindu „Traucē robots”
