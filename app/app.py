@@ -61,6 +61,7 @@ head = ui.head_content(
     ui.tags.script(src="plotly/plotly.min.js"),
     ui.tags.script(src=versioned("editor.js")),
     ui.tags.script(src=versioned("excel_filter.js")),
+    ui.tags.script(src=versioned("rates_paste.js")),
 )
 
 def menu_items():

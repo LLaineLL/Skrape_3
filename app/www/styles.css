@@ -2,9 +2,17 @@
 .status-ok { color: #1e7b34; font-weight: 600; }
 .status-error { color: #b42318; font-weight: 600; }
 .status-robot { color: #8a6100; font-weight: 600; }
-/* Manuālā likmju ievade: termiņu lauki režģī */
-.manual-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0 .6rem; }
-.manual-grid .form-group, .manual-grid .shiny-input-container { width: 100% !important; }
+/* Manuālā likmju ievade kā Excel tabula (iekopēšana — rates_paste.js) */
+.mg-wrap { overflow-x: auto; margin: .25rem 0 .75rem; }
+.mg-table { border-collapse: collapse; font-size: .85rem; width: 100%; table-layout: fixed; }
+.mg-table th { background: #f2f2f2; border: 1px solid #c6c6c6; padding: .2rem .25rem; font-weight: 600;
+  text-align: center; line-height: 1.15; vertical-align: bottom; }
+.mg-table td { border: 1px solid #c6c6c6; padding: 0; min-width: 3.4rem; }
+.mg-table .mg-extra { border-left: 3px solid #6c757d; }
+.mg-table.mg-single { width: auto; }
+.mg-table.mg-single td { min-width: 9rem; }
+.mg-cell { width: 100%; border: 0; padding: .3rem .35rem; text-align: right; background: #fff; }
+.mg-cell:focus { outline: 2px solid #217346; outline-offset: -2px; }
 .status-muted { color: #6c757d; }
 
 .error-box {

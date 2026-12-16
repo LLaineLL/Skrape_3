@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Callable
 
 import pandas as pd
-from shiny import reactive, render, ui
+from shiny import module, reactive, render, ui
 from shiny.types import SilentException
 
 import bank_rows
@@ -42,6 +42,23 @@ def _fmt(value) -> str:
 
 def _term_input(term) -> str:
     return f"man_t{term}"
+
+
+def rates_table(columns: list[tuple]):
+    """Likmju ievade kā Excel tabula: virsrakstu rinda un viena šūnu rinda.
+
+    columns — (virsraksts, ievades id, vērtība, termiņš mēnešos vai None). Šūnas ir parasti Shiny teksta
+    lauki; ielīmēšanu no Excel (vairākas šūnas) sadala pa šūnām editor.js (data-term — termiņš).
+    """
+    head = [ui.tags.th(title, class_="mg-extra" if term is None and len(columns) > 1 else None)
+            for title, _, _, term in columns]
+    cells = [ui.tags.td(ui.tags.input(type="text", id=module.resolve_id(input_id), value=_fmt(value),
+                                      class_="mg-cell", autocomplete="off", inputmode="decimal",
+                                      **{"data-term": term, "aria-label": title}),
+                        class_="mg-extra" if term is None and len(columns) > 1 else None)
+             for title, input_id, value, term in columns]
+    return ui.div(ui.tags.table(ui.tags.thead(ui.tags.tr(*head)), ui.tags.tbody(ui.tags.tr(*cells)),
+                                class_="mg-table" + (" mg-single" if len(columns) == 1 else "")), class_="mg-wrap")
 
 
 def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) -> ManualApi:
@@ -172,17 +189,19 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         row = st["row"]
         variant, rates, amount = st["values"]
         if row["produkts"] == PRODUCT_DEPOSIT:
-            fields = ui.div(ui.div(*[ui.input_text(_term_input(t), term_label(t), value=_fmt(rates.get(t)))
-                                     for t in st["terms"]], class_="manual-grid"),
-                            ui.input_text("man_min", "Minimālā summa, EUR (neobligāti)", value=_fmt(amount)))
+            columns = [(term_label(t), _term_input(t), rates.get(t), t) for t in st["terms"]]
+            columns.append(("Min. summa (EUR)", "man_min", amount, None))
         else:
-            fields = ui.input_text("man_rate", "Procentu likme, %", value=_fmt(rates.get(None)))
+            columns = [("Procentu likme", "man_rate", rates.get(None), None)]
+        fields = rates_table(columns)
         return ui.card(
             ui.card_header(f"Likmes manuāli — {st['label']}"),
             ui.p("Šīs bankas lapā traucē robotu pārbaude, tāpēc likmes ievada cilvēks. Atver bankas lapu ",
                  ui.a(row["url"], href=row["url"], target="_blank"),
-                 " un ieraksti EUR likmes laukos (procentos, piem., 2,75) vai iedod MI asistentam (pa labi) likmju "
-                 "tabulas ekrānšāviņu (poga „+” vai Ctrl+V čata laukā) — tas aizpildīs laukus.", class_="info-note"),
+                 " un ieraksti EUR likmes tabulā (procentos, piem., 2,75) vai iekopē tās kā Excel (Ctrl+V): "
+                 "vairākas šūnas pēc kārtas, divas kolonnas „termiņš | likme” vai rindu ar termiņu virsrakstiem. "
+                 "Vari arī iedot MI asistentam (pa labi) likmju tabulas ekrānšāviņu (poga „+” vai Ctrl+V čata "
+                 "laukā) — tas aizpildīs tabulu.", class_="info-note"),
             ui.p(f"Jauna banka: uz VM tiks nosūtīta arī banku saraksta rinda (skripts {row['skripts']}.py — to var "
                  "uzrakstīt vēlāk, kad lapa vairs netraucēs).", class_="status-muted") if st["new_row"] else None,
             ui.input_text("man_variant", "Paveids — produkta nosaukums rezultātu tabulā", value=variant, width="100%"),
