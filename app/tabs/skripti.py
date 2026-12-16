@@ -24,6 +24,10 @@ STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: za
                  bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
 SCRIPT_TAB = "Skripts"
 SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skriptu zem tabulas
+# Tabulas kolonnu grupas (virsraksti virs kolonnām)
+SCRIPT_GROUP = "Darbības ar skriptiem"
+RESULT_GROUP = "Rezultāts pēc skriptu veiksmīgas iedarbināšanas"
+NO_EXCEL_GROUP = "Rinda banku sarakstā (nav nevienā rezultātu tabulā)"
 
 
 @module.ui
@@ -233,8 +237,11 @@ def tab_server(input, output, session, ctx: Ctx):
         movable = input.sheet_tab() != bank_rows.NO_EXCEL_TAB  # secība ir tikai rezultātu tabulās
         # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina)
         actions = [action_buttons(n, idx, script, movable) for n, (idx, script) in enumerate(refs)]
+        # Virsraksti virs kolonnām: pa kreisi darbības ar skriptu, pa labi tas, ko skripts ir ieguvis
+        right = RESULT_GROUP if movable else NO_EXCEL_GROUP
+        groups = [(SCRIPT_GROUP, len(bank_rows.TAIL)), (right, len(df.columns) - len(bank_rows.TAIL))]
         # Likmes un summas — pa labi, kā Excel; statusa šūna iekrāsota, likmju šūnas paliek baltas
-        return excel_grid.table(df, key=input.sheet_tab(), actions=actions,
+        return excel_grid.table(df, key=input.sheet_tab(), actions=actions, groups=groups,
                                 numbers=bank_rows.number_columns(df), colors={"Statuss": STATUS_COLORS})
 
     @render.ui

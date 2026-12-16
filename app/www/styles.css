@@ -81,7 +81,16 @@
   font-size: .9rem; min-width: 100%; }
 .xf-table th, .xf-table td { border-right: 1px solid #d4d4d4; border-bottom: 1px solid #d4d4d4; padding: 2px 6px;
   white-space: nowrap; }
-.xf-table thead th { background: #f3f3f3; font-weight: 600; color: #222; position: sticky; top: 0; z-index: 1; }
+.xf-table thead { position: sticky; top: 0; z-index: 1; }  /* abas galvenes rindas paliek redzamas */
+.xf-table thead th { background: #f3f3f3; font-weight: 600; color: #222; }
+/* Kolonnu grupas: zila — darbības ar skriptiem, zaļa — rezultāts; starp tām bieza līnija */
+.xf-table .xf-groups th { text-align: center; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em;
+  padding: 3px 6px; }
+.xf-table .xf-groups th.xf-g0 { background: #cfe2f3; color: #0b4f8a; }
+.xf-table .xf-groups th.xf-g1 { background: #d9ead3; color: #1d5e36; }
+.xf-table thead th.xf-g0 { background-color: #e8f1fa; }
+.xf-table thead th.xf-g1 { background-color: #eef6ea; }
+.xf-table .xf-split { border-left: 3px solid #6c757d; }
 .xf-table td.num { text-align: right; }
 .xf-table tbody tr:hover td { background-image: linear-gradient(rgba(33, 115, 70, .06), rgba(33, 115, 70, .06)); }
 .xf-btn { border: 1px solid #c8c8c8; background: #fff; border-radius: 2px; font-size: .7rem; line-height: 1;

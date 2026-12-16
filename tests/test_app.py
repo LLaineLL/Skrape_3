@@ -106,9 +106,13 @@ def test_sheet_tabs_like_excel(vm):
 
     # Tabula ar Excel filtru: pogas pirmajā kolonnā (bez filtra), filtra poga katrā datu kolonnā
     html = str(excel_grid.table(savings, key="Latvijas majsaimn kraj", actions=["A"] * len(savings),
-                                numbers=[5], colors={"Statuss": {"kļūda": "#f8d7da"}}))
+                                numbers=[5], colors={"Statuss": {"kļūda": "#f8d7da"}},
+                                groups=[("Darbības ar skriptiem", 3), ("Rezultāts", 3)]))
     assert html.count('class="xf-btn"') == len(savings.columns) and 'data-col="Skripts"' in html
-    assert '<th class="xf-actions">Darbības</th>' in html and "background-color: #f8d7da" in html
+    # Grupu virsraksti: pirmajai grupai pieder arī pogu kolonna (1 + 3), otrā atdalīta ar līniju
+    assert '<th colspan="4" class="xf-g0">Darbības ar skriptiem</th>' in html
+    assert '<th colspan="3" class="xf-g1 xf-split">Rezultāts</th>' in html
+    assert '<th class="xf-actions xf-g0">Darbības</th>' in html and "background-color: #f8d7da" in html
 
     assert bank_rows.tab_view("Baltija majsaimn", table, scripts, latest, sheets)[0].empty
     assert bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)[1] == [(None, "swedbank_common")]

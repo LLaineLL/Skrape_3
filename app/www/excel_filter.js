@@ -8,7 +8,8 @@
 
   const text = (td) => (td ? td.textContent.trim() : "");
   const filtersOf = (table) => (state[table.dataset.key] = state[table.dataset.key] || {});
-  const headers = (table) => Array.from(table.tHead.rows[0].cells);
+  // Kolonnu virsraksti — pēdējā galvenes rindā (virs tās var būt grupu virsraksti)
+  const headers = (table) => Array.from(table.tHead.rows[table.tHead.rows.length - 1].cells);
 
   // Vai rinda atbilst visiem filtriem (izņemot kolonnu skip — tās vērtību sarakstam)
   function passes(table, tr, skip) {

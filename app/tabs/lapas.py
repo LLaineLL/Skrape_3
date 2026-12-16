@@ -1,7 +1,7 @@
 """Cilne „Veikt izmaiņas tabulās”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
 dzēšana un secība (30.). Lapa „Info” aizpildās automātiski un vienmēr ir pēdējā.
 
-Izkārtojums kā cilnē „Veikt izmaiņas skriptos”: tabula ar pogām katrā rindā (▲, ▼, Labot, Dzēst),
+Izkārtojums kā cilnē „Veikt izmaiņas skriptos”: tabula ar pogām katras rindas sākumā (▲, ▼, Labot, Dzēst),
 lapas pievienošana un labošana — uznirstošā logā. Lapas pārdēvēšana vai dzēšana maina arī banku
 saraksta rindas (kolonna "lapas") — tajā pašā commit.
 """
@@ -25,11 +25,7 @@ def tab_ui():
     return ui.card(
         ui.card_header("Rezultātu tabulas"),
         ui.output_ui("no_vm"),
-        ui.p("Katra rezultātu tabula ir viena Excel faila lapa, šajā secībā; pēdējā vienmēr ir automātiskā lapa „Info”. "
-             "Krājkontu tabulu kolonnas: "
-             "KREDITIESTADE | Nosaukums | Procentu likme; noguldījumu tabulās — KREDITIESTADE un termiņu kolonnas. "
-             "Secību maina ar ▲ ▼ rindā. Kurās tabulās ir katra banka, izvēlas cilnē „Veikt izmaiņas skriptos” "
-             "→ „Labot”.", class_="info-note"),
+        ui.p("Katra rezultātu tabula ir viena Excel faila lapa.", class_="info-note"),
         ui.div(ui.input_action_button("new_sheet", "+ Pievienot rezultātu tabulu", class_="btn-primary"),
                ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                class_="d-flex gap-2 mb-2"),
@@ -84,8 +80,9 @@ def tab_server(input, output, session, ctx: Ctx):
         df = sheet_edit.sheets_table(d["sheets"], d["banks"])
         info = len(df) - 1
         last = len(d["sheets"]) - 1
-        df["Darbības"] = [action_buttons(n, last) if n < info else "" for n in range(len(df))]
-        styles = [{"cols": [0, 4], "style": {"text-align": "right"}},
+        # Pogas pa kreisi, kā cilnē „Veikt izmaiņas skriptos”
+        df.insert(0, "Darbības", [action_buttons(n, last) if n < info else "" for n in range(len(df))])
+        styles = [{"cols": [1, 5], "style": {"text-align": "right"}},  # Nr. un Rindas
                   {"rows": [info], "style": {"color": "#777", "font-style": "italic"}}]
         return render.DataGrid(df, selection_mode="none", width="100%", styles=styles)
 
