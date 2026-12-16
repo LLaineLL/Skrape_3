@@ -93,13 +93,36 @@
   // Aizverot vai pārlādējot cilni, pārlūks jautā, vai tiešām iziet. Jautājuma tekstu nosaka pārlūks
   // (savu tekstu tas neļauj rādīt); jautā tikai, kamēr lietotne darbojas un nav nospiests „Beigt darbu”.
   let leaving = false;
+  const running = () => !leaving && !!(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected());
   window.addEventListener("beforeunload", (ev) => {
-    if (leaving || !(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())) return;
+    if (!running()) return;
     ev.preventDefault();
     ev.returnValue = "";
   });
-  Shiny.addCustomMessageHandler("app_quit", (_msg) => {  // „Beigt darbu” → „Iziet”
+
+  // Pārlūka „Atpakaļ”: beforeunload jautājumu pārlūki šai pogai bieži nerāda, tāpēc vēsturē ir viens
+  // starpsolis. „Atpakaļ” to noņem, un lietotne jautā savā logā; „Atcelt” — starpsolis tiek ielikts no jauna.
+  // Starpsoli liek tikai pēc lietotāja darbības lapā, citādi pārlūks to izlaiž.
+  let trapped = false;
+  const trap = () => {
+    if (trapped || !running()) return;
+    trapped = true;
+    history.pushState({ likmes: true }, "");
+  };
+  document.addEventListener("pointerdown", trap, true);
+  document.addEventListener("keydown", trap, true);
+  window.addEventListener("popstate", () => {
+    if (!trapped || !running()) return;
+    trapped = false;
+    Shiny.setInputValue("back_pressed", Date.now(), { priority: "event" });
+  });
+  Shiny.addCustomMessageHandler("back_trap", (_msg) => trap());
+
+  Shiny.addCustomMessageHandler("app_quit", (msg) => {  // „Beigt darbu” vai „Atpakaļ” → „Iziet”
     leaving = true;
+    if (msg.back) {  // lietotājs gribēja atpakaļ — uz lapu pirms lietotnes (klikšķis logā varēja ielikt starpsoli)
+      history.go(trapped ? -2 : -1);
+    }
     document.body.classList.add("app-ended");
     document.body.innerHTML = `<div class="app-ended-box"><h4>Darbs beigts</h4>
       <p>Programma ir aizvērta. Šo pārlūka cilni tagad var aizvērt.</p>

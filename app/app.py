@@ -185,10 +185,25 @@ def server(input, output, session):
                   ui.input_action_link("change_user", "Mainīt", class_="ms-2 small"))
         return ui.div("Lietotni tagad lieto: ", ui.strong(name), change, class_="user-badge")
 
+    quit_back = reactive.Value(False)  # iziešanu sāka pārlūka poga „Atpakaļ” — pēc „Iziet” jāaiziet atpakaļ
+
     @reactive.effect
     @reactive.event(input.quit)
     def _ask_quit():
-        """„Beigt darbu”: apstiprinājums; ja kaut kas tiek labots, labošana tiks atcelta."""
+        quit_back.set(False)
+        show_quit()
+
+    @reactive.effect
+    @reactive.event(input.back_pressed)  # pārlūka „Atpakaļ” (editor.js)
+    async def _ask_back():
+        if not user():  # vārda logs vēl atvērts — to neaizstāj; „Atpakaļ” atkal tiek aizturēts
+            await session.send_custom_message("back_trap", {})
+            return
+        quit_back.set(True)
+        show_quit()
+
+    def show_quit():
+        """Apstiprinājums iziešanai; ja kaut kas tiek labots, labošana tiks atcelta."""
         held = [vm_locks.label(obj) for obj in ctx.held]
         note = (ui.div(ui.strong("Nesaglabātās izmaiņas tiks atmestas: "), "; ".join(held), class_="error-box mt-2")
                 if held else None)
@@ -202,7 +217,8 @@ def server(input, output, session):
     @reactive.event(input.quit_ok)
     async def _quit():
         ui.modal_remove()
-        await session.send_custom_message("app_quit", {})  # pārlūks parāda „Darbs beigts”
+        # pārlūks parāda „Darbs beigts”; ja sāka ar „Atpakaļ” — aiziet uz iepriekšējo lapu
+        await session.send_custom_message("app_quit", {"back": quit_back()})
         await session.close()  # on_ended noņem bloķēšanas atzīmes
 
     for _, module, tab_id in TABS:
