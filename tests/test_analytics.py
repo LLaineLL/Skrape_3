@@ -84,6 +84,22 @@ def test_tools_default_to_newest_and_previous(vm):
     assert "Excel faili (jaunākais pirmais): 2026-12-08, 2026-12-01" in tools.results_overview(vm)
 
 
+def test_anomalies_latest_against_previous(vm, tmp_path):
+    """Lielas izmaiņas (≥ 0,5 p.p.), pazudušas likmes, neticamas likmes, termiņu līkne; mazas izmaiņas — nav."""
+    small = tools.find_anomalies(vm)  # 2026-12-08 pret 2026-12-01: 3 months +0,25 — nav anomālija
+    assert isinstance(small, str) or "liela izmaiņa" not in small["summary"]
+    excel(tmp_path, "2026-12-15", 4.0, None, 12.0)  # 3 m. +1,75; B pazudusi; krājkonts 12 %
+    excel_data._cache.clear()
+    item = tools.find_anomalies(vm)
+    assert item["title"] == "Anomālijas — 2026-12-15 pret 2026-12-08"
+    s = item["summary"]
+    assert "Term — Banka A, 3 months: liela izmaiņa — 2.25 → 4 (+1.75 p.p.)" in s
+    assert "Term — Banka B" in s and ("pazudusi likme" in s or "pazudusi banka" in s)
+    assert "Kraj — Banka A, Procentu likme: neticama likme — 12 % (ārpus 0–10 %)" in s
+    assert "Term — Banka A, 12 months: termiņu līkne — likme 2.5 — par 1.5 p.p. zemāka nekā 3 months (4)" in s
+    assert "<table" in item["html"] and "≥ 0.5 p.p." in s
+
+
 def test_charts(vm):
     history = tools.chart_history(vm, "Term", "12", banks="banka a")
     assert history["html"].count('"mode":"lines+markers"') == 1 and "2026-12-01 2.5" in history["summary"]

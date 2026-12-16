@@ -8,6 +8,7 @@ import re
 from bs4 import BeautifulSoup, Comment
 
 import analytics
+import anomalies
 import excel_data
 import vm_data
 import vm_files
@@ -151,6 +152,10 @@ def chart_history(vm, sheet: str, column: str, banks: str = "") -> dict:
 
 def chart_banks(vm, sheet: str, column: str, date: str = "") -> dict:
     return analytics.chart_banks(excel_data.load_results(vm), sheet, column, date)
+
+
+def find_anomalies(vm) -> dict | str:
+    return anomalies.report(excel_data.load_results(vm))
 
 
 def chart_terms(vm, sheet: str, banks: str = "", date: str = "") -> dict:

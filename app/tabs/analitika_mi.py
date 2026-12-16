@@ -18,6 +18,11 @@ from .common import Ctx
 GREETING = ("Sveiki! Varu izveidot grafikus un tabulas no rezultātu tabulām (Excel failiem). Spied "
             "**„Izveidot analītiku ar MI”** vai pajautā, piem., „parādi SEB 12 months likmes vēsturi”.")
 CREATE_REQUEST = "Lūdzu, izveido analītiku pēc noteikumiem."
+# Atverot cilni, MI uzreiz pasaka, vai pēdējā failā ir anomālijas (instrukcija šeit, nevis noteikumos, lai
+# darbotos arī ar lietotāja noteikumiem VM, kuros par anomālijām nekas nav rakstīts)
+ANOMALY_REQUEST = ("Izsauc rīku find_anomalies un īsi pastāsti, vai pēdējā rezultātu failā pret iepriekšējo ir "
+                   "anomālijas. Ja nav — pasaki to vienā teikumā. Ja ir — sagrupē tās (piem., lielas izmaiņas, "
+                   "pazudušas likmes) un nosauc svarīgākās; skaitļus ņem tikai no rīka rezultāta.")
 MAX_ITEMS = 12  # vecākās kartītes tiek noņemtas
 
 
@@ -29,6 +34,15 @@ def chat_card():
                ui.input_action_link("rules_link", "Labot MI analītikas noteikumus", class_="small"),
                class_="d-flex gap-3 align-items-center mb-2"),
         ui.chat_ui("ai_chat", placeholder="Jautā par likmēm…", height="560px", show_history=False, width="100%"))
+
+
+def _anomaly_text(vm) -> str:
+    """Pārbaudes rezultāts bez MI (ja MI nav iestatīts)."""
+    try:
+        result = tools.find_anomalies(vm)
+    except Exception as e:  # VM vai Excel kļūda — paziņojums čatā, ne lietotnes kļūda
+        return f"Anomālijas pārbaudīt neizdevās: {e}"
+    return result if isinstance(result, str) else f"**{result['title']}**\n\n" + result["summary"].replace("\n", "  \n")
 
 
 def chat_server(input, session, ctx: Ctx, items: reactive.Value):
@@ -48,12 +62,27 @@ def chat_server(input, session, ctx: Ctx, items: reactive.Value):
         ui.notification_show("Noteikumi ir kartītē „MI analītikas noteikumi”. Pēc saglabāšanas pārlādē lapu.",
                              type="message", duration=8)
 
+    checked = [False]  # anomālijas pārbauda vienreiz sesijā — pirmoreiz atverot cilni
+
+    def first_open() -> bool:
+        if checked[0] or not ctx.opened("analitika"):
+            return False
+        checked[0] = True
+        return True
+
     if problem or not ctx.vm:
         chat = ui.Chat("ai_chat", greeting=GREETING)
 
         @chat.on_user_submit
         async def _no_llm(user_input: str):
             await chat.append_message(f"MI nevar atbildēt: {problem or ctx.vm_error}")
+
+        @reactive.effect
+        async def _anomalies_without_ai():  # bez MI — lietotnes pārbaudes rezultāts tāpat kā tekstā
+            if not ctx.vm or not first_open():
+                return
+            result = await asyncio.to_thread(_anomaly_text, ctx.vm)
+            await chat.append_message(result)
         return
 
     try:  # noteikumus nolasa sarunas sākumā (system prompt sarunas laikā nemaina)
@@ -104,6 +133,12 @@ def chat_server(input, session, ctx: Ctx, items: reactive.Value):
         return tools.chart_banks(ctx.vm, sheet, column, date)
 
     @tool
+    def find_anomalies() -> dict | str:
+        """Anomālijas jaunākajā Excel failā pret iepriekšējo: lielas izmaiņas, pazudušas vai jaunas likmes un
+        bankas, neticamas likmes, termiņu līknes lēcieni. Anomālijas atrod lietotne; tu tās tikai paskaidro."""
+        return tools.find_anomalies(ctx.vm)
+
+    @tool
     def chart_terms(sheet: str, banks: str = "", date: str = "") -> dict:
         """Termiņu līkne (likme pret termiņu) noguldījumu tabulai; banks — atdalītas ar „;”."""
         return tools.chart_terms(ctx.vm, sheet, banks, date)
@@ -113,6 +148,13 @@ def chat_server(input, session, ctx: Ctx, items: reactive.Value):
     @chat.on_user_submit
     async def _answer(user_input: str):
         response = await client.stream_async(user_input, content="all")
+        await chat.append_message_stream(response)
+
+    @reactive.effect
+    async def _anomalies():  # pirmoreiz atverot cilni — MI uzreiz pasaka, vai ir anomālijas
+        if not first_open():
+            return
+        response = await client.stream_async(ANOMALY_REQUEST, content="all")
         await chat.append_message_stream(response)
 
     @reactive.effect

@@ -20,6 +20,9 @@ Kad lietotājs lūdz „izveidot analītiku”:
 4. Tabulai „Latvija majsaimn. term”: show_table (izmaiņas pret iepriekšējo failu).
 5. Beigās 3–5 teikumu kopsavilkums: kur likmes augstākās, kas mainījies kopš iepriekšējā faila.
 
+Anomālijas (lielas izmaiņas, pazudušas likmes u. c.) pēdējā failā pret iepriekšējo atrod rīks find_anomalies;
+tu tās nemeklē pats, bet paskaidro rīka rezultātu. Atverot cilni, lietotne to lūdz automātiski.
+
 Uz citiem jautājumiem atbildi ar piemērotāko rīku (piem., termiņu līkne — chart_terms).
 Ja rīks atgriež kļūdu ar derīgajām vērtībām, izlabo parametru un mēģini vēlreiz.
 """
