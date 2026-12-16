@@ -20,6 +20,18 @@ class Ctx:
     held: dict[str, str] = field(default_factory=dict)  # šīs sesijas atzīmes: {objekts: lietotājs}
     # VM koda versija (vm_version.CodeStatus); None — vēl nav pārbaudīta
     code_status: reactive.Value = field(default_factory=lambda: reactive.Value(None))
+    # Atvērtās sadaļas: neredzamās cilnes datus no VM ielādē tikai, kad tās atver (ātrāks sākums)
+    # (katrai cilnei sava vērtība — atverot citu cilni, šīs dati netiek ielādēti no jauna)
+    seen: dict[str, reactive.Value] = field(default_factory=dict)
+
+    def _seen(self, tab: str) -> reactive.Value:
+        return self.seen.setdefault(tab, reactive.Value(False))
+
+    def opened(self, tab: str) -> bool:
+        return self._seen(tab)()
+
+    def mark_opened(self, tab: str) -> None:
+        self._seen(tab).set(True)
 
     def bump(self) -> None:
         self.refresh.set(self.refresh.get() + 1)

@@ -48,7 +48,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def results():
         ctx.refresh()
         input.reload()
-        if not ctx.vm:
+        if not ctx.vm or not ctx.opened("analitika"):  # Excel failus lasa, kad cilni atver
             return None
         try:
             return call(excel_data.load_results, ctx.vm)

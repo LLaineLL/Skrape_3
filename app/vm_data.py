@@ -61,7 +61,11 @@ def latest_status(vm) -> pd.DataFrame:
 def all_rates(vm) -> pd.DataFrame:
     """Visu skrāpēšanas notikumu likmes vienā tabulā ar kolonnu "laiks" (datetime)."""
     frames = []
-    for stamp in run_stamps(vm, "likmes_"):
+    stamps = run_stamps(vm, "likmes_")
+    new = [f"{HISTORY_DIR}/likmes_{s}.csv" for s in stamps if f"likmes_{s}.csv" not in _cache]
+    for rel, data in vm.read_many(new).items():  # jaunos failus — vienā komandā
+        _cache[rel.rsplit("/", 1)[1]] = _csv(data)
+    for stamp in stamps:
         df = history_file(vm, f"likmes_{stamp}.csv").copy()
         df["laiks"] = datetime.strptime(stamp, TIME_FORMAT)
         frames.append(df)

@@ -18,6 +18,9 @@ class FakeVM:
     def read_bytes(self, rel: str) -> bytes:
         return self._p(rel).read_bytes()
 
+    def read_many(self, rels: list[str]) -> dict[str, bytes]:
+        return {r: self._p(r).read_bytes() for r in rels if self._p(r).is_file()}
+
     def read_text(self, rel: str) -> str:
         return self.read_bytes(rel).decode("utf-8-sig")
 

@@ -37,14 +37,22 @@ def subject_text(results: list[EntryResult], started: datetime, excel_error: str
     day = f"{started:%Y-%m-%d}"
     if failed:
         return f"Likmes {day}: neizdevās {failed} no {len(results)}"
+    manual = sum(r.manual for r in results)
     if excel_error:
         return f"Likmes {day}: visas {len(results)} izdevās, bet Excel nav izveidots"
-    return f"Likmes {day}: visas {len(results)} izdevās"
+    if manual and manual == len(results):  # piem., pēc manuālas ievades VM ierakstīja tikai šo rindu
+        return f"Likmes {day}: manuāli ievadītās likmes veiksmīgi saglabātas VM"
+    return f"Likmes {day}: visas {len(results)} izdevās" + (f" (manuāli ievadītas: {manual})" if manual else "")
 
 
 def body_text(results: list[EntryResult], started: datetime, excel_name: str | None,
               warnings: list[str] | None = None, excel_error: str = "") -> str:
     parts = [f"Skrāpēšana sākta {started:%Y-%m-%d %H:%M}.", "", summary_text(results), ""]
+    saved = [r for r in results if r.manual and r.ok]
+    if saved:  # lietotājam jāredz, ka viņa ievadītās likmes VM ir saglabātas
+        parts += ["Manuāli ievadītās likmes veiksmīgi saglabātas VM (likmju vēsturē):",
+                  *(f"  ✓ {r.bank_name} — {r.entry.product}, {r.entry.segment}: {len(r.rates)} likmes" for r in saved),
+                  ""]
     if excel_name:
         parts.append(f"Excel fails izveidots: {excel_name}")
         if any(not r.ok for r in results):  # Excel kavē tikai Excel lapu rindu kļūdas

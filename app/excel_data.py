@@ -68,11 +68,11 @@ def read_workbook(data: bytes, name: str) -> pd.DataFrame:
 def load_results(vm) -> pd.DataFrame:
     """Visi Excel faili (vecākais pirmais). Jaunāko lasa vienmēr no jauna: tās pašas dienas palaidiens to pārraksta."""
     names = sorted(vm_data.excel_files(vm))
-    frames = []
-    for i, name in enumerate(names):
-        if name not in _cache or i == len(names) - 1:
-            _cache[name] = read_workbook(vm.read_bytes(f"output/{name}"), name)
-        frames.append(_cache[name])
+    wanted = [f"output/{n}" for i, n in enumerate(names) if n not in _cache or i == len(names) - 1]
+    for rel, data in vm.read_many(wanted).items():  # vienā komandā, nevis katrs fails atsevišķi
+        name = rel.rsplit("/", 1)[1]
+        _cache[name] = read_workbook(data, name)
+    frames = [_cache[n] for n in names if n in _cache]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=COLUMNS)
 
 

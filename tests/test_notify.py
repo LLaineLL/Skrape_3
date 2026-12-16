@@ -39,6 +39,16 @@ def test_excel_error_in_subject_and_body():
     assert "Excel fails netika izveidots: excel_termini.csv" in body and "termiņi [2]" in body
 
 
+def test_manual_rates_saved_message():
+    manual = EntryResult(ENTRY, "Banka M", manual=True, manual_note="ievadītas manuāli 2026-11-23 05:50 (Anna)")
+    assert notify.subject_text([manual], STARTED) == "Likmes 2026-11-23: manuāli ievadītās likmes veiksmīgi saglabātas VM"
+    both = [EntryResult(ENTRY, "Banka A"), manual]
+    assert notify.subject_text(both, STARTED) == "Likmes 2026-11-23: visas 2 izdevās (manuāli ievadītas: 1)"
+    body = notify.body_text(both, STARTED, None)
+    assert "Manuāli ievadītās likmes veiksmīgi saglabātas VM" in body and "  ✓ Banka M — krājkonts" in body
+    assert "saglabātas VM" not in notify.body_text([EntryResult(ENTRY, "Banka A")], STARTED, None)
+
+
 def test_not_configured_saves_summary(tmp_path, results):
     assert notify.notify(results, STARTED, tmp_path) == notify.EMAIL_NOT_SET
     assert read_summary(tmp_path)["epasts"] == "nav iestatīts"

@@ -10,6 +10,7 @@ import io
 import logging
 import os
 import shlex
+import tarfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -172,6 +173,33 @@ class VMClient:
 
     def read_text(self, rel: str) -> str:
         return self.read_bytes(rel).decode("utf-8-sig")
+
+    def read_many(self, rels: list[str], timeout: int = 120) -> dict[str, bytes]:
+        """Vairāki faili vienā SSH komandā (tar) — daudz ātrāk nekā katrs atsevišķi caur SFTP, jo katrs SFTP
+        fails prasa vairākus tīkla apmaiņas soļus. Neesošie faili rezultātā netiek iekļauti."""
+        if not rels:
+            return {}
+        paths = [str(PurePosixPath(self._path(r)).relative_to(self.app_dir)) for r in rels]
+        command = (f"cd {shlex.quote(str(self.app_dir))} && "
+                   f"tar -cf - --ignore-failed-read -- {shlex.join(paths)} 2>/dev/null; true")
+        with self._lock:
+            try:
+                _, stdout, _ = self._connect().exec_command(command, timeout=timeout)
+                data = stdout.read()
+                stdout.channel.recv_exit_status()
+            except (OSError, paramiko.SSHException) as e:
+                self.close()
+                raise VMError(f"Neizdevās nolasīt failus no VM: {e}") from e
+        found = {}
+        try:
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
+                for member in tar:
+                    f = tar.extractfile(member) if member.isfile() else None
+                    if f is not None:
+                        found[member.name] = f.read()
+        except tarfile.TarError as e:
+            raise VMError(f"Neizdevās nolasīt failus no VM: {e}") from e
+        return {rel: found[p] for rel, p in zip(rels, paths) if p in found}
 
     def listdir(self, rel: str) -> list[str]:
         with self._lock:

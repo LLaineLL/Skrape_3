@@ -41,13 +41,12 @@ def app_code_files() -> list[str]:
 
 def code_status(vm) -> CodeStatus:
     status = CodeStatus()
-    for rel in app_code_files():
-        try:
-            on_vm = vm.read_bytes(rel)
-        except FileNotFoundError:
+    rels = app_code_files()
+    on_vm = vm.read_many(rels)  # visi faili vienā komandā — pārbaude notiek, atverot lietotni
+    for rel in rels:
+        if rel not in on_vm:
             status.missing.append(rel)
-            continue
-        if not _same(on_vm, (ROOT / rel).read_bytes()):
+        elif not _same(on_vm[rel], (ROOT / rel).read_bytes()):
             status.differ.append(rel)
     try:  # setup.sh komandā ieliek VM mapes ceļu
         result = vm.run(["cat", COMMAND_PATH], timeout=30)

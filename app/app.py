@@ -125,6 +125,11 @@ def server(input, output, session):
         if not known:
             await session.send_custom_message("name_ready", {})
 
+    @reactive.effect
+    def _seen_tab():  # cilnes, kuras lietotājs ir atvēris (sk. Ctx.opened)
+        if input.nav():
+            ctx.mark_opened(input.nav())
+
     notified = reactive.Value(False)  # paziņojums par VM kodu tiek rādīts vienreiz sesijā
 
     @reactive.effect

@@ -34,7 +34,7 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.effect
     def _choices():
         ctx.refresh()
-        if not ctx.vm:
+        if not ctx.vm or not ctx.opened("faili"):  # sarakstu lasa, kad cilni atver
             return
         ui.update_select("excel", choices=call(vm_data.excel_files, ctx.vm) or [])
         stamps = call(vm_data.run_stamps, ctx.vm) or []

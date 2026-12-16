@@ -82,7 +82,7 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.effect
     def _check_running():  # sākumā un pēc „Pārlādēt” — varbūt skrāpēšanas notikums jau notiek (piem., cron)
         input.reload()
-        if ctx.vm:
+        if ctx.vm and ctx.opened("parskats"):  # pārbauda, kad cilni atver
             running.set(bool(call(vm_data.is_running, ctx.vm)))
 
     @reactive.effect
