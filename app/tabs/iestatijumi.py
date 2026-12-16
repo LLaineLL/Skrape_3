@@ -8,9 +8,8 @@ from shiny import module, reactive, render, ui
 import analytics_rules
 import mi_rules
 import vm_files
-import vm_version
 from sync.vm import VMError
-from . import rules_card
+from . import rules_card, vm_code
 from .common import Ctx, call, need_vm, show_backup
 
 
@@ -48,7 +47,6 @@ def tab_ui():
 @module.server
 def tab_server(input, output, session, ctx: Ctx):
     backup_shown = reactive.Value(0)  # pārzīmē rezerves kopijas statusu pēc darbībām
-    code_checked = reactive.Value(0)  # pārbauda VM koda versiju no jauna
 
     @render.ui
     def connection():
@@ -94,27 +92,23 @@ def tab_server(input, output, session, ctx: Ctx):
     # ---------- VM koda versija ----------
 
     @render.ui
-    def code_state():
-        code_checked()
-        input.check_code()
+    def code_state():  # rezultātu nolasa lietotnes atvēršanā (app.py); šeit to tikai rāda
+        status = ctx.code_status()
         if not ctx.vm:
             return None
-        status = call(vm_version.code_status, ctx.vm)
         if status is None:
-            return ui.p("VM koda versiju neizdevās pārbaudīt.", class_="status-error")
+            return ui.p("Pārbauda VM koda versiju…", class_="status-muted")
+        if status.error:
+            return ui.p(f"VM koda versiju neizdevās pārbaudīt: {status.error}", class_="status-error")
         if status.up_to_date:
             note = (" (likmes-cmd versiju nevarēja nolasīt)" if status.command == "unknown" else "")
             return ui.p("✔ VM ir jaunākā VM koda versija — tāda pati kā šajā lietotnē." + note, class_="status-ok")
-        parts = []
-        if status.differ or status.missing:
-            files = [*status.differ, *(f"{rel} (VM nav)" for rel in status.missing)]
-            parts.append(ui.div(ui.strong("VM kods atšķiras no lietotnes — spied „Atjaunināt VM kodu”. "),
-                                f"Faili ({len(files)}): {', '.join(files)}."))
-        if status.command == "differ":
-            parts.append(ui.div(ui.strong("Komanda likmes-cmd VM ir cita versija. "),
-                                "To atjaunina tikai vm/setup.sh: iekopē VM mapes runner/, scrapers/, vm/ un palaid "
-                                "sudo bash vm/setup.sh.", class_="mt-1"))
-        return ui.div(*parts, class_="alert alert-warning py-2 mb-2")
+        return ui.div(*vm_code.describe(status), class_="alert alert-warning py-2 mb-2")
+
+    @reactive.effect
+    @reactive.event(input.check_code)
+    def _check_code():
+        vm_code.check(ctx)
 
     @reactive.effect
     @reactive.event(input.update)
@@ -133,24 +127,9 @@ def tab_server(input, output, session, ctx: Ctx):
     async def _update():
         ui.modal_remove()
         try:
-            update()
+            vm_code.update(ctx)  # ctx.bump() pārzīmē arī rezerves kopijas statusu
         finally:  # smilšu pulkstenis jāaizver arī kļūdas gadījumā
             await session.send_custom_message("busy_done", {})
-
-    def update() -> None:
-        if not ctx.vm:
-            return
-        if not ctx.user():
-            ui.notification_show("Ievadi savu vārdu (augšā labajā stūrī — „Mainīt”) — tas būs commit autors", type="error")
-            return
-        result = call(vm_files.update_vm_code, ctx.vm, ctx.user())
-        if result is not None:
-            sent, backup = result
-            ui.notification_show(f"VM kods atjaunināts: nosūtīti {len(sent)} faili", type="message")
-            show_backup(backup)
-            backup_shown.set(backup_shown() + 1)
-            code_checked.set(code_checked() + 1)
-            ctx.bump()
 
     # ---------- MI noteikumi (abiem failiem viens modulis) ----------
 

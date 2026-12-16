@@ -76,11 +76,20 @@
 
   // Lietotāja vārds: pārlūks atceras iepriekš ievadīto (tikai šajā datorā), lietotne to piedāvā logā
   const USER_KEY = "likmes_lietotajs";
-  document.addEventListener("DOMContentLoaded", () => $(document).on("shiny:sessioninitialized", () => {
+  document.addEventListener("DOMContentLoaded", () => {
+    // Vārda logs ir lapas HTML (app.py): iepriekšējo vārdu piedāvā izvēlnē zem lauka
     let saved = "";
     try { saved = localStorage.getItem(USER_KEY) || ""; } catch (e) { /* privātais režīms */ }
-    Shiny.setInputValue("saved_user", saved, { priority: "event" });
-  }));
+    const list = document.getElementById("user_name_list");
+    if (saved && list && !list.options.length) list.append(new Option(saved, saved));
+    // Shiny šim logam (nav veidots ar modal_show) aizvēršanas apstrādi nepievieno: pēc aizvēršanas
+    // to izņem, lai „Mainīt” atvērtu jaunu logu kā parasti
+    $("#shiny-modal-wrapper.name-start").on("hidden.bs.modal", function (e) {
+      if (e.target.id !== "shiny-modal") return;
+      Shiny.unbindAll(this);
+      $(this).remove();
+    });
+  });
   Shiny.addCustomMessageHandler("save_user", (msg) => {
     try { localStorage.setItem(USER_KEY, msg.name); } catch (e) { /* privātais režīms */ }
   });
@@ -88,6 +97,17 @@
     if (ev.key !== "Enter" || ev.target.id !== "user_name") return;
     Shiny.setInputValue("user_name", ev.target.value);  // teksta lauks citādi vērtību nosūta ar aizturi
     document.getElementById("user_ok")?.click();
+  });
+  Shiny.addCustomMessageHandler("name_ready", (_msg) => {  // iestatījumi ielādēti — vārdu var ievadīt
+    document.getElementById("name_loading")?.remove();
+    ["user_name", "user_ok"].forEach((id) => document.getElementById(id)?.removeAttribute("disabled"));
+    document.getElementById("user_name")?.focus();
+  });
+
+  // Kreisās izvēlnes poga sarkana, kamēr VM kods atšķiras no lietotnes koda
+  Shiny.addCustomMessageHandler("code_outdated", (msg) => {
+    const link = document.querySelector(`#nav a[data-value="${msg.tab}"]`);
+    if (link) link.classList.toggle("nav-outdated", !!msg.outdated);
   });
 
   // Smilšu pulkstenis pa visu ekrānu: poga ar data-overlay to parāda uzreiz (bez servera). Tas pazūd, kad

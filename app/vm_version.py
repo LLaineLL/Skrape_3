@@ -17,10 +17,16 @@ class CodeStatus:
     differ: list[str] = field(default_factory=list)    # VM ir cita versija
     missing: list[str] = field(default_factory=list)   # VM faila nav
     command: str = "same"                              # same / differ / unknown (likmes-cmd)
+    error: str = ""                                    # pārbaude neizdevās (VM nav sasniedzama u. c.)
 
     @property
     def up_to_date(self) -> bool:
         return not self.differ and not self.missing and self.command != "differ"
+
+    @property
+    def outdated(self) -> bool:
+        """VM kods noteikti atšķiras (ja pārbaude neizdevās, to nezina)."""
+        return not self.error and not self.up_to_date
 
 
 def _same(a: bytes, b: bytes) -> bool:

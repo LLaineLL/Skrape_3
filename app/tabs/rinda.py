@@ -1,6 +1,6 @@
 """Cilnes „Veikt izmaiņas skriptos” rindas logs „Rinda un rezultātu tabulas”: saraksta rindas labošana un dzēšana (14.).
 
-Logu atver tabulas rindas pogas „Labot” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
+Logu atver tabulas rindas pogas „Mainīt atrašanās vietu” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
 Rinda nosaka, KURU lapu skrāpē un kurās rezultātu tabulās likmes nonāk; skripta kods šeit netiek mainīts.
 Saglabāšana: lauku pārbaude → viss saraksts kā skrāpētājam → nosūtīšana uz VM DB ar commit.
 """

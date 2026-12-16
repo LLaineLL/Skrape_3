@@ -1,6 +1,7 @@
 """Cilne „Veikt izmaiņas skriptos”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
 
-Katrā tabulas rindā pogas: „Labot” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un „Skripts”,
+Katrā tabulas rindā pogas: „Mainīt atrašanās vietu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un
+„Apskatīt/labot skriptu”,
 kas zem tabulas atver „Skripts” (saturs, labošana, tests — skripti_labot.py) un „Skripta vēsture”
 (Git vēsture, salīdzinājums, atjaunošana); blakus MI čats.
 """
@@ -10,6 +11,7 @@ from shiny import module, reactive, render, ui
 from shiny.types import SilentException
 
 import bank_rows
+import excel_grid
 import script_edit
 import vm_data
 import vm_files
@@ -21,6 +23,7 @@ from .common import Ctx, call, locked_call, need_vm, show_backup
 STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: zaļš / sarkans
                  bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
 SCRIPT_TAB = "Skripts"
+SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skriptu zem tabulas
 
 
 @module.ui
@@ -41,17 +44,13 @@ def tab_ui():
         id="viewer",
     )
     toolbar = ui.div(
-        ui.input_text("search", None, placeholder="Meklēt banku vai skriptu…", width="16rem"),
-        ui.input_select("status_filter", None, choices=bank_rows.STATUS_FILTER, width="13rem"),
         ui.input_action_button("new_script", "+ Jauna banka ar jaunu skriptu", class_="btn-outline-primary btn-sm"),
         ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
-    # Augšā tabula pa visu platumu, zem tās blakus rinda/skripts un MI logs
-    table_card = ui.card(ui.card_header("Bankas un skripti VM — kā Excel failā: viena rinda = viena saite = "
-                                        "viena bankas rinda lapā (likmes no pēdējā skrāpēšanas notikuma)"),
-                         ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
-                         ui.output_ui("sheets_note"), ui.div(ui.output_data_frame("rows"), class_="excel-grid"))
-    # Skripts un MI čats — paslēpti, līdz lietotājs atver skriptu (rindas poga „Skripts” vai jauns skripts)
+    # Augšā tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel), zem tās blakus rinda/skripts un MI logs
+    table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
+                         ui.output_ui("sheets_note"), ui.div(ui.output_ui("rows"), class_="excel-grid"))
+    # Skripts un MI čats — paslēpti, līdz lietotājs atver skriptu (rindas poga „Apskatīt/labot skriptu” vai jauns skripts)
     return ui.div(table_card, ui.div(ui.layout_columns(viewer, skripti_mi.chat_card(), col_widths=[7, 5]),
                                      id=module.resolve_id("script_area"), style="display: none"))
 
@@ -120,9 +119,7 @@ def tab_server(input, output, session, ctx: Ctx):
         data = overview()
         if data is None:
             return None
-        df, refs = bank_rows.tab_view(input.sheet_tab(), data["table"], data["scripts"], data["latest"],
-                                      data["sheets"])
-        return bank_rows.filter_rows(df, refs, input.search(), input.status_filter())
+        return bank_rows.tab_view(input.sheet_tab(), data["table"], data["scripts"], data["latest"], data["sheets"])
 
     @render.ui
     def sheets_note():
@@ -143,13 +140,14 @@ def tab_server(input, output, session, ctx: Ctx):
         saving = "Saglabā jauno secību VM…"  # smilšu pulkstenis, līdz tabula pārzīmēta (editor.js)
         move = [button("up", "▲", "btn-outline-secondary", "Pārvietot uz augšu (tāda secība būs arī Excel failā)", saving),
                 button("down", "▼", "btn-outline-secondary", "Pārvietot uz leju", saving)] if movable and idx is not None else []
-        parts = ([*move, button("edit", "Labot", "btn-outline-primary"),
+        parts = ([*move, button("edit", "Mainīt atrašanās vietu", "btn-outline-primary",
+                                "Rindas saite, segments, produkts, skripts un rezultātu tabulas"),
                   button("delete", "Dzēst", "btn-outline-danger")]
                  if idx is not None else
                  [] if script.endswith("_common") else  # palīgfailu dzēš tikai no skripta daļas (pārbauda importus)
                  [button("add", "Pievienot rindu", "btn-outline-primary"),
                   button("delete_script", "Dzēst skriptu", "btn-outline-danger")])
-        return ui.div(*parts, button("script", "Skripts", "btn-outline-secondary"), class_="d-flex gap-1")
+        return ui.div(*parts, button("script", SCRIPT_BUTTON, "btn-outline-secondary"), class_="d-flex gap-1")
 
     @reactive.effect
     @reactive.event(input.row_action)
@@ -226,24 +224,18 @@ def tab_server(input, output, session, ctx: Ctx):
     def no_vm():
         return need_vm(ctx)
 
-    @render.data_frame
+    @render.ui
     def rows():
         found = view()
         if found is None:
             return None
-        df, refs = found[0].copy(), found[1]
-        styles = []
-        numbers = bank_rows.number_columns(df)
-        if numbers:  # likmes un summas — pa labi, kā Excel
-            styles.append({"cols": numbers, "style": {"text-align": "right"}})
-        status_col = list(df.columns).index("Statuss")
-        for status, color in STATUS_COLORS.items():
-            marked = [i for i, s in enumerate(df["Statuss"]) if s == status]
-            if marked:  # statusa šūna iekrāsota; likmju šūnas paliek baltas kā Excel
-                styles.append({"rows": marked, "cols": [status_col], "style": {"background-color": color}})
+        df, refs = found
         movable = input.sheet_tab() != bank_rows.NO_EXCEL_TAB  # secība ir tikai rezultātu tabulās
-        df["Darbības"] = [action_buttons(n, idx, script, movable) for n, (idx, script) in enumerate(refs)]
-        return render.DataGrid(df, selection_mode="none", width="100%", height="24rem", styles=styles or None)
+        # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina)
+        actions = [action_buttons(n, idx, script, movable) for n, (idx, script) in enumerate(refs)]
+        # Likmes un summas — pa labi, kā Excel; statusa šūna iekrāsota, likmju šūnas paliek baltas
+        return excel_grid.table(df, key=input.sheet_tab(), actions=actions,
+                                numbers=bank_rows.number_columns(df), colors={"Statuss": STATUS_COLORS})
 
     @render.ui
     def script_usage():
@@ -276,7 +268,8 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("Labo: ", ui.code(ed["rel"]), " — izmaiņas nonāks VM tikai pēc testa un apstiprināšanas.",
                         class_="status-error")
         if not rel:
-            return ui.p("Spied „Skripts” tabulas rindā vai „+ Jauna banka ar jaunu skriptu”.", class_="status-muted")
+            return ui.p(f"Spied „{SCRIPT_BUTTON}” tabulas rindā vai „+ Jauna banka ar jaunu skriptu”.",
+                        class_="status-muted")
         data = overview()
         busy = vm_locks.other_holder(data["locks"], rel, ctx.user()) if data else ""
         if busy:  # otrs lietotājs labo — šeit tikai apskate
@@ -339,7 +332,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def _ask_delete():
         rel = selected_rel()
         if not rel:
-            ui.notification_show("Vispirms spied „Skripts” tabulas rindā", type="warning")
+            ui.notification_show(f"Vispirms spied „{SCRIPT_BUTTON}” tabulas rindā", type="warning")
             return
         ask_delete_script(rel)
 

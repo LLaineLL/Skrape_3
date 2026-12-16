@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
 import bank_rows  # noqa: E402
+import excel_grid  # noqa: E402
 import sheet_edit  # noqa: E402
 import vm_data  # noqa: E402
 import vm_files  # noqa: E402
@@ -84,7 +85,7 @@ def test_new_banks_row_is_not_run(vm, monkeypatch):
 
 
 def test_sheet_tabs_like_excel(vm):
-    """Cilnes pa Excel lapām: kolonnas kā Excel failā ar pēdējām likmēm, beigās skripts un statuss."""
+    """Cilnes pa Excel lapām: pa kreisi skripts un statuss, pa labi kolonnas kā Excel failā ar pēdējām likmēm."""
     table, _ = vm_files.banks_table(vm)
     latest = bank_rows.latest_rates(vm_data.all_rates(vm))
     sheets, _ = vm_files.read_sheets(vm)
@@ -92,19 +93,22 @@ def test_sheet_tabs_like_excel(vm):
     assert bank_rows.tabs(sheets)[0] == "Latvijas majsaimn kraj" and bank_rows.tabs(sheets)[-1] == bank_rows.NO_EXCEL_TAB
 
     term, refs = bank_rows.tab_view("Latvija majsaimn. term", table, scripts, latest, sheets)
-    assert list(term.columns[:3]) == ["KREDITIESTADE", "1 month", "3 months"]
-    assert list(term.columns[-3:]) == ["Skripts", "Statuss", "Laiks"]
+    assert list(term.columns[:6]) == ["Skripts", "Statuss", "Laiks", "KREDITIESTADE", "1 month", "3 months"]
     citadele = term[term["Skripts"] == "citadele_noguldijums.py"].iloc[0]
     assert (citadele["3 months"], citadele["24 months"], citadele["1 month"]) == ("1.75", "2.2", "")  # jaunākās
     assert refs[list(term["Skripts"]).index("citadele_noguldijums.py")] == (3, "citadele_noguldijums")
 
     savings, _ = bank_rows.tab_view("Latvijas majsaimn kraj", table, scripts, latest, sheets)
-    assert list(savings.columns[:3]) == ["KREDITIESTADE", "Nosaukums", "Procentu likme"]
+    assert list(savings.columns[3:]) == ["KREDITIESTADE", "Nosaukums", "Procentu likme"]
     failed = savings[savings["Skripts"] == "citadele_krajkonts.py"].iloc[0]
     assert failed["Statuss"] == "kļūda" and failed["Procentu likme"] == "2"  # pēdējā zināmā likme
-    only_errors, error_refs = bank_rows.filter_rows(savings, _, "", "kļūda")
-    assert list(only_errors["Skripts"]) == ["citadele_krajkonts.py"] and error_refs == [(4, "citadele_krajkonts")]
-    assert bank_rows.number_columns(savings) == [2]
+    assert bank_rows.number_columns(savings) == [5]
+
+    # Tabula ar Excel filtru: pogas pirmajā kolonnā (bez filtra), filtra poga katrā datu kolonnā
+    html = str(excel_grid.table(savings, key="Latvijas majsaimn kraj", actions=["A"] * len(savings),
+                                numbers=[5], colors={"Statuss": {"kļūda": "#f8d7da"}}))
+    assert html.count('class="xf-btn"') == len(savings.columns) and 'data-col="Skripts"' in html
+    assert '<th class="xf-actions">Darbības</th>' in html and "background-color: #f8d7da" in html
 
     assert bank_rows.tab_view("Baltija majsaimn", table, scripts, latest, sheets)[0].empty
     assert bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)[1] == [(None, "swedbank_common")]
@@ -116,6 +120,7 @@ def test_sheet_tabs_like_excel(vm):
     df, refs = bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)
     assert refs == [(4, "citadele_krajkonts"), (None, "swedbank_common")]
     assert list(df["Statuss"]) == ["kļūda", bank_rows.HELPER] and df.loc[1, "Banka"] == ""
+    assert list(df.columns) == ["Skripts", "Statuss", "Laiks", "Banka", "Produkts", "Segments", "Valsts"]
 
 
 SHEETS = [SheetDef("Noguldījumi", "noguldījums", (1, 12)), SheetDef("Visi", "noguldījums", (12,)),

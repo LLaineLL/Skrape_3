@@ -188,7 +188,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     def _fix_with_ai():
         rel = current()
         if not rel:
-            ui.notification_show("Vispirms spied „Skripts” tabulas rindā", type="warning")
+            ui.notification_show("Vispirms spied „Apskatīt/labot skriptu” tabulas rindā", type="warning")
             return
         name = rel.removeprefix("scrapers/")
         ed = editing()

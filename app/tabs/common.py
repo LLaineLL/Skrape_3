@@ -18,6 +18,8 @@ class Ctx:
     user: Callable[[], str]    # lietotāja vārds (Posit pieteikšanās vai ievadīts saskarnē)
     refresh: reactive.Value    # palielina pēc izmaiņām VM — visas cilnes pārlādē datus
     held: dict[str, str] = field(default_factory=dict)  # šīs sesijas atzīmes: {objekts: lietotājs}
+    # VM koda versija (vm_version.CodeStatus); None — vēl nav pārbaudīta
+    code_status: reactive.Value = field(default_factory=lambda: reactive.Value(None))
 
     def bump(self) -> None:
         self.refresh.set(self.refresh.get() + 1)

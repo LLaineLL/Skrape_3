@@ -20,7 +20,7 @@ from shiny import App, reactive, render, ui  # noqa: E402
 load_dotenv(ROOT / ".env")
 
 from sync.vm import VMClient, VMError  # noqa: E402
-from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti  # noqa: E402
+from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti, vm_code  # noqa: E402
 from tabs.common import Ctx, release_all  # noqa: E402
 
 try:
@@ -59,6 +59,7 @@ head = ui.head_content(
     ui.tags.script(src="codemirror/mode/python/python.js"),
     ui.tags.script(src="plotly/plotly.min.js"),
     ui.tags.script(src=versioned("editor.js")),
+    ui.tags.script(src=versioned("excel_filter.js")),
 )
 
 def menu_items():
@@ -69,41 +70,82 @@ def menu_items():
             yield ui.nav_panel(title, module.tab_ui(tab_id), value=tab_id)
 
 
-app_ui = ui.page_fluid(
-    head,
-    ui.div(ui.h4("Banku likmes", class_="m-0"), ui.output_ui("user_badge"), class_="app-topbar"),
-    ui.navset_pill_list(*menu_items(), id="nav", widths=(2, 10), well=False),
-    title="Banku likmes",
-    lang="lv",
-)
-
-
-def name_modal(suggestion: str = ""):
-    """Vārda logs. Lauks vienmēr tukšs; iepriekšējais vārds tikai piedāvāts izvēlnē (datalist)."""
+def name_modal(suggestion: str = "", ready: bool = True):
+    """Vārda logs. Lauks vienmēr tukšs; iepriekšējais vārds tikai piedāvāts izvēlnē (datalist).
+    ready=False — iestatījumi vēl ielādējas: lauks un poga atslēgti, līdz serveris sūta "name_ready"."""
     field = ui.input_text("user_name", "Tavs vārds", value="", width="100%")
-    if suggestion:
-        field.children[1].attrs["list"] = "user_name_list"
-        field.append(ui.tags.datalist(ui.tags.option(value=suggestion), id="user_name_list"))
+    field.children[1].attrs["list"] = "user_name_list"  # lapas ielādes logā izvēlni aizpilda editor.js
+    field.append(ui.tags.datalist(ui.tags.option(value=suggestion) if suggestion else None, id="user_name_list"))
+    button = ui.input_action_button("user_ok", "Turpināt", class_="btn-primary",
+                                    # smilšu pulkstenis, kamēr pēc vārda ielādējas saturs no VM (editor.js)
+                                    **{"data-overlay": "Ielādē lietotnes saturu no VM…"})
+    loading = None
+    if not ready:
+        field.children[1].attrs["disabled"] = True
+        button.attrs["disabled"] = True
+        loading = ui.p(ui.span(class_="spinner-border spinner-border-sm me-2"), "Ielādē iestatījumus…",
+                       id="name_loading", class_="status-muted small mt-2")
     return ui.modal(
         ui.p("Vārds ir redzams otram lietotājam, kamēr tu labo skriptu vai sarakstu, un tiek ierakstīts "
              "izmaiņu vēsturē (commit autors)."),
         field,
+        loading,
         ui.output_ui("name_error"),
-        title="Ievadi savu vārdu", easy_close=False,
-        # data-overlay: smilšu pulkstenis, kamēr pēc vārda ielādējas saturs no VM (editor.js)
-        footer=ui.input_action_button("user_ok", "Turpināt", class_="btn-primary",
-                                      **{"data-overlay": "Ielādē lietotnes saturu no VM…"}))
+        title="Ievadi savu vārdu", easy_close=False, footer=button)
+
+
+app_ui = ui.page_fluid(
+    head,
+    ui.div(ui.h4("Banku likmes", class_="m-0"), ui.output_ui("user_badge"), class_="app-topbar"),
+    ui.navset_pill_list(*menu_items(), id="nav", widths=(2, 10), well=False),
+    # Vārda logs jau lapas HTML: redzams uzreiz, nevis tikai pēc cilņu datu ielādes no VM.
+    # Serveris to aizver (Posit vārds) vai ieslēdz lauku (name_ready), kad iestatījumi ielādēti.
+    ui.div(name_modal(ready=False), id="shiny-modal-wrapper", class_="name-start"),
+    title="Banku likmes",
+    lang="lv",
+)
 
 
 def server(input, output, session):
     user = reactive.Value((session.user or "").strip())  # Posit Connect nodod pieteikušos lietotāju
     ctx = Ctx(vm=VM, vm_error=VM_ERROR, user=user.get, refresh=reactive.Value(0))
 
+    @reactive.effect(priority=100)  # pirms cilņu datiem: vārdu var ievadīt, kamēr cilnes vēl ielādējas
+    async def _start():
+        """Vārda logs ir lapā jau no sākuma; šeit ielādē iestatījumus un atļauj ievadīt vārdu."""
+        with reactive.isolate():
+            known = bool(user())
+        if known:  # Posit vārds no pieteikšanās — logs nav vajadzīgs
+            ui.modal_remove()
+        vm_code.check(ctx)
+        if not known:
+            await session.send_custom_message("name_ready", {})
+
+    notified = reactive.Value(False)  # paziņojums par VM kodu tiek rādīts vienreiz sesijā
+
     @reactive.effect
-    @reactive.event(input.saved_user)  # pārlūks atsūta iepriekš ievadīto vārdu (editor.js), tad prasa vārdu
-    def _ask_name():
-        if not user():
-            ui.modal_show(name_modal(input.saved_user() or ""))
+    async def _code_outdated():
+        """Sarkana „Mainīt iestatījumus” poga, kamēr kods atšķiras, un paziņojums, kad lietotājs zināms."""
+        status = ctx.code_status()
+        if status is None:
+            return
+        await session.send_custom_message("code_outdated", {"tab": "iestatijumi", "outdated": status.outdated})
+        if not status.outdated:
+            ui.notification_remove(vm_code.NOTICE_ID)
+            return
+        with reactive.isolate():
+            show = not notified()
+        if user() and show:
+            notified.set(True)
+            vm_code.show_notice(status)
+
+    @reactive.effect
+    @reactive.event(input.notice_update)
+    async def _notice_update():
+        try:
+            vm_code.update(ctx)
+        finally:  # smilšu pulkstenis jāaizver arī kļūdas gadījumā
+            await session.send_custom_message("busy_done", {})
 
     error_text = reactive.Value("")  # kļūda vārda logā (logs netiek atvērts no jauna)
 

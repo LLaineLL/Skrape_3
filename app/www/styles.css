@@ -75,6 +75,25 @@
 .sheet-tabs .nav-link:has(.tab-error) { background: #c82333; color: #fff; border-color: #a61b29; font-weight: 600; }
 .sheet-tabs .nav-link.active:has(.tab-error) { background: #f8d7da; color: #a61b29; border: 1px solid #c82333;
   border-top: 3px solid #a61b29; border-bottom: none; }
+/* Tabula ar Excel automātisko filtru (app/excel_grid.py, www/excel_filter.js) */
+.xf-wrap { max-height: 24rem; overflow: auto; border: 1px solid #d4d4d4; }
+.xf-table { border-collapse: separate; border-spacing: 0; font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  font-size: .9rem; min-width: 100%; }
+.xf-table th, .xf-table td { border-right: 1px solid #d4d4d4; border-bottom: 1px solid #d4d4d4; padding: 2px 6px;
+  white-space: nowrap; }
+.xf-table thead th { background: #f3f3f3; font-weight: 600; color: #222; position: sticky; top: 0; z-index: 1; }
+.xf-table td.num { text-align: right; }
+.xf-table tbody tr:hover td { background-image: linear-gradient(rgba(33, 115, 70, .06), rgba(33, 115, 70, .06)); }
+.xf-btn { border: 1px solid #c8c8c8; background: #fff; border-radius: 2px; font-size: .7rem; line-height: 1;
+  padding: 1px 3px; margin-left: 6px; color: #444; vertical-align: middle; }
+.xf-btn:hover { border-color: #217346; }
+.xf-active .xf-btn { background: #217346; color: #fff; border-color: #217346; }  /* kolonnai ir filtrs */
+.xf-count { font-size: .85rem; color: #6c757d; margin-top: .3rem; }
+.xf-popup { position: fixed; z-index: 1060; background: #fff; border: 1px solid #c8c8c8; padding: .5rem;
+  min-width: 16rem; max-width: 28rem; box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .18); font-size: .85rem; }
+.xf-list { max-height: 14rem; overflow: auto; border: 1px solid #e3e3e3; padding: .25rem .4rem; }
+.xf-list label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.xf-list .xf-all { border-bottom: 1px solid #eee; margin-bottom: .2rem; }
 .excel-grid .shiny-data-grid { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: .9rem; }
 .excel-grid .shiny-data-grid table { border-collapse: collapse; }
 .excel-grid .shiny-data-grid th, .excel-grid .shiny-data-grid td {
@@ -125,6 +144,9 @@
   color: #6c757d; padding: 0.9rem 0.75rem 0.3rem; }
 .nav-stacked .nav-item:first-child .menu-heading { padding-top: 0.2rem; }
 .nav-pills .nav-link { padding: 0.45rem 0.75rem; line-height: 1.3; }
+/* „Mainīt iestatījumus”, kamēr VM kods atšķiras no lietotnes (aktīvā — tumšāka) */
+.nav-pills .nav-link.nav-outdated { background: #dc3545; color: #fff; }
+.nav-pills .nav-link.nav-outdated.active { background: #a61b29; }
 /* Cilne „Analītika”: rezultātu tabula kā Excel; mainījusies likme — gaiši sarkana */
 .result-table-wrap { overflow-x: auto; margin: .5rem 0; }
 .result-table { border-collapse: collapse; font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: .9rem; }

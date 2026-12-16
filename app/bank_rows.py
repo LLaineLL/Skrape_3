@@ -19,8 +19,7 @@ NO_ROW = "bez rindas"
 NO_EXCEL_TAB = "Skripti neietekmē rezultātu tabulas"
 HELPER = "palīgfails"
 ERROR = "kļūda"
-TAIL = ["Skripts", "Statuss", "Laiks"]  # pēc Excel kolonnām — kas rindu aizpilda un kā tam veicās
-STATUS_FILTER = {"": "Statuss: visi", ERROR: ERROR, "izdevās": "izdevās", "nav palaists": "nav palaists"}
+TAIL = ["Skripts", "Statuss", "Laiks"]  # pa kreisi no Excel kolonnām — kas rindu aizpilda un kā tam veicās
 RATE_KEY = ["regcode", "segments", "produkts", "saite"]  # likmes ↔ saraksta rinda
 FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts (no regcode)",
                 "produkts": "produkts", "skripts": "skripts", "lapas": "rezultātu tabulas",
@@ -124,8 +123,8 @@ def sheet_view(sheet: SheetDef, table: pd.DataFrame, latest: pd.DataFrame, sheet
         else:
             by_term = {int(t): x for t, x in zip(rr["termiņš_mēn"], rr["likme"]) if not pd.isna(t)} if len(rr) else {}
             values = [bank, *(num(by_term.get(t)) for t in sheet.terms)]
-        rows.append((dict(zip(columns, values)) | _tail(r), (i, r["skripts"])))
-    df = pd.DataFrame([x[0] for x in rows], columns=columns + TAIL)
+        rows.append((_tail(r) | dict(zip(columns, values)), (i, r["skripts"])))
+    df = pd.DataFrame([x[0] for x in rows], columns=TAIL + columns)  # skripts pa kreisi, likmes pa labi
     return df, [x[1] for x in rows]
 
 
@@ -137,12 +136,13 @@ def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef
     """Cilne „Skripti neietekmē rezultātu tabulas”: rindas, kas nav nevienā lapā (visu banku skrāpēšanas notikumā VM tās izlaiž;
     palaiž tikai ar roku), un skripti bez rindām (VM tos nepalaiž)."""
     part = _not_included(table, sheets)
-    rows = [({"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"], "Segments": r["segments"],
-              "Valsts": r["valsts"]} | _tail(r), (i, r["skripts"])) for i, r in part]
+    rows = [(_tail(r) | {"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"],
+                         "Segments": r["segments"], "Valsts": r["valsts"]}, (i, r["skripts"])) for i, r in part]
     used = set(table["skripts"])
     rows += [({"Skripts": f"{n}.py", "Statuss": HELPER if n.endswith("_common") else NO_ROW}, (None, n))
              for n in scripts if n not in used]
-    df = pd.DataFrame([x[0] for x in rows], columns=["Banka", "Produkts", "Segments", "Valsts", *TAIL]).fillna("")
+    df = pd.DataFrame([x[0] for x in rows], columns=[*TAIL, "Banka", "Produkts", "Segments", "Valsts"])
+    df = df.astype(object).fillna("")  # skriptiem bez rindas — tukšas šūnas
     return df, [x[1] for x in rows]
 
 
@@ -160,17 +160,6 @@ def error_tabs(table: pd.DataFrame, sheets: list[SheetDef]) -> set[str]:
     if _not_included(failed, sheets):
         found.add(NO_EXCEL_TAB)
     return found
-
-
-def filter_rows(df: pd.DataFrame, refs: list, search: str, status: str):
-    """Meklēšana (pirmajā kolonnā un skriptā) un statusa filtrs; atsauces tādā pašā secībā."""
-    keep = pd.Series(True, index=df.index)
-    if search.strip():
-        text = df.iloc[:, 0].astype(str) + " " + df["Skripts"]
-        keep &= text.str.contains(re.escape(search.strip()), case=False)
-    if status:
-        keep &= df["Statuss"] == status
-    return df[keep].reset_index(drop=True), [ref for ref, k in zip(refs, keep) if k]
 
 
 def number_columns(df: pd.DataFrame) -> list[int]:
