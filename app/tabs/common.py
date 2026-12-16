@@ -52,7 +52,7 @@ def need_vm(ctx: Ctx):
     """Ja VM nav iestatīta, parāda paskaidrojumu (izmanto render.ui iekšpusē)."""
     if ctx.vm is None:
         return ui.div(ui.h5("VM nav pieslēgta"), ui.p(ctx.vm_error),
-                      ui.p("Iestatījumi: VM_HOST, VM_USER, VM_SSH_KEY, VM_APP_DIR (.env failā)."),
+                      ui.p("Iestatījumi: VM_HOST, VM_USER, VM_SSH_KEY, VM_HOST_KEY, VM_APP_DIR (.env failā)."),
                       class_="error-box")
     return None
 

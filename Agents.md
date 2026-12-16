@@ -35,7 +35,7 @@ Programma tiek izstrādāta vienā vidē un pēc tam pārcelta uz citu. **Kods a
 | Banku skriptu rezerves kopija | GitHub (atsevišķs privāts repozitorijs) | GitLab (atsevišķs privāts repozitorijs) |
 | Skrāpēšana pēc grafika | Google Cloud Linux VM (Compute Engine, Ubuntu 24.04 LTS) | Azure Linux VM (Ubuntu 24.04 LTS) |
 
-Pakalpojumu nomaiņai jānotiek tikai ar iestatījumiem: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`; VM nomaiņai — `VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `VM_APP_DIR` un VM `.env`. Kodā (arī `vm/setup.sh`) nedrīkst būt konkrētam pakalpojumam piesaistītas adreses vai pieņēmumi.
+Pakalpojumu nomaiņai jānotiek tikai ar iestatījumiem: `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`; VM nomaiņai — `VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `VM_HOST_KEY`, `VM_APP_DIR` un VM `.env`. Kodā (arī `vm/setup.sh`) nedrīkst būt konkrētam pakalpojumam piesaistītas adreses vai pieņēmumi.
 
 ## Arhitektūra
 
@@ -73,7 +73,7 @@ Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Go
 1. Azure VM palaiž to pašu `vm/setup.sh`; cron grafiku vēl neiestata.
 2. Google VM izņem cron grafika rindu un pārliecinās, ka nenotiek palaidiens un neviens nelabo skriptus; vienlaikus skrāpē tikai viena VM.
 3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/` (izmaiņu vēsture), `data/` un `output/`, atjauno īpašniekus un tiesības. `.env` un `venv/` **nepārnes** — Azure VM tos veido no jauna.
-4. Azure VM aizpilda `.env` (SMTP). Posit vides mainīgajos nomaina `VM_HOST`, `VM_SSH_KEY` un rezerves kopijai `BACKUP_REPO_URL` (GitLab), `BACKUP_SSH_KEY` (jaunais GitLab deploy key).
+4. Azure VM aizpilda `.env` (SMTP). Posit vides mainīgajos nomaina `VM_HOST`, `VM_SSH_KEY`, `VM_HOST_KEY` (Azure VM servera atslēga) un rezerves kopijai `BACKUP_REPO_URL` (GitLab), `BACKUP_SSH_KEY` (jaunais GitLab deploy key).
 5. Pārbauda: skriptu un vēstures failu skaits sakrīt, palaidiens, e-pasts un rezerves kopijas push no Posit izdodas. Tikai tad Azure VM iestata cron grafiku. Google VM dzēš tikai ar lietotāja atļauju, un veco GitHub deploy key atsauc.
 
 ## Sadaļa „Veikt izmaiņas skriptos” saskarnē
@@ -249,7 +249,7 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 
 | Joma | Tehnoloģija |
 |---|---|
-| Valoda | Python 3.11+ (vienāda versija Posit un VM) |
+| Valoda | Python 3.12 (vienāda versija Posit un VM; Ubuntu 24.04 — 3.12; fiksētās pakotņu versijas prasa 3.12+) |
 | Skrāpēšana | `httpx`, `BeautifulSoup4` + `lxml`; `Playwright` (Chromium) lapām, kas likmes ielādē ar JavaScript |
 | Datu apstrāde | `pandas` |
 | Eksports | `openpyxl` (Excel), CSV |
@@ -266,7 +266,7 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 | Testi | `pytest` (katram bankas skrāpētājam tests ar saglabātu HTML paraugu) |
 | Konfigurācija | VM: `.env` (`python-dotenv`); Posit: vides mainīgie (Vars / secrets). Paroles, atslēgas un adreses nekad netiek rakstītas kodā vai Git |
 
-Galvenie Posit vides mainīgie: `APP_PASSWORD_HASH` (lietotnes paroles jaucējvērtība), `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`, `VM_HOST`, `VM_USER`, `VM_SSH_KEY` (privātā atslēga), `VM_APP_DIR`, `BACKUP_REPO_URL`, `BACKUP_SSH_KEY` (rezerves repozitorija deploy key privātā atslēga).
+Galvenie Posit vides mainīgie: `APP_PASSWORD_HASH` (lietotnes paroles jaucējvērtība), `LLM_PROVIDER`, `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`, `VM_HOST`, `VM_USER`, `VM_SSH_KEY` (privātā atslēga), `VM_HOST_KEY` (VM servera publiskā atslēga, obligāta — citu serveri lietotne nepieņem), `VM_APP_DIR`, `BACKUP_REPO_URL`, `BACKUP_SSH_KEY` (rezerves repozitorija deploy key privātā atslēga).
 
 Ieteicamā mapju struktūra (programmas repozitorijā):
 ```
@@ -347,7 +347,8 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
   - Posit savienojumam VM ir atsevišķs lietotājs, kas drīkst rakstīt tikai `scrapers/`, `config/` un `runner/` mapēs (`runner/` — tikai pogai „Atjaunināt VM kodu”) un palaist `likmes-cmd` (skrāpēšana, commit);
   - rezerves repozitorija deploy key (Posit slepenais mainīgais `BACKUP_SSH_KEY`) ir rakstīšanas tiesības **tikai** rezerves repozitorijam, nevis programmas koda repozitorijam; VM šīs atslēgas nav;
   - uz VM nonāk tikai kods, kas izgājis testu Posit vidē un ko apstiprinājis lietotājs;
-  - testējamais skripts darbojas atsevišķā procesā bez piekļuves slepenajiem mainīgajiem;
+  - testējamais skripts darbojas atsevišķā procesā bez piekļuves slepenajiem mainīgajiem; tā kā process ir ar to pašu OS lietotāju (var lasīt `/proc/<pid>/environ` un failus), pirms testa `app/code_guard.py` pārbauda skripta tekstu: atļauti tikai likmju nolasīšanai vajadzīgie moduļi (`re`, `json`, `bs4`, `httpx`, `playwright.sync_api` u.c. un `.base`, `.models`, `<banka>_common`), aizliegtas `open`, `eval`, `exec`, `getattr`, `__dunder__` nosaukumi, atribūti `.os`, `.environ` u.tml. un teksts `/proc`, `.env`, `file://` u.tml.; ja pārbaude neiziet, tests netiek palaists;
+  - Python pakotņu versijas `requirements.txt` ir fiksētas (`==`), lai Posit instalētu pārbaudīto; pirms katras izvietošanas — `pip-audit -r requirements.txt` (Windows: `$env:PYTHONUTF8=1`);
   - MI rīki drīkst mainīt tikai `scrapers/` un `config/` saturu.
 - **Pieklājīga skrāpēšana:** ievēro saprātīgus pieprasījumu intervālus un korektu `User-Agent`; neapej pieteikšanos vai aizsardzības mehānismus.
 - Nemaini un nedzēs esošos failus bez lietotāja atļaujas.

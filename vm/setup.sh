@@ -38,7 +38,7 @@ apt-get install -y -q python3 python3-venv python3-pip git acl util-linux openss
 # cron laika joslu nolasa tikai startējot
 systemctl enable -q cron
 systemctl restart cron
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "Vajadzīgs Python 3.11+" >&2; exit 1; }
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || { echo "Vajadzīgs Python 3.12+" >&2; exit 1; }
 
 step "Lietotāji un grupa"
 getent group "$EDIT_GROUP" >/dev/null || groupadd "$EDIT_GROUP"

@@ -58,12 +58,38 @@ def test_exception_shows_script_line():
 
 
 def test_secrets_are_not_passed(monkeypatch):
+    # otrais aizsardzības slānis: arī ja koda pārbaude ko palaistu garām, atslēgas procesā nenonāk
+    monkeypatch.setattr(script_test.code_guard, "check", lambda files: "")
     monkeypatch.setenv("VM_SSH_KEY", "slepens")
     monkeypatch.setenv("LLM_API_KEY", "slepens")
     spy = GOOD.replace("def fetch(entry, session):",
                        "import os\nassert not any(k.startswith(('VM_', 'LLM_', 'BACKUP_')) for k in os.environ)\n"
                        "def fetch(entry, session):")
     assert run(spy).ok
+
+
+@pytest.mark.parametrize("code, reason", [
+    ("import os", "imports os"),
+    ("import subprocess", "imports subprocess"),
+    ("from pathlib import Path", "imports pathlib"),
+    ("x = open('/etc/passwd')", "funkcija open"),
+    ("x = eval('1')", "funkcija eval"),
+    ("x = getattr(object, 'a')", "funkcija getattr"),
+    ("from . import base\nx = base.os", "atribūts .os"),
+    ("x = ().__class__", "atribūts .__class__"),
+    ("x = __builtins__", "nosaukums __builtins__"),
+    ("x = '/proc/1/environ'", "/proc"),
+    ("x = 'file:///etc'", "file://"),
+])
+def test_guard_blocks_dangerous_code(code, reason):
+    res = run(GOOD.replace("def fetch(entry, session):", code + "\ndef fetch(entry, session):"))
+    assert not res.ok and reason in res.error and "tests netiek palaists" in res.error
+
+
+def test_guard_allows_existing_scripts():
+    files = {p.stem: p.read_text(encoding="utf-8") for p in (ROOT / "scrapers").glob("*.py")
+             if p.name not in ("base.py", "models.py", "__init__.py")}
+    assert script_test.code_guard.check(files) == ""
 
 
 def test_timeout():

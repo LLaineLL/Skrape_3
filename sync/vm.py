@@ -1,7 +1,7 @@
 """Saziņa ar VM caur SSH/SFTP (paramiko).
 
 Iestatījumi vides mainīgajos (lokāli .env, Posit Connect — Vars/secrets):
-    VM_HOST, VM_USER, VM_APP_DIR, VM_SSH_KEY, [VM_PORT], [VM_HOST_KEY]
+    VM_HOST, VM_USER, VM_APP_DIR, VM_SSH_KEY, VM_HOST_KEY (VM servera publiskā atslēga), [VM_PORT]
 VM_SSH_KEY var būt ceļš uz atslēgas failu (ērti lokāli) vai pati atslēga
 (teksts, teksts ar \\n vai base64 — Posit slepenajos mainīgajos).
 """
@@ -79,11 +79,13 @@ class VMClient:
 
     @classmethod
     def from_env(cls) -> "VMClient":
-        missing = [n for n in ("VM_HOST", "VM_USER", "VM_SSH_KEY", "VM_APP_DIR") if not os.getenv(n)]
+        # VM_HOST_KEY obligāts: bez tā nevar pārliecināties, ka savienojums ir ar īsto VM (MITM)
+        missing = [n for n in ("VM_HOST", "VM_USER", "VM_SSH_KEY", "VM_APP_DIR", "VM_HOST_KEY")
+                   if not os.getenv(n, "").strip()]
         if missing:
             raise VMError(f"Nav iestatīti vides mainīgie: {', '.join(missing)}")
         return cls(os.environ["VM_HOST"], os.environ["VM_USER"], os.environ["VM_SSH_KEY"],
-                   os.environ["VM_APP_DIR"], int(os.getenv("VM_PORT") or 22), os.getenv("VM_HOST_KEY", ""))
+                   os.environ["VM_APP_DIR"], int(os.getenv("VM_PORT") or 22), os.environ["VM_HOST_KEY"])
 
     # ---------- Savienojums ----------
 
@@ -91,13 +93,14 @@ class VMClient:
         if self._ssh and self._ssh.get_transport() and self._ssh.get_transport().is_active():
             return self._ssh
         ssh = paramiko.SSHClient()
-        if self._host_key:  # piesprausta VM atslēga: citu serveri nepieņem
+        try:  # piesprausta VM atslēga: citu serveri nepieņem
             key_type, key_b64 = self._host_key.split()[:2]
-            ssh.get_host_keys().add(f"[{self.host}]:{self.port}" if self.port != 22 else self.host,
-                                    key_type, paramiko.PKey.from_type_string(key_type, base64.b64decode(key_b64)))
-            ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
-        else:
-            ssh.set_missing_host_key_policy(paramiko.WarningPolicy())
+            key = paramiko.PKey.from_type_string(key_type, base64.b64decode(key_b64))
+        except (ValueError, IndexError, paramiko.SSHException) as e:
+            raise VMError("VM_HOST_KEY nav pareizā formātā — vajag „ssh-ed25519 AAAA…” "
+                          "(VM komanda: cat /etc/ssh/ssh_host_ed25519_key.pub)") from e
+        ssh.get_host_keys().add(f"[{self.host}]:{self.port}" if self.port != 22 else self.host, key_type, key)
+        ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
         try:
             ssh.connect(self.host, port=self.port, username=self.user,
                         pkey=_load_pkey(secret_key_text(self._key)),

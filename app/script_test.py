@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import code_guard
 from script_runner import MARK
 
 HERE = Path(__file__).resolve().parent
@@ -88,6 +89,9 @@ def ensure_chromium() -> str:
 def run_test(files: dict[str, str], script: str, entry: dict, timeout: int = TIMEOUT) -> TestResult:
     """Palaiž skriptu atsevišķā procesā pagaidu mapē. files — {nosaukums bez .py: teksts}."""
     empty = pd.DataFrame(columns=list(RATE_COLUMNS.values()))
+    problem = code_guard.check(files)  # pirms palaišanas: skripts nedrīkst piekļūt failiem un noslēpumiem
+    if problem:
+        return TestResult(False, empty, problem)
     if any("render_page" in t or "playwright" in t for t in files.values()):
         error = ensure_chromium()
         if error:

@@ -19,6 +19,10 @@ Skripta uzbūve (fails scrapers/<banka>_<produkts>.py):
 - parse(raw, entry) -> list[Rate]: no satura iegūst likmes.
 - Importi tikai relatīvi: from .base import ..., from .models import ...; bankas kopīgā loģika
   failā <banka>_common.py (from .<banka>_common import ...).
+- Drošības pārbaude pirms testa: atļauti tikai moduļi re, json, math, decimal, datetime, time,
+  dataclasses, typing, collections, itertools, functools, html, string, unicodedata, urllib.parse,
+  bs4, httpx, lxml, playwright.sync_api; aizliegts open, eval, exec, getattr, __dunder__ nosaukumi,
+  os/sys/subprocess/pathlib, vides mainīgie un faili. Skripts tikai lejupielādē bankas lapu un nolasa likmes.
 - base.py palīgfunkcijas: TIMEOUT, ScrapeError, render_page(url, wait_for=None), parse_percent,
   parse_number, parse_term_months("1 gads" -> 12), parse_date_lv, is_discontinued, segment_from_label.
 - models.py: Rate(regcode, country, segment, product, variant, currency, term_months, rate, url,
