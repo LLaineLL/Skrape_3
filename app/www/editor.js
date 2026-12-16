@@ -90,6 +90,22 @@
       $(this).remove();
     });
   });
+  // Aizverot vai pārlādējot cilni, pārlūks jautā, vai tiešām iziet. Jautājuma tekstu nosaka pārlūks
+  // (savu tekstu tas neļauj rādīt); jautā tikai, kamēr lietotne darbojas un nav nospiests „Beigt darbu”.
+  let leaving = false;
+  window.addEventListener("beforeunload", (ev) => {
+    if (leaving || !(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())) return;
+    ev.preventDefault();
+    ev.returnValue = "";
+  });
+  Shiny.addCustomMessageHandler("app_quit", (_msg) => {  // „Beigt darbu” → „Iziet”
+    leaving = true;
+    document.body.classList.add("app-ended");
+    document.body.innerHTML = `<div class="app-ended-box"><h4>Darbs beigts</h4>
+      <p>Programma ir aizvērta. Šo pārlūka cilni tagad var aizvērt.</p>
+      <a class="btn btn-primary" href="${location.pathname}">Atvērt programmu no jauna</a></div>`;
+    window.close();  // izdodas tikai, ja cilni atvēris skripts; citādi paliek paziņojums
+  });
   Shiny.addCustomMessageHandler("save_user", (msg) => {
     try { localStorage.setItem(USER_KEY, msg.name); } catch (e) { /* privātais režīms */ }
   });

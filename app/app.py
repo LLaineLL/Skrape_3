@@ -19,6 +19,7 @@ from shiny import App, reactive, render, ui  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
+import vm_locks  # noqa: E402
 from sync.vm import VMClient, VMError  # noqa: E402
 from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti, vm_code  # noqa: E402
 from tabs.common import Ctx, release_all  # noqa: E402
@@ -68,6 +69,8 @@ def menu_items():
         yield ui.nav_control(ui.div(heading, class_="menu-heading"))
         for title, module, tab_id in tabs:
             yield ui.nav_panel(title, module.tab_ui(tab_id), value=tab_id)
+    yield ui.nav_control(ui.div(ui.input_action_button("quit", "Beigt darbu", class_="btn-outline-danger w-100"),
+                                class_="menu-quit"))
 
 
 def name_modal(suggestion: str = "", ready: bool = True):
@@ -181,6 +184,26 @@ def server(input, output, session):
         change = (None if session.user else  # Posit vārds nāk no pieteikšanās — to nemaina
                   ui.input_action_link("change_user", "Mainīt", class_="ms-2 small"))
         return ui.div("Lietotni tagad lieto: ", ui.strong(name), change, class_="user-badge")
+
+    @reactive.effect
+    @reactive.event(input.quit)
+    def _ask_quit():
+        """„Beigt darbu”: apstiprinājums; ja kaut kas tiek labots, labošana tiks atcelta."""
+        held = [vm_locks.label(obj) for obj in ctx.held]
+        note = (ui.div(ui.strong("Nesaglabātās izmaiņas tiks atmestas: "), "; ".join(held), class_="error-box mt-2")
+                if held else None)
+        ui.modal_show(ui.modal(
+            ui.p("Vai tiešām vēlies iziet no programmas?"), note,
+            title="Beigt darbu", easy_close=True,
+            footer=ui.div(ui.modal_button("Atcelt"),
+                          ui.input_action_button("quit_ok", "Iziet", class_="btn-danger"), class_="d-flex gap-2")))
+
+    @reactive.effect
+    @reactive.event(input.quit_ok)
+    async def _quit():
+        ui.modal_remove()
+        await session.send_custom_message("app_quit", {})  # pārlūks parāda „Darbs beigts”
+        await session.close()  # on_ended noņem bloķēšanas atzīmes
 
     for _, module, tab_id in TABS:
         module.tab_server(tab_id, ctx=ctx)
