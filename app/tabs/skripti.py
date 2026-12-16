@@ -51,7 +51,7 @@ def tab_ui():
         id="viewer",
     )
     toolbar = ui.div(
-        ui.input_action_button("new_script", "+ Jauna banka ar jaunu skriptu", class_="btn-outline-primary btn-sm"),
+        ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm"),
         ui.input_action_button("new_manual", "+ Pievienot likmes manuāli", class_="btn-outline-warning btn-sm",
                                title="Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
         ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
@@ -106,7 +106,8 @@ def tab_server(input, output, session, ctx: Ctx):
         data = overview()
         if data is None:
             return
-        state = (tuple(bank_rows.tabs(data["sheets"])), frozenset(bank_rows.error_tabs(data["table"], data["sheets"])))
+        state = (tuple(bank_rows.tabs(data["sheets"])), frozenset(bank_rows.error_tabs(data["table"], data["sheets"])),
+                 frozenset(bank_rows.error_tabs(data["table"], data["sheets"], STATUS_ROBOT)))
         with reactive.isolate():
             if state != tab_state():
                 tab_state.set(state)
@@ -116,15 +117,22 @@ def tab_server(input, output, session, ctx: Ctx):
         state = tab_state()
         if state is None:
             return None
-        titles, errors = state
+        titles, errors, robots = state
         with reactive.isolate():
             try:
                 chosen = input.sheet_tab()
             except SilentException:  # pirmajā reizē cilnes vēl nav
                 chosen = None
+
+        def label(t: str):  # kļūda (sarkana) ir svarīgāka par „Traucē robots” (dzeltena)
+            if t in errors:
+                return ui.span(f"⚠ {t}", class_="tab-error", title="Lapā ir rinda ar kļūdu")
+            if t in robots:
+                return ui.span(t, class_="tab-robot", title="Lapā ir rinda ar statusu „Traucē robots” — "
+                                                            "likmes ievada manuāli")
+            return t
         return ui.navset_tab(
-            *[ui.nav_panel(ui.span(f"⚠ {t}", class_="tab-error", title="Lapā ir rinda ar kļūdu") if t in errors else t,
-                           value=t) for t in titles],
+            *[ui.nav_panel(label(t), value=t) for t in titles],
             id="sheet_tab", selected=chosen if chosen in titles else titles[0])
 
     @reactive.calc
@@ -164,7 +172,8 @@ def tab_server(input, output, session, ctx: Ctx):
                   button("delete_script", "Dzēst skriptu", "btn-outline-danger")])
         if robot:  # bankas lapā traucē robotu pārbaude — likmes ievada manuāli
             parts.append(button("manual", "Ievadīt likmes", "btn-outline-warning",
-                                "Ievadīt šīs rindas likmes manuāli (bankas lapā traucē robotu pārbaude)"))
+                                "Ievadīt šīs rindas likmes manuāli (piem., bankas lapā traucē robotu pārbaude); "
+                                "statuss būs „Traucē robots”"))
         last = (button("script", SCRIPT_BUTTON, "btn-outline-secondary") if has_script else
                 button("mi_site", "Ar MI testēt vietni", "btn-outline-secondary",
                        "MI pārbauda, vai lapa atveras bez robotu pārbaudes; ja atveras — piedāvā uzrakstīt skriptu"))
@@ -218,7 +227,7 @@ def tab_server(input, output, session, ctx: Ctx):
             current.set(None)
 
     @reactive.effect
-    def _show_script_tab():  # sākot labot (arī no MI vai „Jauna banka”), parāda skriptu
+    def _show_script_tab():  # sākot labot (arī no MI vai „Pievienot skriptu”), parāda skriptu
         if editing():
             ui.update_navset("viewer", selected=SCRIPT_TAB)
 
@@ -263,8 +272,10 @@ def tab_server(input, output, session, ctx: Ctx):
         # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina)
         data = overview()
         table, robot = data["table"], set(data["manual"])
+        # „Ievadīt likmes” — manuālām rindām un rindām ar kļūdu (pēc ievades statuss būs „Traucē robots”)
         actions = [action_buttons(n, idx, script, movable,
-                                  robot=idx is not None and manual_rates.row_key(table.loc[idx]) in robot,
+                                  robot=idx is not None and (manual_rates.row_key(table.loc[idx]) in robot
+                                                             or table.loc[idx, "statuss"] == bank_rows.ERROR),
                                   has_script=idx is None or script in data["scripts"])
                    for n, (idx, script) in enumerate(refs)]
         # Virsraksti virs kolonnām: pa kreisi darbības ar skriptu, pa labi tas, ko skripts ir ieguvis
@@ -305,7 +316,7 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("Labo: ", ui.code(ed["rel"]), " — izmaiņas nonāks VM tikai pēc testa un apstiprināšanas.",
                         class_="status-error")
         if not rel:
-            return ui.p(f"Spied „{SCRIPT_BUTTON}” tabulas rindā vai „+ Jauna banka ar jaunu skriptu”.",
+            return ui.p(f"Spied „{SCRIPT_BUTTON}” tabulas rindā vai „+ Pievienot skriptu”.",
                         class_="status-muted")
         data = overview()
         busy = vm_locks.other_holder(data["locks"], rel, ctx.user()) if data else ""

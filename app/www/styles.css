@@ -87,6 +87,10 @@
 .sheet-tabs .nav-link:has(.tab-error) { background: #c82333; color: #fff; border-color: #a61b29; font-weight: 600; }
 .sheet-tabs .nav-link.active:has(.tab-error) { background: #f8d7da; color: #a61b29; border: 1px solid #c82333;
   border-top: 3px solid #a61b29; border-bottom: none; }
+/* Cilne ar rindu „Traucē robots” — dzeltena kā statusa šūna */
+.sheet-tabs .nav-link:has(.tab-robot) { background: #fff3cd; color: #8a6100; border-color: #e0c36a; font-weight: 600; }
+.sheet-tabs .nav-link.active:has(.tab-robot) { background: #fff3cd; color: #8a6100; border: 1px solid #e0c36a;
+  border-top: 3px solid #c9a227; border-bottom: none; }
 /* Tabula ar Excel automātisko filtru (app/excel_grid.py, www/excel_filter.js) */
 .xf-wrap { max-height: 24rem; overflow: auto; border: 1px solid #d4d4d4; }
 .xf-table { border-collapse: separate; border-spacing: 0; font-family: Calibri, "Segoe UI", Arial, sans-serif;

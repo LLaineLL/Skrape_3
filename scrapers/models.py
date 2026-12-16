@@ -56,6 +56,7 @@ class EntryResult:
     rates: list[Rate] = field(default_factory=list)
     error: str | None = None
     manual: bool = False            # likmes ievadītas manuāli (skripts netika palaists)
+    manual_note: str = ""           # kad un kas ievadīja, piem., „ievadītas manuāli 2026-12-16 17:05 (Anna)”
 
     @property
     def ok(self) -> bool:

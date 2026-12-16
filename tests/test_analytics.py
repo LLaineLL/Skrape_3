@@ -53,6 +53,18 @@ def test_excel_read_back(vm):
     assert kraj.iloc[0].tolist() == ["Banka A", "Krājkonts EUR", 1.0]  # rindas nosaukums, ne PAVEIDS
 
 
+def test_wide_keeps_file_order(tmp_path):
+    """Rindas analītikā tādā secībā kā Excel failā (lietotāja ▲/▼), nevis pēc alfabēta."""
+    excel_data._cache.clear()
+    b_first = BankEntry("2", "https://b.lv", "Mājsaimniecība", "LV", "noguldījums", "b_noguldijums", ("Term:1",))
+    a_last = BankEntry("1", "https://a.lv", "Mājsaimniecība", "LV", "noguldījums", "a_noguldijums", ("Term:2",))
+    results = [EntryResult(a_last, "A banka", [rate(a_last, 3, 2.0)]),
+               EntryResult(b_first, "Z banka", [rate(b_first, 12, 2.5)])]
+    build_excel(rates_frame(results), tmp_path / "output" / "likmes_2026-12-16.xlsx", SHEETS)
+    data = excel_data.load_results(FakeVM(tmp_path))
+    assert excel_data.wide(data, "likmes_2026-12-16.xlsx", "Term")["KREDITIESTADE"].tolist() == ["Z banka", "A banka"]
+
+
 def test_compare_marks_changed_and_new(vm):
     data = excel_data.load_results(vm)
     changed = excel_data.compare(data, "likmes_2026-12-08.xlsx", "likmes_2026-12-01.xlsx", "Term")

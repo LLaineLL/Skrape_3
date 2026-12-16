@@ -25,7 +25,7 @@ def summary_text(results: list[EntryResult]) -> str:
     failed = [r for r in results if not r.ok]
     lines = [f"Izdevās: {len(ok)} no {len(results)}"]
     lines += [f"  ✓ {r.bank_name} — {r.entry.product}, {r.entry.segment} ({len(r.rates)} likmes"
-              + (", ievadītas manuāli — traucē robots)" if r.manual else ")") for r in ok]
+              + (f", {r.manual_note or 'ievadītas manuāli'} — traucē robots)" if r.manual else ")") for r in ok]
     if failed:
         lines.append(f"Neizdevās: {len(failed)}")
         lines += [f"  ✗ {r.bank_name} — {r.entry.product}, {r.entry.segment}: {r.error}" for r in failed]

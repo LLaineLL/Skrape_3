@@ -153,9 +153,9 @@ def tab_view(tab: str, table: pd.DataFrame, scripts: list[str], latest: pd.DataF
     return no_excel_view(table, scripts, sheets)
 
 
-def error_tabs(table: pd.DataFrame, sheets: list[SheetDef]) -> set[str]:
-    """Cilnes, kurās ir vismaz viena rinda ar statusu „kļūda” (cilnes nosaukums tiek iekrāsots sarkans)."""
-    failed = table[table["statuss"] == ERROR]
+def error_tabs(table: pd.DataFrame, sheets: list[SheetDef], status: str = ERROR) -> set[str]:
+    """Cilnes, kurās ir vismaz viena rinda ar šo statusu: „kļūda” — cilne sarkana, „Traucē robots” — dzeltena."""
+    failed = table[table["statuss"] == status]
     found = {t for _, r in failed.iterrows() for t in row_sheets(r, sheets)}
     if _not_included(failed, sheets):
         found.add(NO_EXCEL_TAB)

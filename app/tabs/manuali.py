@@ -1,6 +1,6 @@
 """Cilnes „Veikt izmaiņas skriptos” daļa „Likmes manuāli”: bankām, kuru lapā traucē robotu pārbaude.
 
-Poga „+ Pievienot likmes manuāli” atver logu ar tiem pašiem laukiem kā „Jauna banka ar jaunu skriptu”
+Poga „+ Pievienot likmes manuāli” atver logu ar tiem pašiem laukiem kā „Pievienot skriptu”
 (pogas „Ievadīt manuāli”, „Ievadīt ar MI”, „Ar MI testēt vietni”); esošai rindai — rindas poga
 „Ievadīt likmes” vai poga rindas logā. Likmes ievada lietotājs vai MI (no ekrānšāviņa); lietotājs tās
 apskata un nosūta uz VM ar commit (config/manualas_likmes.csv, jaunai bankai — arī banku saraksta rinda).

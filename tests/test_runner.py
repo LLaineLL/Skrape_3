@@ -1,10 +1,13 @@
 """Palaidiena, vēstures un Excel testi (bez interneta)."""
+from dataclasses import replace
 from datetime import datetime
 
 import pandas as pd
 import pytest
 
 from runner import manual, notify, run_all
+from runner.export import build_excel
+from runner.sheets import SheetDef
 from runner.history import RATE_COLUMNS, rates_frame, save_run
 from runner.registry import Registry, domain_name
 from scrapers.base import ScrapeError
@@ -121,6 +124,28 @@ def test_manual_rates_must_be_fresh_for_full_run(tmp_path, monkeypatch):
     assert fresh[0].ok
     bad = run_all.scrape_all([LV_DEP], Registry(tmp_path / "c.json"), manual_lines(LV_DEP, "2026-12-01 10:00", "99"))
     assert not bad[0].ok and "nav derīgas" in bad[0].error  # tās pašas pārbaudes kā skriptam
+
+
+def test_manual_same_day_and_excel_warning(tmp_path):
+    """Likmes, kas ievadītas visu banku skrāpēšanas dienā, der arī tad, ja tajā dienā jau bija skrāpēšana;
+    brīdinājumā — ievadīšanas laiks un iemesls, nevis ieteikums pievienot termiņu kolonnas."""
+    entry = replace(LV_DEP, sheets=("Termiņi",))
+    lines = manual_lines(entry, "2026-12-16 17:05")
+    lines[manual.entry_key(entry)].append(lines[manual.entry_key(entry)][0] | {"termins_men": "120", "likme": "3"})
+    since = datetime(2026, 12, 16, 17, 10)  # tās pašas dienas skrāpēšana pēc ievadīšanas
+    res = run_all.scrape_all([entry], Registry(tmp_path / "c.json"), lines, since, since.date())
+    assert res[0].ok and res[0].manual_note == "ievadītas manuāli 2026-12-16 17:05 (Anna)"
+    assert not run_all.scrape_all([entry], Registry(tmp_path / "c.json"), lines, since,
+                                  datetime(2026, 12, 17).date())[0].ok  # nākamajā dienā — no jauna
+    assert "17:05 (Anna) — traucē robots" in notify.summary_text(res)
+    [warning] = run_all.manual_warnings(res)
+    assert warning.endswith("likmes ievadītas manuāli 2026-12-16 17:05 (Anna), jo bankas vietnei uzstādīta "
+                            "aizsardzība pret robotiem")
+    sheets = [SheetDef("Termiņi", "noguldījums", (12,))]
+    assert run_all.excel_rates(res, sheets)["termiņš_mēn"].tolist() == [12]  # 120 mēn. — tikai vēsturē
+    assert len(res[0].rates) == 2
+    warnings = build_excel(run_all.excel_rates(res, sheets), tmp_path / "x.xlsx", sheets)
+    assert not any("nav Excel kolonnās" in w for w in warnings)
 
 
 def test_manual_file_and_last_full_run(tmp_path):

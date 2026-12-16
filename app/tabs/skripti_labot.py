@@ -41,7 +41,7 @@ class EditApi:
 
 
 def edit_buttons():
-    # Poga „+ Jauna banka ar jaunu skriptu” (id new_script) ir virs tabulas
+    # Poga „+ Pievienot skriptu” (id new_script) ir virs tabulas
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm"),
                   ui.input_action_button("delete_script", "Dzēst skriptu", class_="btn-outline-danger btn-sm"),
@@ -54,7 +54,7 @@ RUN_HINT = ("Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzam
 
 
 def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manual: bool = False):
-    """Logs „Jauna banka ar jaunu skriptu”; manual — „Pievienot likmes manuāli” (tie paši lauki, citas pogas)."""
+    """Logs „Pievienot skriptu”; manual — „Pievienot likmes manuāli” (tie paši lauki, citas pogas)."""
     if manual:
         notes = [ui.p("Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”). „Ievadīt manuāli” — likmes "
                       "ieraksti pats; „Ievadīt ar MI” — iedod MI asistentam likmju tabulas ekrānšāviņu, un tas "
@@ -77,7 +77,7 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
         footer = [ui.modal_button("Atcelt"),
                   ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
                   ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary")]
-        title = "Jauna banka ar jaunu skriptu"
+        title = "Pievienot skriptu"
     return ui.modal(
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
         ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS)),
@@ -102,7 +102,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     last_test = reactive.Value(None)  # {rel, text, result, diff} vai {rel, text, syntax}
     conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
     pending = reactive.Value(None)     # MI ierakstītais teksts, kamēr pārlūks vēl nav atsūtījis redaktora saturu
-    modal_sheets = reactive.Value([])  # Excel lapas, kas piedāvātas logā „Jauna banka”
+    modal_sheets = reactive.Value([])  # Excel lapas, kas piedāvātas logā „Pievienot skriptu”
     sent = reactive.Value(None)        # tikko uz VM nosūtītais skripts {rel, name} — piedāvā palaist VM
     vm_run = reactive.Value("")        # skripts, kura skrāpēšana VM pašlaik notiek
     vm_run_started = [0.0]             # palaišanas laiks (time.monotonic)

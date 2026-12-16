@@ -120,6 +120,11 @@ def test_sheet_tabs_like_excel(vm):
     assert bank_rows.error_tabs(table, sheets) == {"Latvijas majsaimn kraj"}
     table.loc[4, "lapas"] = ""
     assert bank_rows.error_tabs(table, sheets) == {bank_rows.NO_EXCEL_TAB}
+    # Dzeltena — cilne ar rindu „Traucē robots”
+    robot = table.copy()
+    robot.loc[4, "statuss"] = "Traucē robots"
+    assert bank_rows.error_tabs(robot, sheets, "Traucē robots") == {bank_rows.NO_EXCEL_TAB}
+    assert bank_rows.error_tabs(robot, sheets) == set()
     # Rinda bez lapas un skripts bez rindas — abi cilnē „Skripti neietekmē rezultātu tabulas”
     df, refs = bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)
     assert refs == [(4, "citadele_krajkonts"), (None, "swedbank_common")]

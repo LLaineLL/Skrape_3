@@ -92,19 +92,22 @@ def sheet_columns(data: pd.DataFrame, name: str, sheet: str) -> list[str]:
 
 
 def wide(data: pd.DataFrame, name: str, sheet: str) -> pd.DataFrame:
-    """Lapa kā Excel failā: KREDITIESTADE, (Nosaukums), likmju kolonnas; rindas pēc bankas nosaukuma."""
+    """Lapa kā Excel failā: KREDITIESTADE, (Nosaukums), likmju kolonnas; rindas tādā secībā kā failā
+    (to nosaka lietotājs ar ▲/▼ cilnē „Veikt izmaiņas skriptos”)."""
     part = data[(data["fails"] == name) & (data["lapa"] == sheet) & (data["banka"] != "")]
     columns = sheet_columns(data, name, sheet)
     savings = not part.empty and part["veids"].iloc[0] == PRODUCT_SAVINGS
     head = [BANK_HEADER, NAME_COLUMN] if savings else [BANK_HEADER]
     if part.empty:
         return pd.DataFrame(columns=head + columns)
+    order = list(dict.fromkeys(part["banka"]))  # rindu secība failā (pivot_table tās sakārto alfabētiski)
     table = part.pivot_table(index="banka", columns="kolonna", values="likme", aggfunc="first", dropna=False)
-    table = table.reindex(columns=columns).reset_index().rename(columns={"banka": BANK_HEADER})
+    table = table.reindex(index=order, columns=columns).rename_axis("banka").reset_index()
+    table = table.rename(columns={"banka": BANK_HEADER})
     if savings:
         names = part.drop_duplicates("banka").set_index("banka")["nosaukums"]
         table.insert(1, NAME_COLUMN, table[BANK_HEADER].map(names).fillna(""))
-    return table.sort_values(BANK_HEADER).reset_index(drop=True)
+    return table.reset_index(drop=True)
 
 
 def compare(data: pd.DataFrame, name: str, previous: str | None, sheet: str) -> pd.DataFrame:

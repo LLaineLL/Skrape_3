@@ -2,12 +2,12 @@
 
 Rinda ir „manuāla”, ja šajā failā ir tās likmes: VM tās skriptu nepalaiž, bet ņem likmes no faila
 (statuss „Traucē robots”). Visu banku skrāpēšanas notikumā likmēm jābūt ievadītām pēc iepriekšējā
-visu banku skrāpēšanas notikuma — citādi tā ir kļūda un Excel netiek veidots (likmes jāievada no jauna).
+visu banku skrāpēšanas notikuma vai tajā pašā dienā — citādi tā ir kļūda un Excel netiek veidots.
 Kad rindai atkal izdodas skripts (tests + apstiprinājums lietotnē), tās likmes no faila tiek izņemtas.
 """
 import csv
 import io
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from scrapers.base import ScrapeError, validate_rates
@@ -67,11 +67,22 @@ def to_rates(entry: BankEntry, lines: list[dict]) -> list[Rate]:
             for line in lines]
 
 
-def manual_result(entry: BankEntry, lines: list[dict], since: datetime | None) -> tuple[list[Rate], str | None]:
-    """(likmes, kļūda). since — iepriekšējā visu banku skrāpēšana (tikai visu banku skrāpēšanai)."""
+def entered_note(lines: list[dict]) -> str:
+    """„ievadītas manuāli 2026-12-16 17:05 (Anna)” — kopsavilkumam un e-pastam."""
+    who = ", ".join(dict.fromkeys(line["ievadija"] for line in lines if line.get("ievadija")))
+    return f"ievadītas manuāli {entered_at(lines):%Y-%m-%d %H:%M}" + (f" ({who})" if who else "")
+
+
+def manual_result(entry: BankEntry, lines: list[dict], since: datetime | None,
+                  today: date | None = None) -> tuple[list[Rate], str | None]:
+    """(likmes, kļūda). Visu banku skrāpēšanai: since — iepriekšējā visu banku skrāpēšana, today — šīs datums.
+
+    Likmes der, ja ievadītas pēc iepriekšējās visu banku skrāpēšanas vai šīs skrāpēšanas dienā
+    (tad visas bankas tajā pašā dienā var palaist vairākas reizes).
+    """
     try:
         when = entered_at(lines)
-        if since and when <= since:
+        if since and when <= since and when.date() != today:
             return [], (f"Traucē robots: manuāli ievadītās likmes ({when:%Y-%m-%d %H:%M}) ir vecākas par iepriekšējo "
                         f"visu banku skrāpēšanu ({since:%Y-%m-%d %H:%M}) — ievadi likmes no jauna ({ENTER_HINT})")
         rates = to_rates(entry, lines)
