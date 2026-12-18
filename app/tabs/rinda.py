@@ -148,7 +148,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             return options if value in options or not value else {value: value, **options}
 
         head = (ui.p("Skriptam ", ui.code(f"{v['skripts']}.py"), " vēl nav rindas. Aizpildi laukus un spied "
-                     "„Saglabāt kā jaunu rindu”.", class_="status-muted") if row is None else ui.div(
+                     "„Saglabāt rindu VM”.", class_="status-muted") if row is None else ui.div(
             ui.h6(f"{row['banka'] or row['regcode']} — {row['produkts']}, {row['segments']}"),
             ui.p("Statuss: ", ui.span(row["statuss"], class_=status_class(row["statuss"])),
                  f" · {row['laiks']}" if row["laiks"] else "", f" · likmes: {row['likmju_skaits']}",
@@ -175,10 +175,6 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             ui.output_ui("row_preview"),
             ui.input_text("row_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
             ui.div(ui.input_action_button("row_save", "Saglabāt rindu VM", class_="btn-primary busy-btn",
-                                          **{"data-busy": "Saglabā VM…"})
-                   if row is not None else None,
-                   ui.input_action_button("row_save_new", "Saglabāt kā jaunu rindu",
-                                          class_=("btn-outline-primary" if row is not None else "btn-primary") + " busy-btn",
                                           **{"data-busy": "Saglabā VM…"}),
                    ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
                    class_="d-flex gap-2 flex-wrap"),
@@ -281,12 +277,8 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
     @reactive.effect
     @reactive.event(input.row_save)
     def _save():
-        save(as_new=False)
-
-    @reactive.effect
-    @reactive.event(input.row_save_new)
-    def _save_new():
-        save(as_new=True)
+        fb = form_base()
+        save(as_new=fb is not None and fb["row"] is None)  # skriptam bez rindas — jauna rinda
 
     @reactive.effect
     @reactive.event(input.row_reset)

@@ -70,10 +70,7 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
     else:
         notes = [ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
                       "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
-                      "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted"),
-                 ui.p("Ja bankai der esošs skripts (piem., tas pats skripts uzņēmumu lapai), jauns skripts nav "
-                      "vajadzīgs: tabulas rindā spied „Mainīt atrašanās vietu” un „Saglabāt kā jaunu rindu”.",
-                      class_="status-muted")]
+                      "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted")]
         footer = [ui.modal_button("Atcelt"),
                   ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
                   ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary")]
