@@ -189,7 +189,7 @@ def _run(base: Path, started: datetime, regcodes: list[str] | None, scripts: lis
     log.info("Kopsavilkums:\n%s", summary_text(results))
     if full_run:  # pirms e-pasta: ieraksts ārējai sistēmai nedrīkst būt atkarīgs no SMTP
         run_log.append(base / "logs", run_log.result_record(started, results, excel_name, excel_error, warnings))
-    notify(results, started, base / "data", excel_name, warnings, excel_error)
+    notify(results, started, base / "data", excel_name, warnings, excel_error, full_run)
     return 0 if all_ok and not excel_error else 1
 
 

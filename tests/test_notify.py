@@ -28,6 +28,11 @@ def read_summary(tmp_path) -> dict:
 
 def test_texts(results):
     assert notify.subject_text(results, STARTED) == "Likmes 2026-11-23: neizdevās 1 no 2"
+    # Visu banku skrāpēšanā temats pasaka, vai Excel izveidots
+    assert notify.subject_text(results, STARTED, full_run=True) == \
+        "Likmes 2026-11-23: neizdevās 1 no 2, Excel nav izveidots"
+    assert notify.subject_text(results, STARTED, excel_name="likmes_2026-11-23.xlsx", full_run=True) == \
+        "Likmes 2026-11-23: neizdevās 1 no 2, Excel izveidots"
     body = notify.body_text(results, STARTED, None)
     assert "Banka B" in body and "nav tabulas" in body and "netika izveidots" in body
 

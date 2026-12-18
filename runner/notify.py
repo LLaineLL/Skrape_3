@@ -32,11 +32,13 @@ def summary_text(results: list[EntryResult]) -> str:
     return "\n".join(lines)
 
 
-def subject_text(results: list[EntryResult], started: datetime, excel_error: str = "") -> str:
+def subject_text(results: list[EntryResult], started: datetime, excel_error: str = "",
+                 excel_name: str | None = None, full_run: bool = False) -> str:
     failed = sum(not r.ok for r in results)
     day = f"{started:%Y-%m-%d}"
-    if failed:
-        return f"Likmes {day}: neizdevās {failed} no {len(results)}"
+    if failed:  # visu banku skrāpēšanā uzreiz redzams, vai Excel ir (to kavē tikai Excel lapu rindu kļūdas)
+        excel = (", Excel izveidots" if excel_name else ", Excel nav izveidots") if full_run else ""
+        return f"Likmes {day}: neizdevās {failed} no {len(results)}{excel}"
     manual = sum(r.manual for r in results)
     if excel_error:
         return f"Likmes {day}: visas {len(results)} izdevās, bet Excel nav izveidots"
@@ -97,9 +99,9 @@ def send_email(subject: str, body: str) -> None:
 
 def notify(results: list[EntryResult], started: datetime, data_dir: Path,
            excel_name: str | None = None, warnings: list[str] | None = None,
-           excel_error: str = "") -> str:
+           excel_error: str = "", full_run: bool = False) -> str:
     """Nosūta kopsavilkumu un saglabā to failā. Atgriež e-pasta statusu."""
-    subject = subject_text(results, started, excel_error)
+    subject = subject_text(results, started, excel_error, excel_name, full_run)
     body = body_text(results, started, excel_name, warnings, excel_error)
     error = ""
     if not os.getenv("SMTP_HOST") or not os.getenv("EMAIL_TO"):

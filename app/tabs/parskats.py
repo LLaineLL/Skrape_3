@@ -29,6 +29,37 @@ RAKE_SVG = """<svg class="rake-anim" viewBox="0 0 240 76" width="190" height="60
 </svg>"""
 
 
+def line_kind(line: str, prev: str) -> str:
+    """Kopsavilkuma rindas krāsa: kļūdainie skripti un Excel kļūme — sarkanā, izveidots Excel — zaļā."""
+    if line.startswith(("Neizdevās:", "Excel fails netika izveidots")) or line.lstrip().startswith("✗"):
+        return "summary-bad"
+    if line.startswith("Excel fails izveidots"):
+        return "summary-good"
+    # Teksts pēc „Neizdevās:” bloka (piem., garš kļūdas turpinājums) paliek tajā pašā krāsā, līdz tukšai rindai
+    return prev if prev and line.strip() and not line.lstrip().startswith("✓") else ""
+
+
+def excel_line(text: str) -> str:
+    """Kopsavilkuma rinda par Excel failu („Excel fails izveidots …” / „… netika izveidots …”) vai ""."""
+    return next((ln for ln in text.splitlines() if ln.startswith("Excel fails")), "")
+
+
+def summary_view(text: str):
+    """Kopsavilkuma teksts, kurā kļūdas daļas izceltas ar krāsu."""
+    groups: list[tuple[str, list[str]]] = []
+    kind = ""
+    for line in text.splitlines():
+        kind = line_kind(line, kind)
+        if groups and groups[-1][0] == kind:
+            groups[-1][1].append(line)
+        else:
+            groups.append((kind, [line]))
+    # pre-wrap tikai iekšējām daļām (ārējā HTML atstarpes būtu redzamas kā tukšas rindas);
+    # tukšai rindai vajag saturu, citādi atstarpe starp daļām pazūd
+    return ui.div(*(ui.div("\n".join(lines) or "​", class_=f"summary-box {kind}".strip())
+                    for kind, lines in groups), class_="mt-2")
+
+
 @module.ui
 def tab_ui():
     return ui.layout_columns(
@@ -106,16 +137,17 @@ def tab_server(input, output, session, ctx: Ctx):
         """Logs pēc „Palaist visas bankas”: kopsavilkuma temats un vai Excel fails izveidots."""
         data = call(vm_data.summary, ctx.vm) or {}
         if not data or data.get("laiks", "") == previous:  # kopsavilkums nav atjaunots — skrāpēšana neizdevās līdz galam
-            title = "Skrāpēšana beidzās bez kopsavilkuma"
+            title, ok = "Skrāpēšana beidzās bez kopsavilkuma", False
             excel = ui.div("Excel fails netika izveidots. Iemesls — VM žurnālā logs/run_all.log.", class_="error-box")
             body = None
         else:
             text = data.get("teksts", "")
             title = data.get("temats", "")
-            line = next((ln for ln in text.splitlines() if ln.startswith("Excel fails")), "")
+            line = excel_line(text)
             ok = line.startswith("Excel fails izveidots")
             excel = ui.div(line or "Excel fails netika izveidots.", class_="ok-box" if ok else "error-box")
-            body = ui.tags.details(ui.tags.summary("Viss kopsavilkums"), ui.div(text, class_="summary-box mt-2"))
+            body = ui.tags.details(ui.tags.summary("Viss kopsavilkums"), summary_view(text))
+        title = ui.div(title, class_=None if ok else "summary-bad")  # bez Excel — virsraksts sarkanā fonā
         ui.modal_show(ui.modal(excel, body, title=title, easy_close=True, size="l",
                                footer=ui.modal_button("Labi")))
 
@@ -175,8 +207,10 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("Kopsavilkuma vēl nav — VM vēl nav palaista.", class_="status-muted")
         email = data.get("epasts", "")
         email_text = f"E-pasts: {email}" + (f" — {data['epasta_kļūda']}" if data.get("epasta_kļūda") else "")
-        return ui.div(ui.strong(data.get("temats", "")),
-                      ui.div(data.get("teksts", ""), class_="summary-box mt-2"),
+        text = data.get("teksts", "")
+        no_excel = "nav izveidots" in data.get("temats", "") or excel_line(text).startswith("Excel fails netika")
+        return ui.div(ui.div(ui.strong(data.get("temats", "")), class_="summary-bad" if no_excel else None),
+                      summary_view(text),
                       ui.p(email_text, class_="status-ok mt-2" if email == "nosūtīts" else "status-muted mt-2"))
 
     @render.ui

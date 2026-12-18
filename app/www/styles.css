@@ -25,6 +25,9 @@
   white-space: pre-wrap; font-family: var(--bs-font-monospace); font-size: .8rem;
 }
 .summary-box { white-space: pre-wrap; font-size: .9rem; }
+/* Kopsavilkuma daļas: kļūdainie skripti un Excel kļūme — sarkanā, izveidots Excel — zaļā (parskats.py) */
+.summary-bad { background: #fdecea; border-left: 4px solid #b42318; padding: .3rem .6rem; margin: .2rem 0; }
+.summary-good { background: #e6f4ea; border-left: 4px solid #1e7e34; padding: .3rem .6rem; margin: .2rem 0; }
 
 /* Skrāpēšanas animācija (cilne „Skriptu iedarbināšana virtuālajā mašīnā (VM)”): grābeklis velk likmes pa labi uz kaudzi, tad paceļas un atgriežas.
    Grābekļa zobi sākumā x=58 un aiziet līdz 168; katra likme sāk kustēties, kad zobi to sasniedz. */
