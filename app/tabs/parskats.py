@@ -58,6 +58,7 @@ def tab_ui():
 def tab_server(input, output, session, ctx: Ctx):
     running = reactive.Value(False)
     started = [0.0]  # palaišanas laiks (time.monotonic)
+    all_banks = [""]  # ja palaistas visas bankas — iepriekšējā kopsavilkuma laiks (lai atpazītu jauno)
 
     @reactive.calc
     def all_status():
@@ -95,15 +96,39 @@ def tab_server(input, output, session, ctx: Ctx):
         if call(vm_data.is_running, ctx.vm) is False:
             running.set(False)
             ctx.bump()
-            ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
+            if all_banks[0]:
+                show_result(all_banks[0])
+                all_banks[0] = ""
+            else:
+                ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
+
+    def show_result(previous: str) -> None:
+        """Logs pēc „Palaist visas bankas”: kopsavilkuma temats un vai Excel fails izveidots."""
+        data = call(vm_data.summary, ctx.vm) or {}
+        if not data or data.get("laiks", "") == previous:  # kopsavilkums nav atjaunots — skrāpēšana neizdevās līdz galam
+            title = "Skrāpēšana beidzās bez kopsavilkuma"
+            excel = ui.div("Excel fails netika izveidots. Iemesls — VM žurnālā logs/run_all.log.", class_="error-box")
+            body = None
+        else:
+            text = data.get("teksts", "")
+            title = data.get("temats", "")
+            line = next((ln for ln in text.splitlines() if ln.startswith("Excel fails")), "")
+            ok = line.startswith("Excel fails izveidots")
+            excel = ui.div(line or "Excel fails netika izveidots.", class_="ok-box" if ok else "error-box")
+            body = ui.tags.details(ui.tags.summary("Viss kopsavilkums"), ui.div(text, class_="summary-box mt-2"))
+        ui.modal_show(ui.modal(excel, body, title=title, easy_close=True, size="l",
+                               footer=ui.modal_button("Labi")))
 
     def start(regcode: str = "", script: str = "") -> None:
         if not ctx.vm:
             return
         if call(vm_data.is_running, ctx.vm):
             ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
-        elif call(vm_data.start_run, ctx.vm, regcode, script):
+            return
+        previous = "" if regcode else ((call(vm_data.summary, ctx.vm) or {}).get("laiks") or "-")
+        if call(vm_data.start_run, ctx.vm, regcode, script):
             started[0] = time.monotonic()
+            all_banks[0] = previous
             running.set(True)
             ui.notification_show("Skrāpēšana VM palaista", type="message")
 

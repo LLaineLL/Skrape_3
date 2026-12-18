@@ -19,6 +19,7 @@
   background: #fdecea; border-left: 4px solid #b42318; padding: .6rem .8rem;
   white-space: pre-wrap; font-family: var(--bs-font-monospace); font-size: .85rem;
 }
+.ok-box { background: #e6f4ea; border-left: 4px solid #1e7e34; padding: .6rem .8rem; white-space: pre-wrap; }
 .log-box {
   background: #f6f8fa; padding: .6rem .8rem; max-height: 16rem; overflow: auto;
   white-space: pre-wrap; font-family: var(--bs-font-monospace); font-size: .8rem;
