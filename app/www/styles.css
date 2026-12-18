@@ -60,6 +60,17 @@
 @media (prefers-reduced-motion: reduce) {
   .rake-tool, .rake-item, .rake-pile { animation: none; }
 }
+/* Skripta un MI asistenta uznirstošais logs (skripti.py): zem Bootstrap logiem (1050+), lai tie atveras virs tā */
+.script-overlay { position: fixed; inset: 0; z-index: 1040; background: rgba(0, 0, 0, .45); overflow-y: auto;
+  padding: 1.5rem; }
+.script-dialog { background: #fff; border-radius: .5rem; box-shadow: 0 .5rem 2rem rgba(0, 0, 0, .3);
+  max-width: 1800px; margin: 0 auto; padding: .75rem 1rem 1rem; }
+.script-dialog-header { display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid #dee2e6; margin-bottom: .75rem; padding-bottom: .5rem; }
+.script-dialog-header h5 { margin: 0; }
+.btn-close-area { border: none; background: none; font-size: 1.8rem; line-height: 1; padding: 0 .4rem; color: #555; }
+.btn-close-area:hover { color: #000; }
+body.script-open { overflow: hidden; }
 /* Smilšu pulkstenis (editor.js, pogas ar data-overlay): virs visa, līdz serveris beidz darbu */
 #busy-overlay { position: fixed; inset: 0; z-index: 2000; display: none; align-items: center;
   justify-content: center; background: rgba(255, 255, 255, .6); }

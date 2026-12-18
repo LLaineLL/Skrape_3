@@ -2,7 +2,7 @@
 
 Katrā tabulas rindā pogas: „Mainīt atrašanās vietu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un
 „Apskatīt/labot skriptu”,
-kas zem tabulas atver „Skripts” (saturs, labošana, tests — skripti_labot.py) un „Skripta vēsture”
+kas uznirstošā logā atver „Skripts” (saturs, labošana, tests — skripti_labot.py) un „Skripta vēsture”
 (Git vēsture, salīdzinājums, atjaunošana); blakus MI čats.
 """
 import json
@@ -26,7 +26,7 @@ STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: za
                  STATUS_ROBOT: "#fff3cd",                     # dzeltens — likmes ievada manuāli
                  bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
 SCRIPT_TAB = "Skripts"
-SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skriptu zem tabulas
+SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skripta un MI logu
 # Tabulas kolonnu grupas (virsraksti virs kolonnām)
 SCRIPT_GROUP = "Darbības ar skriptiem"
 RESULT_GROUP = "Rezultāts pēc skriptu veiksmīgas iedarbināšanas"
@@ -60,11 +60,18 @@ def tab_ui():
     # Augšā tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel), zem tās blakus rinda/skripts un MI logs
     table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
                          ui.output_ui("sheets_note"), ui.div(ui.output_ui("rows"), class_="excel-grid"))
-    # Skripts (vai manuālā likmju ievade) un MI čats — paslēpti, līdz lietotājs atver skriptu
-    # (rindas poga „Apskatīt/labot skriptu”, jauns skripts) vai sāk ievadīt likmes manuāli
+    # Skripts (vai manuālā likmju ievade) un MI čats — vienā uznirstošā logā pāri tabulai, kas atveras, kad
+    # lietotājs atver skriptu (rindas poga „Apskatīt/labot skriptu”, jauns skripts) vai sāk ievadīt likmes manuāli.
+    # Logs ir lapas daļa (nevis ui.modal), lai redaktors un čata saruna saglabājas, to aizverot un atverot.
     left = ui.div(ui.output_ui("manual_panel"), ui.div(viewer, id=module.resolve_id("viewer_box")))
-    return ui.div(table_card, ui.div(ui.layout_columns(left, skripti_mi.chat_card(), col_widths=[7, 5]),
-                                     id=module.resolve_id("script_area"), style="display: none"))
+    dialog = ui.div(
+        ui.div(ui.output_ui("area_title"),
+               ui.input_action_button("close_area", "×", class_="btn-close-area", title="Aizvērt"),
+               class_="script-dialog-header"),
+        ui.layout_columns(left, skripti_mi.chat_card(), col_widths=[7, 5]),
+        class_="script-dialog")
+    return ui.div(table_card, ui.div(dialog, id=module.resolve_id("script_area"), class_="script-overlay",
+                                     style="display: none"))
 
 
 @module.server
@@ -72,7 +79,7 @@ def tab_server(input, output, session, ctx: Ctx):
     editor_id = module.resolve_id("editor")
     diff_html = reactive.Value("")
     action_id = module.resolve_id("row_action")
-    current = reactive.Value(None)      # zem tabulas atvērtais skripts (scrapers/<nosaukums>.py)
+    current = reactive.Value(None)      # logā atvērtais skripts (scrapers/<nosaukums>.py)
     editing = reactive.Value(None)      # labošanas stāvoklis (sk. skripti_labot.edit_server)
     delete_banks = reactive.Value("")   # saraksta kontrolsumma, kad parādīts dzēšanas apstiprinājums
     delete_target = reactive.Value(None)  # dzēšamais skripts {rel, checksum} no apstiprinājuma brīža
@@ -204,7 +211,7 @@ def tab_server(input, output, session, ctx: Ctx):
         elif action == "script":
             rel = f"scrapers/{script}.py"
             if editing() is not None and editing()["rel"] != rel:
-                ui.notification_show(f"Vispirms apstiprini vai atcel {editing()['rel']} labošanu (zem tabulas — "
+                ui.notification_show(f"Vispirms apstiprini vai atcel {editing()['rel']} labošanu (skripta logā — "
                                      "„Apstiprināt un nosūtīt uz VM” vai „Atcelt labošanu”)", type="warning")
                 return
             if rel != current():  # reactive.Value salīdzina objektus — vienāds teksts pārzīmētu redaktoru
@@ -219,6 +226,13 @@ def tab_server(input, output, session, ctx: Ctx):
         # Manuālās ievades laikā skripta daļa paslēpta (MI čats paliek redzams)
         await session.send_custom_message("show_area", {"id": module.resolve_id("viewer_box"), "show": not manual})
 
+    @render.ui
+    def area_title():
+        if manual_api.state() is not None:
+            return ui.h5(f"Likmes manuāli — {manual_api.state()['label']}")
+        rel = (editing() or {}).get("rel") or current()
+        return ui.h5(ui.code(rel) if rel else "Skripts")
+
     @reactive.effect
     @reactive.event(input.close_script)
     def _close_script():
@@ -226,6 +240,15 @@ def tab_server(input, output, session, ctx: Ctx):
             ui.notification_show("Vispirms apstiprini vai atcel labošanu", type="warning")
         else:
             current.set(None)
+
+    @reactive.effect
+    @reactive.event(input.close_area)
+    def _close_area():  # loga „×”: aizver manuālo ievadi un skriptu (labošanu vispirms jāpabeidz)
+        if editing():
+            ui.notification_show("Vispirms apstiprini vai atcel labošanu", type="warning")
+            return
+        manual_api.state.set(None)
+        current.set(None)
 
     @reactive.effect
     def _show_script_tab():  # sākot labot (arī no MI vai „Pievienot skriptu”), parāda skriptu

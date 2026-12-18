@@ -188,17 +188,18 @@
   $(document).on("shiny:idle", () => { if (busySeen) hideBusy(); });
   Shiny.addCustomMessageHandler("busy_done", (_msg) => hideBusy());  // Shiny prasa tieši vienu argumentu
 
-  // Skripta apgabals zem tabulas redzams tikai, kad skripts atvērts; parādot — ritina līdz tam
+  // Skripta un MI logs redzams tikai, kad skripts atvērts; kamēr tas atvērts, lapa zem tā neritinās
   Shiny.addCustomMessageHandler("show_area", function (msg) {
     const el = document.getElementById(msg.id);
     if (!el) return;
     const wasHidden = el.style.display === "none";
     el.style.display = msg.show ? "" : "none";
+    if (el.classList.contains("script-overlay")) {
+      document.body.classList.toggle("script-open", !!msg.show);
+      if (msg.show && wasHidden) el.scrollTop = 0;
+    }
     if (msg.show && wasHidden) {
-      setTimeout(() => {
-        Object.values(editors).forEach((cm) => cm.refresh());
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 50);
+      setTimeout(() => Object.values(editors).forEach((cm) => cm.refresh()), 50);  // slēptam redaktoram nav izmēra
     }
   });
 })();
