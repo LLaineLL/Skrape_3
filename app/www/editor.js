@@ -58,8 +58,11 @@
     heads.innerHTML = '<div>VM versija (pirms labošanas)</div><div>Jaunā versija — var labot</div>';
     const box = document.createElement("div");
     el.append(heads, box);
+    // VM fails var būt ar Windows rindu beigām (\r\n), jaunā versija — ar \n; bez izlīdzināšanas
+    // salīdzinājums visas rindas uzskatītu par mainītām
+    const lf = (s) => (s || "").replace(/\r\n?/g, "\n");
     const mv = CodeMirror.MergeView(box, Object.assign({}, OPTIONS, {
-      value: msg.text || "", origLeft: msg.original || "", connect: "align",
+      value: lf(msg.text), origLeft: lf(msg.original), connect: "align",
       highlightDifferences: true, revertButtons: false, collapseIdentical: false,
     }));
     merges[msg.id] = mv;

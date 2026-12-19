@@ -108,12 +108,14 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     vm_run = reactive.Value("")        # skripts, kura skrāpēšana VM pašlaik notiek
     vm_run_started = [0.0]             # palaišanas laiks (time.monotonic)
     run_result = reactive.Value(None)  # pabeigtas palaišanas rezultāts logam {name, rows, failed}
+    mi_wrote = reactive.Value(False)   # MI šajā labošanā ir ierakstījis tekstu (paskaidrojumam 1. solī)
 
     def start(state: dict) -> None:
         sent.set(None)
         last_test.set(None)
         conflict.set("")
         pending.set(state.get("start"))
+        mi_wrote.set(False)
         editing.set(state)
 
     @reactive.effect
@@ -153,8 +155,9 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         editing.set(None)
         last_test.set(None)
 
-    def open_existing(rel: str, start_text: str | None = None, restored: str = "") -> None:
-        """restored — vēstures versija, kas atvērta atjaunošanai (commit apraksta sākuma tekstam)."""
+    def open_existing(rel: str, start_text: str | None = None, restored: str = "", origin: str = "manual") -> None:
+        """restored — vēstures versija, kas atvērta atjaunošanai (commit apraksta sākuma tekstam);
+        origin — kā labošana sākta: "manual" (ar roku) vai "mi" (MI asistents)."""
         busy_error()
         lock_all([rel])
         name = rel.removeprefix("scrapers/")[:-3]
@@ -174,7 +177,10 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         current.set(rel)
         start({"rel": rel, "name": name, "base": checksum, "original": text,
                "banks_df": df, "banks": banks, "new_row": False, "locks": [rel], "restored": restored,
+               "origin": "restore" if restored else origin,
                "start": text if start_text is None else start_text})
+        if origin == "mi" and start_text is not None:
+            mi_wrote.set(True)
 
     def open_new(bank: str, product: str, row: dict) -> str:
         busy_error()
@@ -189,12 +195,13 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             raise ValueError(error)
         objs = [f"scrapers/{name}.py", BANKS]  # jaunā rinda nonāks banku sarakstā
         lock_all(objs)
-        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs,
+        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs, "origin": "new",
                "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.NEW_SCRIPT_TEXT})
         return name
 
     async def set_text(text: str) -> None:
-        """Aizvieto redaktora saturu (labošanas laikā)."""
+        """Aizvieto redaktora saturu (labošanas laikā; to dara MI)."""
+        mi_wrote.set(True)
         with reactive.isolate():
             if text != (input.editor_text() or ""):
                 pending.set(text)
@@ -300,13 +307,11 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             return None
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
-        note = ("Jaunā banks.csv rinda tiks nosūtīta kopā ar skriptu." if ed["new_row"] else
-                "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē rezultātu tabulas” poga „Pievienot rindu”)."
-                if not choices else "")
+        note = ("Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē "
+                "rezultātu tabulas” poga „Pievienot rindu”)." if not choices else "")
         return ui.div(
             ui.h6("1. solis — pārbaudi izmaiņas un notestē lietotnē", class_="mt-1"),
-            ui.p(f"Pa labi — vēstures versija {ed['restored']}, pa kreisi — pašreizējā VM versija. Uz VM tā nonāks "
-                 "tikai pēc testa lietotnē un apstiprināšanas.", class_="info-note") if ed.get("restored") else None,
+            ui.output_ui("step_note"),  # atsevišķi: mainoties (MI ieraksta tekstu), testa rindas izvēle paliek
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
             ui.p(note, class_="status-muted") if note else None,
             ui.output_ui("mi_test_out"),
@@ -315,6 +320,32 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
                    class_="d-flex gap-2"),
             ui.output_ui("test_out"),
             class_="mt-3")
+
+    @render.ui
+    def step_note():
+        """1. soļa paskaidrojums: kas redzams kurā pusē un kā izmaiņas nonāks VM (visiem labošanas veidiem vienāds)."""
+        ed = editing()
+        if not ed:
+            return None
+        to_vm = ("Uz VM tas kopā ar jauno banks.csv rindu nonāks" if ed["new_row"] else
+                 "Uz VM tas nonāks" if not ed["original"] else "Uz VM tā nonāks")
+        to_vm += " tikai pēc testa lietotnē un apstiprināšanas."
+        mi = mi_wrote() or ed.get("origin") == "mi"
+        if not ed["original"]:  # jauns skripts (vai rinda ar manuālām likmēm, kurai skripta vēl nav) — viens redaktors
+            what = ("Jauns skripts — to raksta MI asistents; vari to labot arī ar roku." if mi else
+                    "Jauns skripts — raksti to redaktorā (vai palūdz MI asistentam).")
+        elif mi_wrote():
+            what = ("Pa labi — MI labotā versija (vari to labot arī ar roku), pa kreisi — pašreizējā VM versija; "
+                    "atšķirības iekrāsotas.")
+        elif ed.get("origin") == "restore":
+            what = f"Pa labi — vēstures versija {ed['restored']}, pa kreisi — pašreizējā VM versija; atšķirības iekrāsotas."
+        elif mi:
+            what = ("MI asistents labo skriptu — tā labojums parādīsies labajā pusē, pa kreisi paliks pašreizējā "
+                    "VM versija.")
+        else:
+            what = ("Pa labi — jaunā versija (labo šeit), pa kreisi — pašreizējā VM versija; atšķirības iekrāsojas, "
+                    "kamēr raksti.")
+        return ui.p(what, " ", to_vm, class_="info-note")
 
     @ui.bind_task_button(button_id="run_test")
     @reactive.extended_task

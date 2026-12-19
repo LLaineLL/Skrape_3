@@ -186,7 +186,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         if ed:
             await api.set_text(text)
         else:
-            api.open_existing(f"scrapers/{name}.py", start_text=text)
+            api.open_existing(f"scrapers/{name}.py", start_text=text, origin="mi")
         return "Teksts ievietots redaktorā. Tagad izsauc test_script."
 
     @tool
@@ -283,7 +283,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
             return
         if not ed:  # skripts uzreiz atveras labošanai — lietotājs redz, ko MI maina, un atzīme ir ieņemta
             try:
-                api.open_existing(rel)
+                api.open_existing(rel, origin="mi")
             except Exception as e:  # aizņemts, nav vārda vai VM kļūda — paziņojums, nevis lietotnes kļūda
                 ui.notification_show(str(e), type="warning")
                 return
