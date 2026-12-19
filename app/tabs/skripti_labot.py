@@ -427,7 +427,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         return ui.div(
             view,
             ui.h6("2. solis — nosūti uz VM", class_="mt-3"),
-            ui.div("Izmaiņas vēl nav nogādātas uz VM, lai veidotu rezultātu tabulu.", class_="step-note mb-2"),
+            ui.div("Izmaiņas vēl nav nogādātas VM, lai tās būtu spēkā nākamajā skrāpēšanas reizē.", class_="step-note mb-2"),
             ui.input_text("commit_msg", "Izmaiņu apraksts (commit)", width="100%",
                           value=f"atjaunota versija {ed['restored']}" if ed.get("restored") else "",
                           placeholder="piem., mainīta tabulas atrašana"),
