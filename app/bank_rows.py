@@ -1,4 +1,4 @@
-"""Cilnes „Veikt izmaiņas skriptos” tabula: banku saraksta rindas pa rezultātu tabulām (Excel faila lapām), ar likmēm un skriptiem.
+"""Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” tabula: banku saraksta rindas pa rezultātu tabulām (Excel faila lapām), ar likmēm un skriptiem.
 
 Tikai datu loģika (bez Shiny), lai to var testēt. Katrai Excel lapai (config/excel_lapas.csv) — sava cilne
 ar tādām pašām kolonnām kā Excel failā (pēdējās zināmās likmes), un beigās skripts, statuss un laiks.

@@ -1,4 +1,4 @@
-"""Cilnes „Veikt izmaiņas skriptos” rindas logs „Rinda un rezultātu tabulas”: saraksta rindas labošana un dzēšana (14.).
+"""Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” rindas logs „Rinda un rezultātu tabulas”: saraksta rindas labošana un dzēšana (14.).
 
 Logu atver tabulas rindas pogas „Mainīt atrašanās vietu” / „Pievienot rindu”; „Dzēst” atver apstiprinājumu.
 Rinda nosaka, KURU lapu skrāpē un kurās rezultātu tabulās likmes nonāk; skripta kods šeit netiek mainīts.

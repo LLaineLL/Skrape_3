@@ -1,4 +1,4 @@
-"""MI čats cilnē „Veikt izmaiņas skriptos” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
+"""MI čats sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
 
 MI strādā ar to pašu redaktoru un testu kā lietotājs. Uz VM skriptu nosūta tikai lietotājs
 ar pogu „Apstiprināt un nosūtīt uz VM” — MI rīkiem šādas iespējas nav.

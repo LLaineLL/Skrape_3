@@ -1,7 +1,7 @@
-"""Cilne „Veikt izmaiņas tabulās”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
+"""Sadaļas „Veikt izmaiņas” cilne „Rezultātu tabulu saraksts”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
 dzēšana un secība (30.). Lapa „Info” aizpildās automātiski un vienmēr ir pēdējā.
 
-Izkārtojums kā cilnē „Veikt izmaiņas skriptos”: tabula ar pogām katras rindas sākumā (▲, ▼, Labot, Dzēst),
+Izkārtojums kā sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts”: tabula ar pogām katras rindas sākumā (▲, ▼, Labot, Dzēst),
 lapas pievienošana un labošana — uznirstošā logā. Lapas pārdēvēšana vai dzēšana maina arī banku
 saraksta rindas (kolonna "lapas") — tajā pašā commit.
 """
@@ -80,7 +80,7 @@ def tab_server(input, output, session, ctx: Ctx):
         df = sheet_edit.sheets_table(d["sheets"], d["banks"])
         info = len(df) - 1
         last = len(d["sheets"]) - 1
-        # Pogas pa kreisi, kā cilnē „Veikt izmaiņas skriptos”
+        # Pogas pa kreisi, kā sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts”
         df.insert(0, "Darbības", [action_buttons(n, last) if n < info else "" for n in range(len(df))])
         styles = [{"cols": [1, 5], "style": {"text-align": "right"}},  # Nr. un Rindas
                   {"rows": [info], "style": {"color": "#777", "font-style": "italic"}}]

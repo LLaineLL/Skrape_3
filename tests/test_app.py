@@ -187,7 +187,7 @@ def test_check_sheets_rejects(value, message):
 
 
 def test_sheet_edit_rename_delete_and_kind():
-    """Cilne „Excel lapas”: pārdēvēšana un dzēšana maina rindu kolonnu "lapas"; veidu nevar mainīt, ja ir rindas."""
+    """Cilne „Veikt izmaiņas” → „Rezultātu tabulu saraksts”: pārdēvēšana un dzēšana maina rindu kolonnu "lapas"; veidu nevar mainīt, ja ir rindas."""
     banks = pd.DataFrame([{"produkts": "noguldījums", "lapas": "Noguldījumi;Visi"},
                           {"produkts": "krājkonts", "lapas": "Krājkonti"}])
     table = sheet_edit.sheets_table(SHEETS, banks)

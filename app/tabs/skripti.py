@@ -1,4 +1,4 @@
-"""Cilne „Veikt izmaiņas skriptos”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
+"""Sadaļas „Veikt izmaiņas” cilne „Skripti un banku saraksts”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
 
 Katrā tabulas rindā pogas: „Mainīt atrašanās vietu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un
 „Apskatīt/labot skriptu”,
@@ -154,7 +154,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def sheets_note():
         data = overview()
         if data and data["sheets_error"]:
-            return ui.p(f"Rezultātu tabulu saraksts ir kļūdains ({data['sheets_error']}) — labo to cilnē „Veikt izmaiņas tabulās”.",
+            return ui.p(f"Rezultātu tabulu saraksts ir kļūdains ({data['sheets_error']}) — labo to sadaļā „Veikt izmaiņas” → „Rezultātu tabulu saraksts”.",
                         class_="status-error small")
         return None
 

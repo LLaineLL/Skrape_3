@@ -91,6 +91,15 @@ body.script-open { overflow: hidden; }
 .preview-box { background: #f8f9fa; padding: .5rem .8rem; font-size: .9rem; }
 .preview-box ul { margin-bottom: 0; }
 
+/* Sadaļa „Veikt izmaiņas” (tabs/izmainas.py): divas lielas cilnes ar paskaidrojumu — atšķiras no Excel lapu cilnēm */
+.change-tabs > .nav-tabs { border-bottom: 2px solid #0d6efd; margin-bottom: 1rem; gap: .3rem; }
+.change-tabs > .nav-tabs .nav-link { padding: .5rem 1.1rem; color: #0b4f8a; background: #f1f6fd;
+  border: 1px solid #cfe2f3; border-bottom: none; border-radius: .5rem .5rem 0 0; text-align: left; }
+.change-tabs > .nav-tabs .nav-link:hover { background: #e3eefb; }
+.change-tabs > .nav-tabs .nav-link.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+.change-tab-title { display: block; font-weight: 600; font-size: 1.05rem; }
+.change-tab-hint { display: block; font-size: .78rem; opacity: .8; }
+
 /* Tabula kā Excel lapa: lapu cilnes, režģa līnijas, pelēka galvene, Calibri */
 .sheet-tabs .nav-tabs { flex-wrap: wrap; border-bottom: 2px solid #217346; }
 .sheet-tabs .nav-link { padding: .25rem .7rem; font-size: .85rem; color: #333; background: #f3f3f3;

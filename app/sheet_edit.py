@@ -48,7 +48,7 @@ def kind_problem(banks: pd.DataFrame, title: str, kind: str) -> str:
     if other.empty:
         return ""
     return (f"lapai „{title}” piesaistītas {len(other)} rindas ar produktu {other['produkts'].iloc[0]} — "
-            f"vispirms noņem lapu šīm rindām cilnē „Veikt izmaiņas skriptos” → „Mainīt atrašanās vietu”")
+            f"vispirms noņem lapu šīm rindām sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts” → „Mainīt atrašanās vietu”")
 
 
 def _replace_in_banks(banks: pd.DataFrame, old: str, new: str | None) -> pd.DataFrame:

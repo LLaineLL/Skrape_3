@@ -1,6 +1,6 @@
 """Excel lapu saraksts config/excel_lapas.csv: kuras lapas ir Excel failā, to secība, veids un termiņi.
 
-Lietotājs lapas pievieno, labo un dzēš lietotnes cilnē „Excel lapas”. Rindas (banku saraksta kolonna
+Lietotājs lapas pievieno, labo un dzēš lietotnes sadaļā „Veikt izmaiņas” → „Rezultātu tabulu saraksts”. Rindas (banku saraksta kolonna
 "lapas") norāda, kurās lapās tās iekļaut. Lapa „Info” nav sarakstā — tā vienmēr ir pēdējā un aizpildās
 automātiski. Veidi: krājkonts (KREDITIESTADE | Nosaukums | Procentu likme) un noguldījums
 (KREDITIESTADE | termiņu kolonnas).

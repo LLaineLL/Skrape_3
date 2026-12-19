@@ -1,4 +1,4 @@
-"""Cilnes „Veikt izmaiņas skriptos” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
+"""Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
 
 Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā → koda izmaiņu un likmju
 apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.

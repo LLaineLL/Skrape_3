@@ -22,7 +22,7 @@ load_dotenv(ROOT / ".env")
 import auth  # noqa: E402
 import vm_locks  # noqa: E402
 from sync.vm import VMClient, VMError  # noqa: E402
-from tabs import analitika, faili, iestatijumi, lapas, parskats, skripti, vm_code  # noqa: E402
+from tabs import analitika, faili, iestatijumi, izmainas, parskats, vm_code  # noqa: E402
 from tabs.common import Ctx, release_all  # noqa: E402
 
 try:
@@ -36,8 +36,7 @@ PLOTLY_DIR = Path(tempfile.mkdtemp(prefix="likmes_plotly_"))
 
 MENU = [  # kreisās izvēlnes grupas: (virsraksts, [(sadaļas nosaukums, modulis, id)])
     ("Darbības", [
-        ("Veikt izmaiņas skriptos", skripti, "skripti"),
-        ("Veikt izmaiņas tabulās", lapas, "lapas"),
+        ("Veikt izmaiņas", izmainas, "izmainas"),  # cilnes: skripti un banku saraksts; rezultātu tabulas
         ("Skriptu iedarbināšana virtuālajā mašīnā (VM)", parskats, "parskats"),
         ("Mainīt iestatījumus", iestatijumi, "iestatijumi"),
     ]),

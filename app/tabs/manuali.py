@@ -1,4 +1,4 @@
-"""Cilnes „Veikt izmaiņas skriptos” daļa „Likmes manuāli”: bankām, kuru lapā traucē robotu pārbaude.
+"""Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” daļa „Likmes manuāli”: bankām, kuru lapā traucē robotu pārbaude.
 
 Poga „+ Pievienot likmes manuāli” atver logu ar tiem pašiem laukiem kā „Pievienot skriptu”
 (pogas „Ievadīt manuāli”, „Ievadīt ar MI”, „Ar MI testēt vietni”); esošai rindai — rindas poga
