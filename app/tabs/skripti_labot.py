@@ -1,7 +1,11 @@
 """Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
 
-Ceļš uz VM vienmēr ir: sintakses pārbaude → tests atsevišķā procesā → koda izmaiņu un likmju
-apskate → „Apstiprināt” → nosūtīšana ar commit un rezerves kopiju.
+Labojot redzami divi redaktori blakus: pa kreisi VM versija, pa labi jaunā (rediģējama); jaunam skriptam — viens.
+Ceļš uz VM vienmēr ir divos soļos:
+1. izmaiņu apskate (un MI testa rezultāts, ja MI to testēja) → „Testēt lietotnē” (sintakses pārbaude un tests
+   atsevišķā procesā);
+2. pēc veiksmīga testa lietotnē — ziņojums, ka izmaiņas vēl nav VM, un „Apstiprināt un nosūtīt uz VM” (commit un
+   rezerves kopija). MI tests 2. soli neatver — to atver tikai lietotāja „Testēt lietotnē” tieši šim tekstam.
 """
 import asyncio
 import time
@@ -96,7 +100,7 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
 def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reactive.Value,
                 editor_id: str) -> EditApi:
     """editing — None vai {rel, name, base, original, banks_df, banks, new_row, start}."""
-    last_test = reactive.Value(None)  # {rel, text, result, diff} vai {rel, text, syntax}
+    last_test = reactive.Value(None)  # {rel, text, source: "mi"/"app", result} vai {rel, text, source, syntax}
     conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
     pending = reactive.Value(None)     # MI ierakstītais teksts, kamēr pārlūks vēl nav atsūtījis redaktora saturu
     modal_sheets = reactive.Value([])  # Excel lapas, kas piedāvātas logā „Pievienot skriptu”
@@ -193,17 +197,17 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         with reactive.isolate():
             if text != (input.editor_text() or ""):
                 pending.set(text)
-        await session.send_custom_message("cm_set", {"id": editor_id, "text": text, "readOnly": False})
+        await session.send_custom_message("cm_text", {"id": editor_id, "text": text})  # kreisā puse paliek
 
-    async def check_syntax(ed: dict, text: str) -> str:
+    async def check_syntax(ed: dict, text: str, source: str) -> str:
         problem = script_test.syntax_error(text, ed["name"])
         await session.send_custom_message("cm_mark", {"id": editor_id, "line": problem[0] if problem else None})
         if problem:
-            last_test.set({"rel": ed["rel"], "text": text, "syntax": problem[1]})
+            last_test.set({"rel": ed["rel"], "text": text, "source": source, "syntax": problem[1]})
         return problem[1] if problem else ""
 
     def test_args(ed: dict, text: str):
-        """(skripts, faili, banks.csv rinda testam, koda izmaiņas)."""
+        """(skripts, faili, banks.csv rinda testam)."""
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         if rows.empty:
             raise ValueError("Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu")
@@ -214,8 +218,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             choice = None
         row = ed["banks_df"].loc[int(choice)] if choice and int(choice) in rows.index else rows.iloc[0]
         files = script_test.collect_files(ctx.vm, row["skripts"], {ed["name"]: text})
-        diff = vm_git.diff_html(ed["original"], text, "VM versija", "labotā versija") if text != ed["original"] else ""
-        return row["skripts"], files, script_edit.entry_from_row(row), diff
+        return row["skripts"], files, script_edit.entry_from_row(row)
 
     async def test_now() -> tuple[str, script_test.TestResult | None]:
         """Tests MI čatam: (sintakses kļūda vai "", rezultāts). Rezultāts redzams arī lietotājam."""
@@ -224,13 +227,13 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if not ed:
             raise ValueError("Neviens skripts netiek labots — vispirms write_script vai new_script")
         text = editor_text()
-        problem = await check_syntax(ed, text)
+        problem = await check_syntax(ed, text, "mi")
         if problem:
             return problem, None
-        script, files, entry, diff = test_args(ed, text)
+        script, files, entry = test_args(ed, text)
         lock_all(ed.get("locks", []))
         result = await asyncio.to_thread(script_test.run_test, files, script, entry)
-        last_test.set({"rel": ed["rel"], "text": text, "result": result, "diff": diff})
+        last_test.set({"rel": ed["rel"], "text": text, "source": "mi", "result": result})
         return "", result
 
     @reactive.effect
@@ -300,71 +303,115 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
                 "Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē rezultātu tabulas” poga „Pievienot rindu”)."
                 if not choices else "")
         return ui.div(
+            ui.h6("1. solis — pārbaudi izmaiņas un notestē lietotnē", class_="mt-1"),
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
             ui.p(note, class_="status-muted") if note else None,
-            ui.div(ui.input_task_button("run_test", "Pārbaudīt un testēt", label_busy="Testē…"),
-                   ui.input_action_button("cancel_edit", "Atcelt labošanu", class_="btn-outline-secondary"),
+            ui.output_ui("mi_test_out"),
+            ui.div(ui.input_task_button("run_test", "Testēt lietotnē", label_busy="Testē lietotnē…"),
+                   ui.input_action_button("cancel_edit", "Atcelt izmaiņas", class_="btn-outline-secondary"),
                    class_="d-flex gap-2"),
             ui.output_ui("test_out"),
             class_="mt-3")
 
     @ui.bind_task_button(button_id="run_test")
     @reactive.extended_task
-    async def test_task(rel, text, files, script, entry, diff):
+    async def test_task(rel, text, files, script, entry):
         try:
             result = await asyncio.to_thread(script_test.run_test, files, script, entry)
         except Exception as e:  # neparedzēta kļūda nedrīkst apturēt lietotni
             result = script_test.TestResult(False, pd.DataFrame(), f"Testu neizdevās palaist: {e}")
-        return {"rel": rel, "text": text, "result": result, "diff": diff}
+        return {"rel": rel, "text": text, "source": "app", "result": result}
 
     @reactive.effect
     @reactive.event(input.run_test)
     async def _run_test():
         ed, text = editing(), editor_text()
-        if not ed or await check_syntax(ed, text):
+        if not ed or await check_syntax(ed, text, "app"):
             return
         try:
-            script, files, entry, diff = test_args(ed, text)
+            script, files, entry = test_args(ed, text)
             lock_all(ed.get("locks", []))
         except (ValueError, VMError, OSError) as e:
             ui.notification_show(str(e), type="warning")
             return
         last_test.set(None)
-        test_task.invoke(ed["rel"], text, files, script, entry, diff)
+        test_task.invoke(ed["rel"], text, files, script, entry)
 
     @reactive.effect
     def _store_result():
         last_test.set(test_task.result())
 
-    @render.ui
-    def test_out():
+    fresh = reactive.Value(False)  # pēdējais tests bija tieši redaktorā esošajam tekstam
+
+    @reactive.effect(priority=10)  # pirms rezultāta zīmēšanas; mainās tikai stāvoklis, ne katrs taustiņš
+    def _fresh():
+        t = last_test()
+        try:
+            text = input.editor_text()
+        except SilentException:  # pārlūks redaktora saturu vēl nav atsūtījis
+            text = None
+        fresh.set(bool(t) and (text is None or t["text"] == text))
+
+    def current_test(source: str) -> dict | None:
+        """Pēdējais šī avota tests, ja tas bija tieši redaktorā esošajam tekstam (citādi tas vairs neder)."""
         t, ed = last_test(), editing()
-        if not t or not ed or t["rel"] != ed["rel"]:
+        if not t or not ed or t["rel"] != ed["rel"] or t.get("source") != source or not fresh():
             return None
+        return t
+
+    def result_view(t: dict, label: str, table_id: str):
+        """Testa rezultāts: virsraksts (izdevās / kļūda), kļūdas izvade un noskrāpētās likmes."""
         if "syntax" in t:
-            return ui.div(ui.strong("Sintakses kļūda: "), t["syntax"], class_="error-box mt-2")
+            return ui.div(ui.strong(f"{label}: sintakses kļūda — "), t["syntax"], class_="error-box mt-2")
         res = t["result"]
-        head = (ui.p(f"Tests izdevās: {len(res.rates)} likmes, {res.seconds} s.", class_="status-ok mt-2")
-                if res.ok else ui.div(ui.strong("Tests neizdevās: "), res.error, class_="error-box mt-2"))
+        head = (ui.p(f"✓ {label} izdevās: {len(res.rates)} likmes, {res.seconds} s.", class_="status-ok mt-2 mb-1")
+                if res.ok else ui.div(ui.strong(f"{label} neizdevās: "), res.error, class_="error-box mt-2"))
         return ui.div(
             head,
             ui.pre(res.trace, class_="trace-box") if res.trace else None,
             ui.tags.details(ui.tags.summary("Skripta izvade"), ui.pre(res.output, class_="trace-box"))
             if res.output.strip() else None,
-            ui.output_data_frame("test_rates") if res.ok else None,
-            ui.h6("Koda izmaiņas", class_="mt-3"),
-            ui.HTML(t["diff"]) if t["diff"] else ui.p("Kods nav mainīts.", class_="status-muted"),
-            ui.div(ui.input_text("commit_msg", "Izmaiņu apraksts (commit)", width="100%",
-                                 placeholder="piem., mainīta tabulas atrašana"),
-                   ui.input_action_button("approve", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
-                                          **{"data-busy": "Nosūta uz VM…"}),
-                   class_="mt-3") if res.ok else None,
-            ui.output_ui("conflict_out"))
+            ui.output_data_frame(table_id) if res.ok else None)
+
+    @render.ui
+    def mi_test_out():
+        """1. solis: MI testa rezultāts (ja MI testēja tieši šo tekstu)."""
+        t = current_test("mi")
+        return ui.div(result_view(t, "MI tests", "mi_test_rates"), class_="mb-2") if t else None
+
+    @render.ui
+    def test_out():
+        """2. solis pēc veiksmīga testa lietotnē; ja kods pēc testa mainīts — atpakaļ 1. solī."""
+        t, ed = last_test(), editing()
+        if not t or not ed or t["rel"] != ed["rel"] or t.get("source") != "app":
+            return None
+        if current_test("app") is None:
+            return ui.p("Kods mainīts pēc testa — notestē lietotnē vēlreiz.", class_="status-error mt-2")
+        view = result_view(t, "Tests lietotnē", "test_rates")
+        if "syntax" in t or not t["result"].ok:
+            return view
+        return ui.div(
+            view,
+            ui.h6("2. solis — nosūti uz VM", class_="mt-3"),
+            ui.div("Izmaiņas vēl nav nogādātas uz VM, lai veidotu rezultātu tabulu.", class_="step-note mb-2"),
+            ui.input_text("commit_msg", "Izmaiņu apraksts (commit)", width="100%",
+                          placeholder="piem., mainīta tabulas atrašana"),
+            ui.input_action_button("approve", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
+                                   **{"data-busy": "Nosūta uz VM…"}),
+            ui.output_ui("conflict_out"),
+            class_="mt-2")
+
+    def rates_grid(source: str):
+        t = current_test(source)
+        return render.DataGrid(t["result"].rates, width="100%") if t and "result" in t else None
 
     @render.data_frame
     def test_rates():
-        t = last_test()
-        return render.DataGrid(t["result"].rates, width="100%") if t and "result" in t else None
+        return rates_grid("app")
+
+    @render.data_frame
+    def mi_test_rates():
+        return rates_grid("mi")
 
     @render.ui
     def conflict_out():
@@ -375,11 +422,12 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     @reactive.event(input.approve)
     def _approve():
         ed, t, text = editing(), last_test(), editor_text()
-        if not ed or not t or t["rel"] != ed["rel"] or "result" not in t or not t["result"].ok:
-            ui.notification_show("Vispirms skriptam jāiziet tests", type="warning")
+        if (not ed or not t or t["rel"] != ed["rel"] or t.get("source") != "app" or "result" not in t
+                or not t["result"].ok):
+            ui.notification_show("Vispirms skriptam jāiziet tests — spied „Testēt lietotnē”", type="warning")
             return
         if t["text"] != text:
-            ui.notification_show("Kods mainīts pēc testa — notestē vēlreiz", type="warning")
+            ui.notification_show("Kods mainīts pēc testa — notestē lietotnē vēlreiz", type="warning")
             return
         message = input.commit_msg().strip()
         if not message:

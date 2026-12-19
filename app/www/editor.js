@@ -1,21 +1,42 @@
 // Koda redaktors (CodeMirror 5) Shiny lapā.
 // Python puse sūta ziņu "cm_set" ar {id, text, readOnly}; redaktors tiek izveidots pirmajā reizē.
+// "cm_merge" {id, original, text} — divi redaktori blakus: pa kreisi original (tikai lasīšanai),
+// pa labi rediģējamais teksts, atšķirības izceltas (addon/merge). "cm_set" atkal atgriež vienu redaktoru.
+// "cm_text" {id, text} — aizvieto rediģējamā redaktora tekstu (kreisā puse paliek).
 // Rediģējot satura izmaiņas tiek nodotas Shiny ievadei <id>_text.
 // Ziņa "cm_mark" {id, line} iekrāso sintakses kļūdas rindu (line=null — noņem).
 (function () {
-  const editors = {};
+  const editors = {};  // id → rediģējamais (vai vienīgais) redaktors
+  const merges = {};   // id → CodeMirror.MergeView, ja redzami divi redaktori
+  const OPTIONS = { mode: "python", lineNumbers: true, indentUnit: 4, viewportMargin: Infinity,
+                    extraKeys: { Tab: (c) => c.replaceSelection("    ") } };
 
-  function getEditor(id) {
-    if (editors[id]) return editors[id];
-    const el = document.getElementById(id);
-    if (!el) return null;
-    const cm = CodeMirror(el, {
-      mode: "python", lineNumbers: true, indentUnit: 4, readOnly: true,
-      viewportMargin: Infinity, extraKeys: { Tab: (c) => c.replaceSelection("    ") },
-    });
+  function watch(id, cm) {
     cm.on("change", () => Shiny.setInputValue(id + "_text", cm.getValue(), { priority: "deferred" }));
     editors[id] = cm;
     return cm;
+  }
+
+  function clear(id) {  // noņem esošo redaktoru (vienu vai abus)
+    const el = document.getElementById(id);
+    if (el && (merges[id] || editors[id])) el.innerHTML = "";
+    delete merges[id];
+    delete editors[id];
+  }
+
+  function getEditor(id) {
+    if (editors[id] && !merges[id]) return editors[id];
+    clear(id);
+    const el = document.getElementById(id);
+    if (!el) return null;
+    return watch(id, CodeMirror(el, Object.assign({ readOnly: true }, OPTIONS)));
+  }
+
+  // Visi redaktori (arī kreisās puses) — pārzīmēšanai, kad tie kļūst redzami
+  function allEditors() {
+    const list = Object.values(editors);
+    Object.values(merges).forEach((mv) => { if (mv.leftOriginal()) list.push(mv.leftOriginal()); });
+    return list;
   }
 
   Shiny.addCustomMessageHandler("cm_set", function (msg) {
@@ -26,6 +47,31 @@
     cm.getWrapperElement().classList.toggle("cm-editable", msg.readOnly === false);
     cm.clearHistory();
     setTimeout(() => cm.refresh(), 50);  // ja redaktors bija paslēptā cilnē
+  });
+
+  Shiny.addCustomMessageHandler("cm_merge", function (msg) {
+    clear(msg.id);
+    const el = document.getElementById(msg.id);
+    if (!el) return;
+    const heads = document.createElement("div");
+    heads.className = "merge-heads";
+    heads.innerHTML = '<div>VM versija (pirms labošanas)</div><div>Jaunā versija — var labot</div>';
+    const box = document.createElement("div");
+    el.append(heads, box);
+    const mv = CodeMirror.MergeView(box, Object.assign({}, OPTIONS, {
+      value: msg.text || "", origLeft: msg.original || "", connect: "align",
+      highlightDifferences: true, revertButtons: false, collapseIdentical: false,
+    }));
+    merges[msg.id] = mv;
+    const cm = watch(msg.id, mv.editor());
+    cm.getWrapperElement().classList.add("cm-editable");
+    Shiny.setInputValue(msg.id + "_text", cm.getValue(), { priority: "event" });  // sākuma teksts
+    setTimeout(() => allEditors().forEach((c) => c.refresh()), 50);
+  });
+
+  Shiny.addCustomMessageHandler("cm_text", function (msg) {
+    const cm = editors[msg.id];
+    if (cm) cm.setValue(msg.text || "");  // change → <id>_text
   });
 
   const marked = {};
@@ -42,7 +88,7 @@
   });
 
   // Pārslēdzot cilnes, redaktoram jāpārzīmē sevi, citādi tas paliek tukšs
-  document.addEventListener("shown.bs.tab", () => Object.values(editors).forEach((cm) => cm.refresh()));
+  document.addEventListener("shown.bs.tab", () => allEditors().forEach((cm) => cm.refresh()));
 
   // Ilgām darbībām (nosūtīšana, palaišana) poga rāda smilšu pulksteni, līdz serveris beidz darbu
   document.addEventListener("click", function (ev) {
@@ -199,7 +245,7 @@
       if (msg.show && wasHidden) el.scrollTop = 0;
     }
     if (msg.show && wasHidden) {
-      setTimeout(() => Object.values(editors).forEach((cm) => cm.refresh()), 50);  // slēptam redaktoram nav izmēra
+      setTimeout(() => allEditors().forEach((cm) => cm.refresh()), 50);  // slēptam redaktoram nav izmēra
     }
   });
 })();

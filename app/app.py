@@ -55,9 +55,13 @@ def versioned(name: str) -> str:
 
 head = ui.head_content(
     ui.tags.link(rel="stylesheet", href="codemirror/codemirror.css"),
+    ui.tags.link(rel="stylesheet", href="codemirror/addon/merge/merge.css"),
     ui.tags.link(rel="stylesheet", href=versioned("styles.css")),
     ui.tags.script(src="codemirror/codemirror.js"),
     ui.tags.script(src="codemirror/mode/python/python.js"),
+    # Divi redaktori blakus (VM versija | jaunā versija) skripta labošanai
+    ui.tags.script(src="codemirror/addon/merge/diff_match_patch.js"),
+    ui.tags.script(src="codemirror/addon/merge/merge.js"),
     ui.tags.script(src="plotly/plotly.min.js"),
     ui.tags.script(src=versioned("editor.js")),
     ui.tags.script(src=versioned("excel_filter.js")),

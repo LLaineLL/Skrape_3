@@ -1,6 +1,6 @@
 """MI čats sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts” (20.–24. funkcija): jauna skripta izveide un esoša labošana.
 
-MI strādā ar to pašu redaktoru un testu kā lietotājs. Uz VM skriptu nosūta tikai lietotājs
+MI strādā ar to pašu redaktoru kā lietotājs. Uz VM skriptu nosūta tikai lietotājs pēc sava „Testēt lietotnē”
 ar pogu „Apstiprināt un nosūtīt uz VM” — MI rīkiem šādas iespējas nav.
 """
 import asyncio
@@ -193,7 +193,11 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     async def test_script() -> str:
         """Notestē redaktorā esošo skriptu ar banks.csv rindu (rezultātu redz arī lietotājs)."""
         problem, result = await api.test()
-        return f"Sintakses kļūda: {problem}" if problem else tools.describe_test(result)
+        if problem:
+            return f"Sintakses kļūda: {problem}"
+        # Uz VM var nosūtīt tikai pēc lietotāja testa (MI tests to neaizstāj) — lai MI to pasaka lietotājam
+        return tools.describe_test(result) + ("\nLietotājam tagad jāapskata izmaiņas, jāspiež „Testēt lietotnē” un "
+                                              "pēc tam „Apstiprināt un nosūtīt uz VM”." if result.ok else "")
 
     @tool
     def set_manual_rates(rates: str, variant: str = "", min_amount: str = "") -> str:

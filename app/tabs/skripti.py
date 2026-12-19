@@ -212,7 +212,7 @@ def tab_server(input, output, session, ctx: Ctx):
             rel = f"scrapers/{script}.py"
             if editing() is not None and editing()["rel"] != rel:
                 ui.notification_show(f"Vispirms apstiprini vai atcel {editing()['rel']} labošanu (skripta logā — "
-                                     "„Apstiprināt un nosūtīt uz VM” vai „Atcelt labošanu”)", type="warning")
+                                     "„Apstiprināt un nosūtīt uz VM” vai „Atcelt izmaiņas”)", type="warning")
                 return
             if rel != current():  # reactive.Value salīdzina objektus — vienāds teksts pārzīmētu redaktoru
                 current.set(rel)
@@ -274,8 +274,12 @@ def tab_server(input, output, session, ctx: Ctx):
     async def _show_in_editor():
         ed = editing()
         if ed:  # labošanas sākumā; content() šeit nenolasa, lai pārlāde nepārrakstītu labojumus
-            await session.send_custom_message("cm_set", {"id": editor_id, "readOnly": False,
-                                                         "text": ed.get("start", ed["original"])})
+            text = ed.get("start", ed["original"])
+            if ed["original"]:  # esošs skripts — VM versija pa kreisi, jaunā (rediģējama) pa labi
+                await session.send_custom_message("cm_merge", {"id": editor_id, "original": ed["original"],
+                                                               "text": text})
+            else:  # jauns skripts — tikai jaunā skripta saturs
+                await session.send_custom_message("cm_set", {"id": editor_id, "readOnly": False, "text": text})
             return
         data = content()
         diff_html.set("")

@@ -47,8 +47,9 @@ Darba gaita:
    Jauns skripts redaktorā ir tukšs — uzraksti to pēc zemāk dotā parauga.
 2. Uzraksti visu skriptu un izsauc write_script ar pilnu tekstu (nevis daļu).
 3. Izsauc test_script. Ja tests neizdodas, izlabo un mēģini vēlreiz (ne vairāk kā 3 reizes).
-4. Beigās īsi pastāsti, kas mainīts un cik likmju atrasts, un aicini lietotāju apskatīt rezultātu
-   un nospiest „Apstiprināt un nosūtīt uz VM”. Tu pats uz VM neko nesūti.
+4. Beigās īsi pastāsti, kas mainīts un cik likmju atrasts, un aicini lietotāju apskatīt izmaiņas
+   (redaktori blakus), nospiest „Testēt lietotnē” un pēc tam „Apstiprināt un nosūtīt uz VM”.
+   Tu pats uz VM neko nesūti.
 Nekad neizdomā likmes — tām jānāk no lapas. Neapej pieteikšanos vai aizsardzības mehānismus.
 
 Ja bankas lapā traucē robotu pārbaude („Vai esi robots?”, captcha), skripts likmes iegūt nevar —

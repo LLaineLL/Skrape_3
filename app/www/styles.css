@@ -156,6 +156,26 @@ body.script-open { overflow: hidden; }
 .code-editor .CodeMirror:not(.cm-editable) { background: #fafafa; }
 .code-editor .CodeMirror.cm-editable { border-color: #0d6efd; }
 .code-editor .cm-error-line { background: #f8d7da; }
+/* Divi redaktori blakus (editor.js "cm_merge"): pa kreisi VM versija (izņemtais — sarkans),
+   pa labi jaunā (pievienotais — zaļš); krāsas kā diff-wrap. Papildinājums kreisajai pusei lieto klases "-l-". */
+.code-editor .merge-heads { display: flex; justify-content: space-between; font-weight: 600; font-size: .85rem;
+  margin-bottom: .2rem; }
+.code-editor .merge-heads div { width: 47%; }
+.code-editor .merge-heads div:first-child { color: #6c757d; }
+.code-editor .merge-heads div:last-child { color: #0d6efd; }
+.code-editor .CodeMirror-merge { height: 32rem; border: 1px solid #dee2e6; }
+.code-editor .CodeMirror-merge .CodeMirror { height: 32rem; border: none; }
+.code-editor .CodeMirror-merge-pane-rightmost .CodeMirror { box-shadow: inset 2px 0 0 #0d6efd; }
+.code-editor .CodeMirror-merge-pane .CodeMirror-merge-l-chunk { background: #ffebe9; }
+.code-editor .CodeMirror-merge-pane .CodeMirror-merge-l-chunk-start { border-top: 1px solid #f5a3a0; }
+.code-editor .CodeMirror-merge-pane .CodeMirror-merge-l-chunk-end { border-bottom: 1px solid #f5a3a0; }
+.code-editor .CodeMirror-merge-pane-rightmost .CodeMirror-merge-l-chunk { background: #e6ffec; }
+.code-editor .CodeMirror-merge-pane-rightmost .CodeMirror-merge-l-chunk-start { border-top-color: #7ccf8f; }
+.code-editor .CodeMirror-merge-pane-rightmost .CodeMirror-merge-l-chunk-end { border-bottom-color: #7ccf8f; }
+.code-editor .CodeMirror-merge-l-inserted { background-image: none; background: #abf2bc; }
+.code-editor .CodeMirror-merge-l-deleted { background-image: none; background: #ffc1c0; }
+.code-editor .CodeMirror-merge-l-connect { fill: #fff5b1; stroke: #e0c36a; }
+.step-note { background: #fff3cd; border: 1px solid #e0c36a; color: #6b4e00; padding: .5rem .8rem; border-radius: .3rem; }
 .trace-box { white-space: pre-wrap; font-size: .8rem; background: #f8f9fa; padding: .5rem; }
 
 /* Versiju salīdzinājums (difflib.HtmlDiff) */
