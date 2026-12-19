@@ -180,6 +180,26 @@ def test_row_order_in_sheet():
     assert list(sheet_edit.remove_from_banks(moved, "Noguldījumi")["lapas"])[:2] == ["Visi", "Visi"]
 
 
+def test_pivot_view_groups_by_bank_and_sheet():
+    """„Skriptu pārvaldība”: Banka → Lapa → Paveids → Skripts; rinda katrā savā lapā; skripts bez rindas — bankai."""
+    base = {"regcode": "1", "url": "https://a.lv", "segments": "Mājsaimniecība", "valsts": "LV",
+            "produkts": "noguldījums", "nosaukums": "", "statuss": "izdevās", "laiks": ""}
+    table = pd.DataFrame([base | {"banka": "B", "skripts": "b_noguldijums", "lapas": "Visi;Noguldījumi"},
+                          base | {"banka": "A", "skripts": "a_noguldijums", "lapas": ""},
+                          base | {"banka": "B", "skripts": "b_cits", "lapas": "Noguldījumi", "nosaukums": "Cits"}])
+    df, refs = bank_rows.pivot_view(table, ["a_noguldijums", "b_noguldijums", "b_cits", "b_common"],
+                                    pd.DataFrame(), SHEETS)
+    assert list(df.columns) == bank_rows.PIVOT_COLUMNS
+    assert df[["Banka", "Lapa", "Paveids", "Skripts"]].values.tolist() == [
+        ["A", bank_rows.NO_SHEET, "", "a_noguldijums.py"],
+        ["B", "Noguldījumi", "Cits", "b_cits.py"],
+        ["B", "Noguldījumi", "", "b_noguldijums.py"],
+        ["B", "Visi", "", "b_noguldijums.py"],
+        ["B", bank_rows.NO_SHEET, "", "b_common.py"]]
+    assert refs[0] == (1, "a_noguldijums") and refs[-1] == (None, "b_common")
+    assert df["Statuss"].iloc[-1] == bank_rows.HELPER
+
+
 @pytest.mark.parametrize("value, message", [("Krājkonti", "krājkonts lapa"), ("Nav", "nav rezultātu tabulu sarakstā")])
 def test_check_sheets_rejects(value, message):
     with pytest.raises(ValueError, match=message):

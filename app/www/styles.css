@@ -135,6 +135,10 @@ body.script-open { overflow: hidden; }
 .xf-table thead th.xf-g1 { background-color: #eef6ea; }
 .xf-table .xf-split { border-left: 3px solid #6c757d; }
 .xf-table td.num { text-align: right; }
+/* Apvienotās šūnas (excel_grid merged): atkārtotā vērtība paslēpta (teksts paliek filtram), grupas sākumā līnija */
+.xf-table td.xf-same { color: transparent; border-top-color: transparent; }
+.xf-table tr.xf-group-start td { border-top: 2px solid #9aa5b1; }
+.xf-table th.xf-merged, .xf-table td:not(.xf-same) { vertical-align: top; }
 .xf-table tbody tr:hover td { background-image: linear-gradient(rgba(33, 115, 70, .06), rgba(33, 115, 70, .06)); }
 .xf-btn { border: 1px solid #c8c8c8; background: #fff; border-radius: 2px; font-size: .7rem; line-height: 1;
   padding: 1px 3px; margin-left: 6px; color: #444; vertical-align: middle; }

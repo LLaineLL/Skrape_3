@@ -37,20 +37,32 @@ def split_sheets(value) -> list[str]:
     return list(parse_lapas(value))
 
 
-def bank_order(title: str, banks: pd.Series, lapas) -> list[str]:
-    """Banku secība lapā: lietotāja iestatītā vieta („lapa:N” kolonnā "lapas"), pārējās — beigās pēc nosaukuma."""
-    pos: dict[str, int] = {}
-    for bank, value in zip(banks, lapas):
+def row_keys(df: pd.DataFrame) -> pd.Series:
+    """Viena lapas rinda = banka + skripts: vienai bankai lapā var būt vairākas rindas ar dažādiem skriptiem
+    (piem., Krājkase un Krājkonts). Vecā vēsturē bez kolonnas "skripts" — banka + saite + paveids."""
+    if "skripts" in df and df["skripts"].notna().all():
+        sub = df["skripts"].astype(str)
+    else:
+        sub = df["saite"].fillna("").astype(str) + "|" + df["paveids"].fillna("").astype(str)
+    return pd.Series(list(zip(df["banka"].astype(str), sub)), index=df.index, dtype=object)
+
+
+def bank_order(title: str, keys, lapas) -> list[tuple]:
+    """Rindu secība lapā: lietotāja iestatītā vieta („lapa:N” kolonnā "lapas"), pārējās — beigās pēc bankas nosaukuma."""
+    pos: dict[tuple, int] = {}
+    for key, value in zip(keys, lapas):
         p = parse_lapas(value).get(title)
         if p is not None:
-            pos[bank] = min(p, pos.get(bank, p))
-    return sorted(dict.fromkeys(banks), key=lambda b: (b not in pos, pos.get(b, 0), b))
+            pos[key] = min(p, pos.get(key, p))
+    return sorted(dict.fromkeys(keys), key=lambda k: (k not in pos, pos.get(k, 0), k))
 
 
 def _ordered_groups(sheet: SheetDef, df: pd.DataFrame):
+    """(rindas atslēga, tās likmes) lapas secībā."""
     lapas = df["lapas"] if "lapas" in df else [""] * len(df)
-    for bank in bank_order(sheet.title, df["banka"], lapas):
-        yield bank, df[df["banka"] == bank]
+    keys = row_keys(df)
+    for key in bank_order(sheet.title, keys, lapas):
+        yield key, df[keys.apply(lambda k: k == key)]
 
 
 def rate_sheets(rates: pd.DataFrame) -> pd.Series:
@@ -70,7 +82,7 @@ def product_title(rate) -> str:
 
 def _by_term(bank: str, group: pd.DataFrame) -> dict[int, float]:
     if group["termiņš_mēn"].duplicated().any():
-        raise ValueError(f"{bank}: vienā lapā termiņi atkārtojas — vai bankai lapā ir divas rindas?")
+        raise ValueError(f"{bank}: vienā lapā termiņi atkārtojas — vai vienam skriptam lapā ir divas rindas?")
     return {int(t): float(r) for t, r in zip(group["termiņš_mēn"], group["likme"])}
 
 
@@ -80,10 +92,12 @@ def _single_rate(bank: str, group: pd.DataFrame) -> pd.Series:
     return group.iloc[0]
 
 
-def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> list[list]:
-    """Lapas rindas (viena banka = viena rinda); termiņus ārpus kolonnām pievieno brīdinājumiem."""
-    rows = []
-    for bank, group in _ordered_groups(sheet, df):
+def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> tuple[list[list], list[tuple]]:
+    """Lapas rindas (viena rinda = banka + skripts) un to atslēgas; termiņus ārpus kolonnām pievieno brīdinājumiem."""
+    rows, keys = [], []
+    for key, group in _ordered_groups(sheet, df):
+        bank = key[0]
+        keys.append(key)
         if sheet.kind == PRODUCT_SAVINGS:
             r = _single_rate(bank, group)
             rows.append([bank, product_title(r), float(r["likme"])])
@@ -94,13 +108,13 @@ def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> list[
             warnings.append(f"Lapa „{sheet.title}”, {bank}: termiņi {extra} mēn. nav Excel kolonnās — "
                             f"neiekļauti. Lai iekļautu, pievieno tos tabulai lietotnes sadaļā „Veikt izmaiņas” → „Rezultātu tabulu saraksts”")
         rows.append([bank, *(by_term.get(t) for t in sheet.terms)])
-    return rows
+    return rows, keys
 
 
 def _info_rows(sheet: SheetDef, df: pd.DataFrame) -> list[list]:
     """Lapas Info rindas: VEIDS, KREDITIESTADE, MIN_SUMMA (krājkontiem — „Krājkonti”), SAIKNE."""
     rows = []
-    for bank, group in _ordered_groups(sheet, df):
+    for (bank, _), group in _ordered_groups(sheet, df):
         if sheet.kind == PRODUCT_SAVINGS:
             amount = INFO_SAVINGS
         else:  # ja termiņiem summas atšķiras — mazākā
@@ -140,12 +154,12 @@ def build_excel(rates: pd.DataFrame, path: Path, sheets: list[SheetDef]) -> list
     info: list[list] = []
     for sheet in sheets:
         part = rates[assigned.apply(lambda titles: sheet.title in titles) & (rates["produkts"] == sheet.kind)]
-        rows = _sheet_rows(sheet, part, warnings)
+        rows, keys = _sheet_rows(sheet, part, warnings)
         _write(wb, sheet.title, sheet_header(sheet), rows)
-        # Info — tikai bankas, kurām lapā ir vismaz viena likme (ne tukša rinda)
+        # Info — tikai rindas, kurām lapā ir vismaz viena likme (ne tukša rinda)
         first = 2 if sheet.kind == PRODUCT_SAVINGS else 1
-        with_rates = {r[0] for r in rows if any(v is not None for v in r[first:])}
-        info += _info_rows(sheet, part[part["banka"].isin(with_rates)])
+        with_rates = {k for k, r in zip(keys, rows) if any(v is not None for v in r[first:])}
+        info += _info_rows(sheet, part[row_keys(part).apply(lambda k: k in with_rates)] if len(part) else part)
     _write(wb, INFO_TITLE, INFO_HEADER, info)  # vienmēr pēdējā
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

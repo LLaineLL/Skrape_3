@@ -49,14 +49,20 @@ def read_workbook(data: bytes, name: str) -> pd.DataFrame:
         if len(values) == 1:  # lapa bez bankām — tikai kolonnas (lai lapa redzama analītikā)
             rows += [base | {"banka": "", "nosaukums": "", "kolonna": c, "termiņš": term_of(c), "likme": None}
                      for c in (header[2:3] if savings else header[1:])]
+        seen: dict[str, int] = {}
         for r in values[1:]:
             if not r or not r[0]:
                 continue
+            # bankai lapā var būt vairākas rindas (dažādi skripti) — nosaukumu padara unikālu
+            bank = str(r[0])
+            seen[bank] = seen.get(bank, 0) + 1
+            if seen[bank] > 1:
+                bank = f"{bank} — {r[1]}" if savings and r[1] else f"{bank} ({seen[bank]}.)"
             if savings:
-                rows.append(base | {"banka": str(r[0]), "nosaukums": str(r[1] or ""), "kolonna": RATE_COLUMN,
+                rows.append(base | {"banka": bank, "nosaukums": str(r[1] or ""), "kolonna": RATE_COLUMN,
                                     "termiņš": None, "likme": r[2]})
             else:
-                rows += [base | {"banka": str(r[0]), "nosaukums": "", "kolonna": c, "termiņš": term_of(c),
+                rows += [base | {"banka": bank, "nosaukums": "", "kolonna": c, "termiņš": term_of(c),
                                  "likme": v} for c, v in zip(header[1:], r[1:])]
     wb.close()
     df = pd.DataFrame(rows, columns=COLUMNS)

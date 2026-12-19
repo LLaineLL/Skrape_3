@@ -14,7 +14,6 @@ from scrapers.models import STATUS_ROBOT
 from .common import Ctx, call, need_vm, status_class
 
 COLUMNS = ["banka", "produkts", "segments", "valsts", "skripts", "statuss", "likmju_skaits", "laiks"]
-STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da", STATUS_ROBOT: "#fff3cd"}  # kā „Veikt izmaiņas” tabulā
 
 # Skrāpēšanas animācija: grābeklis grābj likmes kaudzē (kustība — styles.css, .rake-*)
 RAKE_SVG = """<svg class="rake-anim" viewBox="0 0 240 76" width="190" height="60" role="img"
@@ -64,6 +63,12 @@ def summary_view(text: str):
     # tukšai rindai vajag saturu, citādi atstarpe starp daļām pazūd
     return ui.div(*(ui.div("\n".join(lines) or "​", class_=f"summary-box {kind}".strip())
                     for kind, lines in groups), class_="mt-2")
+
+
+def rake(title: str, note: str):
+    """Grābekļa animācija ar virsrakstu un paskaidrojumu."""
+    return ui.div(ui.HTML(RAKE_SVG), ui.div(ui.strong(title), ui.br(), ui.span(note, class_="status-muted small")),
+                  class_="d-flex flex-wrap align-items-center gap-2 mb-2")
 
 
 @module.ui
@@ -168,7 +173,23 @@ def tab_server(input, output, session, ctx: Ctx):
             started[0] = time.monotonic()
             all_banks[0] = previous
             running.set(True)
-            ui.notification_show("Skrāpēšana VM palaista", type="message")
+            if regcode:
+                ui.notification_show("Skrāpēšana VM palaista", type="message")
+            else:  # visas bankas — gaita atsevišķā logā; beigās tajā vietā atveras rezultāts (show_result)
+                show_progress()
+
+    def show_progress() -> None:
+        ui.modal_show(ui.modal(
+            rake("Notiek visu banku skrāpēšana…", "Logu var aizvērt — skrāpēšana turpināsies, un beigās atvērsies "
+                                                 "rezultāts. Žurnāla pēdējās rindas zemāk."),
+            ui.output_ui("run_log"), title="Skrāpēšana VM", size="l",
+            footer=ui.modal_button("Aizvērt (skrāpēšana turpināsies)")))
+
+    @reactive.effect
+    @reactive.event(input.show_run)
+    def _show_run():
+        if running():
+            show_progress()
 
     @reactive.effect
     @reactive.event(input.run_all)
@@ -179,7 +200,7 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.event(input.row_run)
     def _run_row():  # rindas poga „Palaist VM”
         df, n = status(), input.row_run()
-        if df is not None and 0 <= n < len(df):
+        if df is not None and 0 <= n < len(df) and df.iloc[n]["statuss"] != STATUS_ROBOT:
             start(df.iloc[n]["regcode"], df.iloc[n]["skripts"])
 
     @render.ui
@@ -188,12 +209,11 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("VM nav pieslēgta.", class_="status-muted")
         if not running():
             return ui.p("Šobrīd skrāpēšana nenotiek.", class_="status-muted")
+        if all_banks[0]:  # visu banku gaita ir logā (žurnāls vienlaikus var būt tikai vienā vietā)
+            return ui.div(ui.p(ui.strong("Notiek visu banku skrāpēšana…")),
+                          ui.input_action_button("show_run", "Rādīt skrāpēšanas gaitu", class_="btn-outline-primary btn-sm mb-2"))
         # Animācija nepārzīmējas (citādi sāktos no jauna); žurnāls atjaunojas atsevišķi
-        return ui.div(ui.div(ui.HTML(RAKE_SVG),
-                             ui.div(ui.strong("Notiek skrāpēšana…"), ui.br(),
-                                    ui.span("žurnāla pēdējās rindas zemāk", class_="status-muted small")),
-                             class_="d-flex flex-wrap align-items-center gap-2 mb-2"),
-                      ui.output_ui("run_log"))
+        return ui.div(rake("Notiek skrāpēšana…", "žurnāla pēdējās rindas zemāk"), ui.output_ui("run_log"))
 
     @render.ui
     def run_log():
@@ -236,12 +256,14 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", title=title,
                                   onclick=f"Shiny.setInputValue({json.dumps(input_id)}, {n}, {{priority: 'event'}})")
         actions = [ui.div(button("Apskatīt", pick_id, n, "btn-outline-secondary", "Kļūdas teksts un rindas dati"),
+                          # „Traucē robots” — likmes ievada manuāli, skriptu VM nepalaiž, tāpēc pogas nav
+                          None if df.iloc[n]["statuss"] == STATUS_ROBOT else
                           button("Palaist VM", run_id, n, "btn-outline-primary",
                                  "Palaist skrāpēšanu VM tikai šai rindai (rezultātu tabulas netiek veidotas)"),
                           class_="d-flex gap-1")
                    for n in range(len(df))]
         return excel_grid.table(df[COLUMNS], key="vm_status", actions=actions,
-                                numbers=[COLUMNS.index("likmju_skaits")], colors={"statuss": STATUS_COLORS})
+                                numbers=[COLUMNS.index("likmju_skaits")], colors={"statuss": bank_rows.STATUS_COLORS})
 
     @reactive.effect
     @reactive.event(input.row_pick)

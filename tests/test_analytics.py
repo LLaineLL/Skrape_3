@@ -65,6 +65,18 @@ def test_wide_keeps_file_order(tmp_path):
     assert excel_data.wide(data, "likmes_2026-12-16.xlsx", "Term")["KREDITIESTADE"].tolist() == ["Z banka", "A banka"]
 
 
+def test_same_bank_twice_in_sheet(tmp_path):
+    """Divas vienas bankas rindas lapā (dažādi skripti) analītikā nesaplūst."""
+    excel_data._cache.clear()
+    kase = BankEntry("1", "https://a.lv/kase", "Mājsaimniecība", "LV", "krājkonts", "a_krajkase", ("Kraj",))
+    results = [EntryResult(SAV_A, "Banka A", [rate(SAV_A, None, 1.0, "Krājrīks")]),
+               EntryResult(kase, "Banka A", [rate(kase, None, 0.5, "Krājkase")])]
+    build_excel(rates_frame(results), tmp_path / "output" / "likmes_2026-12-16.xlsx", SHEETS)
+    data = excel_data.load_results(FakeVM(tmp_path))
+    kraj = excel_data.wide(data, "likmes_2026-12-16.xlsx", "Kraj")
+    assert sorted(kraj["KREDITIESTADE"]) == ["Banka A", "Banka A — Krājkonts EUR"]
+
+
 def test_compare_marks_changed_and_new(vm):
     data = excel_data.load_results(vm)
     changed = excel_data.compare(data, "likmes_2026-12-08.xlsx", "likmes_2026-12-01.xlsx", "Term")

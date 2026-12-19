@@ -147,6 +147,24 @@ def test_user_row_order_in_sheet(tmp_path):
     assert [values(wb["Info"], r)[1] for r in (2, 3, 4)] == ["B", "A", "AA"]
 
 
+def test_same_bank_twice_with_different_scripts(tmp_path):
+    """Vienai bankai lapā var būt divas rindas, ja skripti atšķiras (piem., Krājkase un Krājkonts)."""
+    kase = replace(LV_HH_SAV, url="https://a.lv/kase", script="a_krajkase")
+    wb, _ = make(tmp_path, [EntryResult(LV_HH_SAV, "Banka A", [rate(LV_HH_SAV, None, 2.0, variant="Krājkonts")]),
+                            EntryResult(kase, "Banka A", [rate(kase, None, 1.0, variant="Krājkase")])])
+    ws = wb["Latvijas majsaimn kraj"]
+    assert sorted(values(ws, r)[1] for r in (2, 3)) == ["Krājkase", "Krājkonts"]
+    info = [values(wb["Info"], r) for r in range(2, wb["Info"].max_row + 1)]
+    assert sorted(r[3] for r in info) == ["https://a.lv/k", "https://a.lv/kase"]
+
+
+def test_same_script_twice_in_sheet_is_error(tmp_path):
+    other = replace(LV_HH_SAV, url="https://a.lv/k2")
+    with pytest.raises(ValueError, match="gaidīta 1 likme"):
+        make(tmp_path, [EntryResult(LV_HH_SAV, "Banka A", [rate(LV_HH_SAV, None, 2.0)]),
+                        EntryResult(other, "Banka A", [rate(other, None, 1.0)])])
+
+
 def test_info_only_banks_with_rates_in_sheet(tmp_path):
     """Ja bankai lapā nav nevienas likmes (termiņi ārpus kolonnām), Info tai rindas nav."""
     sheets = [SheetDef("Īsie", "noguldījums", (1, 3)), SheetDef("Garie", "noguldījums", (12,))]

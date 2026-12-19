@@ -20,6 +20,23 @@
     });
   }
 
+  // Kolonnas .xf-merged kā apvienotās šūnas: redzamajās rindās vērtība, kas sakrīt ar iepriekšējo rindu
+  // (arī visās iepriekšējās šādās kolonnās), netiek rādīta; jaunas grupas sākumā — biezāka līnija
+  function merge(table, visible) {
+    const cols = headers(table).map((th, i) => (th.classList.contains("xf-merged") ? i : -1)).filter((i) => i >= 0);
+    if (!cols.length) return;
+    let prev = null;
+    visible.forEach((tr) => {
+      let same = !!prev;
+      cols.forEach((i, k) => {
+        same = same && text(tr.cells[i]) === text(prev.cells[i]);
+        tr.cells[i].classList.toggle("xf-same", same);
+        if (k === 0) tr.classList.toggle("xf-group-start", !same && !!prev);
+      });
+      prev = tr;
+    });
+  }
+
   function apply(table) {
     const filters = filtersOf(table);
     headers(table).forEach((th) => {
@@ -33,6 +50,7 @@
       tr.style.display = ok ? "" : "none";
       if (ok) shown++;
     });
+    merge(table, rows.filter((tr) => tr.style.display !== "none"));
     const count = table.closest(".xf-wrap").parentNode.querySelector(".xf-count");
     if (!count) return;
     count.innerHTML = "";

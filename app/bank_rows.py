@@ -12,7 +12,7 @@ import pandas as pd
 from runner.export import BANK_HEADER, INFO_HEADER, INFO_SAVINGS, product_title, sheet_header, split_sheets
 from runner.sheets import INFO_TITLE, SheetDef, format_lapas, parse_lapas
 from scrapers.base import BANKS_COLUMNS, MAX_PRODUCT_NAME
-from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS
+from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS, STATUS_ROBOT
 
 NOT_INCLUDED = "netiek iekļauta rezultātu tabulās"
 NO_ROW = "bez rindas"
@@ -20,6 +20,9 @@ NO_EXCEL_TAB = "Skripti neietekmē rezultātu tabulas"
 INFO_TAB = INFO_TITLE  # tāpat kā Excel failā — aiz rezultātu tabulām
 HELPER = "palīgfails"
 ERROR = "kļūda"
+STATUS_COLORS = {"izdevās": "#d4edda", ERROR: "#f8d7da",   # statusa šūna: zaļa / sarkana
+                 STATUS_ROBOT: "#fff3cd",                  # dzeltena — likmes ievada manuāli
+                 NO_ROW: "#f1f3f5", HELPER: "#f1f3f5"}
 TAIL = ["Skripts", "Statuss", "Laiks"]  # pa kreisi no Excel kolonnām — kas rindu aizpilda un kā tam veicās
 RATE_KEY = ["regcode", "segments", "produkts", "saite"]  # likmes ↔ saraksta rinda
 FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts (no regcode)",
@@ -161,6 +164,41 @@ def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef
     df = pd.DataFrame([x[0] for x in rows], columns=[*TAIL, "Banka", "Produkts", "Segments", "Valsts"])
     df = df.astype(object).fillna("")  # skriptiem bez rindas — tukšas šūnas
     return df, [x[1] for x in rows]
+
+
+PIVOT_COLUMNS = ["Banka", "Lapa", "Paveids", "Skripts", "Statuss"]
+NO_SHEET = "— (nav nevienā rezultātu tabulā)"
+
+
+def _script_bank(name: str, table: pd.DataFrame) -> str:
+    """Skriptam bez rindas (piem., citadele_common) — banka no citām tās pašas bankas skriptu rindām."""
+    prefix = name.split("_")[0] + "_"
+    same = table[table["skripts"].astype(str).str.startswith(prefix)]
+    return str(same["banka"].iloc[0] or same["regcode"].iloc[0]) if len(same) else ""
+
+
+def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef]):
+    """„Skriptu pārvaldība”: Banka → Lapa (rezultātu tabula) → Paveids → Skripts, Statuss; rinda, kas ir vairākās
+    lapās, redzama katrā; rindas bez lapas un skripti bez rindām — bankas beigās."""
+    order = {s.title: n for n, s in enumerate(sheets)}
+    items = []
+    for i, r in table.iterrows():
+        bank = str(r["banka"] or r["regcode"])
+        variant = last_variant(latest, r) or str(r.get("nosaukums", "") or "").strip()
+        positions = parse_lapas(r["lapas"])
+        for title in row_sheets(r, sheets) or [NO_SHEET]:
+            pos = positions.get(title)
+            sort = (bank.lower(), order.get(title, len(order)), pos is None, pos or 0, str(r["skripts"]))
+            items.append((sort, [bank, title, variant, f"{r['skripts']}.py", r["statuss"]], (i, r["skripts"])))
+    used = set(table["skripts"])
+    for n in scripts:
+        if n not in used:
+            bank = _script_bank(n, table)
+            items.append(((bank.lower(), len(order) + 1, True, 0, n),
+                          [bank, NO_SHEET, "", f"{n}.py", HELPER if n.endswith("_common") else NO_ROW], (None, n)))
+    items.sort(key=lambda x: x[0])
+    df = pd.DataFrame([x[1] for x in items], columns=PIVOT_COLUMNS).astype(object).fillna("")
+    return df, [x[2] for x in items]
 
 
 def tab_view(tab: str, table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef]):

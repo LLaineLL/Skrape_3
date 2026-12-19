@@ -20,12 +20,9 @@ import vm_git
 import vm_locks
 from scrapers.models import STATUS_ROBOT
 from sync.vm import VMError
-from . import manuali, rinda, skripti_labot, skripti_mi
+from . import manuali, rinda, skripti_labot, skripti_mi, skripti_pivot
 from .common import Ctx, call, locked_call, need_vm, show_backup
 
-STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da",   # rindu fons: zaļš / sarkans
-                 STATUS_ROBOT: "#fff3cd",                     # dzeltens — likmes ievada manuāli
-                 bank_rows.NO_ROW: "#f1f3f5", bank_rows.HELPER: "#f1f3f5"}
 SCRIPT_TAB = "Skripts"
 SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skripta un MI logu
 # Tabulas kolonnu grupas (virsraksti virs kolonnām)
@@ -37,6 +34,30 @@ INFO_GROUP = "Info — aizpildās automātiski pēc skriptu veiksmīgas iedarbin
 
 @module.ui
 def tab_ui():
+    toolbar = ui.div(
+        ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm"),
+        ui.input_action_button("new_manual", "+ Pievienot likmes manuāli", class_="btn-outline-warning btn-sm",
+                               title="Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
+        ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
+        class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
+    # Tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel); skripta logs — dialog_ui
+    table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
+                         ui.output_ui("sheets_note"), ui.div(ui.output_ui("rows"), class_="excel-grid"))
+    return table_card
+
+
+@module.ui
+def pivot_ui():
+    """Cilne „Skriptu pārvaldība” (tā pati moduļa vārdtelpa, tāpēc tās pogas apstrādā tab_server)."""
+    return skripti_pivot.pivot_card()
+
+
+@module.ui
+def dialog_ui():
+    """Skripts (vai manuālā likmju ievade) un MI čats — vienā uznirstošā logā pāri tabulai, kas atveras, kad
+    lietotājs atver skriptu (rindas poga „Apskatīt/labot skriptu”, jauns skripts) vai sāk ievadīt likmes manuāli.
+    Logs ir lapas daļa (nevis ui.modal), lai redaktors un čata saruna saglabājas, to aizverot un atverot; tas ir
+    ārpus cilnēm, lai to var atvērt gan no „Skriptu pārvaldība”, gan no „Skripti un banku saraksts”."""
     viewer = ui.navset_card_underline(
         ui.nav_panel(SCRIPT_TAB, ui.output_ui("script_usage"), ui.output_ui("file_info"), ui.output_ui("sent_panel"),
                      skripti_labot.edit_buttons(),
@@ -53,18 +74,6 @@ def tab_ui():
                      ui.output_data_frame("history")),
         id="viewer",
     )
-    toolbar = ui.div(
-        ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm"),
-        ui.input_action_button("new_manual", "+ Pievienot likmes manuāli", class_="btn-outline-warning btn-sm",
-                               title="Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
-        ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
-        class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
-    # Augšā tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel), zem tās blakus rinda/skripts un MI logs
-    table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
-                         ui.output_ui("sheets_note"), ui.div(ui.output_ui("rows"), class_="excel-grid"))
-    # Skripts (vai manuālā likmju ievade) un MI čats — vienā uznirstošā logā pāri tabulai, kas atveras, kad
-    # lietotājs atver skriptu (rindas poga „Apskatīt/labot skriptu”, jauns skripts) vai sāk ievadīt likmes manuāli.
-    # Logs ir lapas daļa (nevis ui.modal), lai redaktors un čata saruna saglabājas, to aizverot un atverot.
     left = ui.div(ui.output_ui("manual_panel"), ui.div(viewer, id=module.resolve_id("viewer_box")))
     dialog = ui.div(
         ui.div(ui.output_ui("area_title"),
@@ -72,8 +81,7 @@ def tab_ui():
                class_="script-dialog-header"),
         ui.layout_columns(left, skripti_mi.chat_card(), col_widths=[7, 5]),
         class_="script-dialog")
-    return ui.div(table_card, ui.div(dialog, id=module.resolve_id("script_area"), class_="script-overlay",
-                                     style="display: none"))
+    return ui.div(dialog, id=module.resolve_id("script_area"), class_="script-overlay", style="display: none")
 
 
 @module.server
@@ -164,10 +172,12 @@ def tab_server(input, output, session, ctx: Ctx):
     row_api = rinda.row_server(input, ctx, overview, manual_api.open_row)
 
     def action_buttons(n: int, idx: int | None, script: str, movable: bool, robot: bool = False,
-                       has_script: bool = True):
-        """Rindas pogas; nospiežot lietotnei tiek nosūtīts „darbība:rindas nr. tabulā”."""
+                       has_script: bool = True, row_buttons: bool = True, script_buttons: bool = True,
+                       target: str = action_id):
+        """Rindas pogas; nospiežot lietotnei (ievadē target) tiek nosūtīts „darbība:rindas nr. tabulā”.
+        row_buttons — rindas pogas (secība, atrašanās vieta, dzēšana); script_buttons — skripta pogas."""
         def button(action: str, label: str, cls: str, title: str = "", overlay: str = ""):
-            js = f"Shiny.setInputValue({json.dumps(action_id)}, {json.dumps(f'{action}:{n}')}, {{priority: 'event'}})"
+            js = f"Shiny.setInputValue({json.dumps(target)}, {json.dumps(f'{action}:{n}')}, {{priority: 'event'}})"
             return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", onclick=js,
                                   title=title or None, **{"data-overlay": overlay or None})
         saving = "Saglabā jauno secību VM…"  # smilšu pulkstenis, līdz tabula pārzīmēta (editor.js)
@@ -180,6 +190,9 @@ def tab_server(input, output, session, ctx: Ctx):
                  [] if script.endswith("_common") else  # palīgfailu dzēš tikai no skripta daļas (pārbauda importus)
                  [button("add", "Pievienot rindu", "btn-outline-primary"),
                   button("delete_script", "Dzēst skriptu", "btn-outline-danger")])
+        parts = parts if row_buttons else []
+        if not script_buttons:
+            return ui.div(*parts, class_="d-flex gap-1")
         if robot:  # bankas lapā traucē robotu pārbaude — likmes ievada manuāli
             parts.append(button("manual", "Ievadīt likmes", "btn-outline-warning",
                                 "Ievadīt šīs rindas likmes manuāli (piem., bankas lapā traucē robotu pārbaude); "
@@ -189,6 +202,16 @@ def tab_server(input, output, session, ctx: Ctx):
                        "MI pārbauda, vai lapa atveras bez robotu pārbaudes; ja atveras — piedāvā uzrakstīt skriptu"))
         return ui.div(*parts, last, class_="d-flex gap-1")
 
+    def buttons_for(n: int, idx, script: str, movable: bool = False, **kw):
+        """Pogas rindai ar statusu no saraksta: „Ievadīt likmes” — manuālām rindām un rindām ar kļūdu (pēc
+        ievades statuss būs „Traucē robots”); „Ar MI testēt vietni” — rindām, kuru skripta VM vēl nav."""
+        data = overview()
+        table = data["table"]
+        robot = idx is not None and (manual_rates.row_key(table.loc[idx]) in set(data["manual"])
+                                     or table.loc[idx, "statuss"] == bank_rows.ERROR)
+        return action_buttons(n, idx, script, movable, robot=robot,
+                              has_script=idx is None or script in data["scripts"], **kw)
+
     @reactive.effect
     @reactive.event(input.row_action)
     def _row_action():
@@ -196,7 +219,10 @@ def tab_server(input, output, session, ctx: Ctx):
         found = view()
         if found is None or not n.isdigit() or int(n) >= len(found[1]):
             return
-        idx, script = found[1][int(n)]
+        run_action(action, *found[1][int(n)])
+
+    def run_action(action: str, idx, script: str):
+        """Tabulas rindas pogas darbība (arī no „Skriptu pārvaldība”)."""
         if action in ("edit", "add"):
             row_api.open(idx, script)
         elif action == "delete" and idx is not None:
@@ -292,6 +318,8 @@ def tab_server(input, output, session, ctx: Ctx):
     def no_vm():
         return need_vm(ctx)
 
+    skripti_pivot.pivot_server(input, overview, buttons_for, run_action, module.resolve_id("pivot_action"))
+
     @render.ui
     def rows():
         found = view()
@@ -300,21 +328,17 @@ def tab_server(input, output, session, ctx: Ctx):
         df, refs = found
         tab = input.sheet_tab()
         movable = tab not in (bank_rows.NO_EXCEL_TAB, bank_rows.INFO_TAB)  # secība ir tikai rezultātu tabulās
-        # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina)
-        data = overview()
-        table, robot = data["table"], set(data["manual"])
-        # „Ievadīt likmes” — manuālām rindām un rindām ar kļūdu (pēc ievades statuss būs „Traucē robots”)
-        actions = [action_buttons(n, idx, script, movable,
-                                  robot=idx is not None and (manual_rates.row_key(table.loc[idx]) in robot
-                                                             or table.loc[idx, "statuss"] == bank_rows.ERROR),
-                                  has_script=idx is None or script in data["scripts"])
+        # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina).
+        # Rezultātu tabulās — tikai rindas pogas (rinda nosaka, KUR likmes nonāk); skripta pogas — cilnēs „Info”,
+        # „Skripti neietekmē rezultātu tabulas” un „Skriptu pārvaldība”
+        actions = [buttons_for(n, idx, script, movable, script_buttons=not movable)
                    for n, (idx, script) in enumerate(refs)]
         # Virsraksti virs kolonnām: pa kreisi darbības ar skriptu, pa labi tas, ko skripts ir ieguvis
         right = RESULT_GROUP if movable else INFO_GROUP if tab == bank_rows.INFO_TAB else NO_EXCEL_GROUP
         groups = [(SCRIPT_GROUP, len(bank_rows.TAIL)), (right, len(df.columns) - len(bank_rows.TAIL))]
         # Likmes un summas — pa labi, kā Excel; statusa šūna iekrāsota, likmju šūnas paliek baltas
         return excel_grid.table(df, key=input.sheet_tab(), actions=actions, groups=groups,
-                                numbers=bank_rows.number_columns(df), colors={"Statuss": STATUS_COLORS})
+                                numbers=bank_rows.number_columns(df), colors={"Statuss": bank_rows.STATUS_COLORS})
 
     @render.ui
     def script_usage():
