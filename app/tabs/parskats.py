@@ -1,14 +1,20 @@
 """Cilne „Skriptu iedarbināšana virtuālajā mašīnā (VM)”: katras bankas pēdējais statuss, kļūdas un skrāpēšanas palaišana VM (12., 13., 18.)."""
+import json
 import time
+
+import pandas as pd
 
 from shiny import module, reactive, render, ui
 
 import bank_rows
+import excel_grid
 import vm_data
 import vm_files
+from scrapers.models import STATUS_ROBOT
 from .common import Ctx, call, need_vm, status_class
 
 COLUMNS = ["banka", "produkts", "segments", "valsts", "skripts", "statuss", "likmju_skaits", "laiks"]
+STATUS_COLORS = {"izdevās": "#d4edda", "kļūda": "#f8d7da", STATUS_ROBOT: "#fff3cd"}  # kā „Veikt izmaiņas” tabulā
 
 # Skrāpēšanas animācija: grābeklis grābj likmes kaudzē (kustība — styles.css, .rake-*)
 RAKE_SVG = """<svg class="rake-anim" viewBox="0 0 240 76" width="190" height="60" role="img"
@@ -75,9 +81,9 @@ def tab_ui():
         ),
         ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary")),
         ui.card(
-            ui.card_header("Banku statuss — pēdējais rezultāts katrai banks.csv rindai"),
+            ui.card_header("Skrāpēšanas skriptu pēdējais statuss"),
             ui.output_ui("no_vm"),
-            ui.output_data_frame("status_table"),
+            ui.div(ui.output_ui("status_table"), class_="excel-grid"),  # filtri kolonnu virsrakstos, kā Excel
             ui.output_ui("hidden_note"),
             ui.output_ui("details"),
         ),
@@ -217,14 +223,28 @@ def tab_server(input, output, session, ctx: Ctx):
     def no_vm():
         return need_vm(ctx)
 
-    @render.data_frame
+    picked = reactive.Value(None)  # rinda, kurai zem tabulas redzama kļūda un palaišana (vm_data.ROW_KEY vērtības)
+    pick_id = module.resolve_id("row_pick")
+
+    @render.ui
     def status_table():
+        """Tabula ar Excel filtru katrā kolonnā (filtrē pārlūkā); rindu izvēlas ar pogu „Apskatīt”."""
         df = status()
         if df is None:
             return None
-        errors = [i for i, s in enumerate(df["statuss"]) if s == "kļūda"]
-        styles = [{"rows": errors, "style": {"background-color": "#fdecea"}}] if errors else None
-        return render.DataGrid(df[COLUMNS], selection_mode="row", width="100%", styles=styles)
+        actions = [ui.tags.button("Apskatīt", type="button", class_="btn btn-sm btn-outline-primary row-btn",
+                                  title="Kļūdas teksts un palaišana tikai šai rindai",
+                                  onclick=f"Shiny.setInputValue({json.dumps(pick_id)}, {n}, {{priority: 'event'}})")
+                   for n in range(len(df))]
+        return excel_grid.table(df[COLUMNS], key="vm_status", actions=actions,
+                                numbers=[COLUMNS.index("likmju_skaits")], colors={"statuss": STATUS_COLORS})
+
+    @reactive.effect
+    @reactive.event(input.row_pick)
+    def _pick():
+        df, n = status(), input.row_pick()
+        if df is not None and 0 <= n < len(df):
+            picked.set(tuple(df.iloc[n][vm_data.ROW_KEY]))
 
     @render.ui
     def hidden_note():
@@ -237,17 +257,18 @@ def tab_server(input, output, session, ctx: Ctx):
                     class_="status-muted small mt-2")
 
     def selected_row():
-        df = status()
-        selection = status_table.cell_selection()
-        if df is None or not selection or not selection["rows"]:
+        """Izvēlētā rinda pēc atslēgas (pēc pārlādes rindu secība var mainīties)."""
+        df, key = status(), picked()
+        if df is None or key is None:
             return None
-        return df.iloc[selection["rows"][0]]
+        hits = df[(df[vm_data.ROW_KEY] == pd.Series(key, index=vm_data.ROW_KEY)).all(axis=1)]
+        return None if hits.empty else hits.iloc[0]
 
     @render.ui
     def details():
         row = selected_row()
         if row is None:
-            return ui.p("Izvēlies rindu tabulā, lai redzētu kļūdas tekstu un palaistu skrāpēšanu tikai šai bankai.",
+            return ui.p("Spied „Apskatīt” rindā, lai redzētu kļūdas tekstu un palaistu skrāpēšanu tikai šai bankai.",
                         class_="status-muted mt-2")
         parts = [
             ui.h6(f"{row['banka']} — {row['produkts']}, {row['segments']}"),

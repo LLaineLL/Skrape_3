@@ -47,7 +47,7 @@ class EditApi:
 def edit_buttons():
     # Poga „+ Pievienot skriptu” (id new_script) ir virs tabulas
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
-                  ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm"),
+                  ui.output_ui("fix_ai_button", inline=True),  # nav redzama, ja skriptu jau raksta MI („Izveidot ar MI”)
                   ui.input_action_button("delete_script", "Dzēst skriptu", class_="btn-outline-danger btn-sm"),
                   ui.input_action_button("close_script", "Aizvērt skriptu", class_="btn-outline-secondary btn-sm ms-auto"),
                   class_="d-flex gap-2 mb-2")
@@ -157,7 +157,8 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
 
     def open_existing(rel: str, start_text: str | None = None, restored: str = "", origin: str = "manual") -> None:
         """restored — vēstures versija, kas atvērta atjaunošanai (commit apraksta sākuma tekstam);
-        origin — kā labošana sākta: "manual" (ar roku) vai "mi" (MI asistents)."""
+        origin — kā labošana sākta: "manual" (ar roku) vai "mi" (MI asistents); jaunam skriptam (open_new) —
+        "new" vai "new_mi" (logā „Pievienot skriptu” nospiests „Izveidot ar MI” vai MI rīks new_script)."""
         busy_error()
         lock_all([rel])
         name = rel.removeprefix("scrapers/")[:-3]
@@ -182,7 +183,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if origin == "mi" and start_text is not None:
             mi_wrote.set(True)
 
-    def open_new(bank: str, product: str, row: dict) -> str:
+    def open_new(bank: str, product: str, row: dict, origin: str = "new") -> str:
         busy_error()
         name = script_edit.script_name(bank, product)
         if name in vm_files.bank_scripts(ctx.vm):
@@ -195,7 +196,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             raise ValueError(error)
         objs = [f"scrapers/{name}.py", BANKS]  # jaunā rinda nonāks banku sarakstā
         lock_all(objs)
-        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs, "origin": "new",
+        start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs, "origin": origin,
                "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.NEW_SCRIPT_TEXT})
         return name
 
@@ -280,7 +281,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             return None
         try:
             row["lapas"] = bank_rows.check_sheets(";".join(input.new_sheets() or ()), product, modal_sheets())
-            name = open_new(input.new_bank(), product, row)
+            name = open_new(input.new_bank(), product, row, origin="new_mi" if for_ai else "new")
         except (ValueError, VMError, OSError) as e:
             ui.notification_show(str(e), type="error", duration=12)
             return None
@@ -322,6 +323,14 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             class_="mt-3")
 
     @render.ui
+    def fix_ai_button():
+        """„Labot ar MI” nav vajadzīga, ja skripts atvērts ar „Izveidot ar MI” — MI to jau raksta."""
+        ed = editing()
+        if ed and ed.get("origin") == "new_mi":
+            return None
+        return ui.input_action_button("fix_ai", "Labot ar MI", class_="btn-outline-primary btn-sm")
+
+    @render.ui
     def step_note():
         """1. soļa paskaidrojums: kas redzams kurā pusē un kā izmaiņas nonāks VM (visiem labošanas veidiem vienāds)."""
         ed = editing()
@@ -330,7 +339,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         to_vm = ("Uz VM tas kopā ar jauno banks.csv rindu nonāks" if ed["new_row"] else
                  "Uz VM tas nonāks" if not ed["original"] else "Uz VM tā nonāks")
         to_vm += " tikai pēc testa lietotnē un apstiprināšanas."
-        mi = mi_wrote() or ed.get("origin") == "mi"
+        mi = mi_wrote() or ed.get("origin") in ("mi", "new_mi")
         if not ed["original"]:  # jauns skripts (vai rinda ar manuālām likmēm, kurai skripta vēl nav) — viens redaktors
             what = ("Jauns skripts — to raksta MI asistents; vari to labot arī ar roku." if mi else
                     "Jauns skripts — raksti to redaktorā (vai palūdz MI asistentam).")

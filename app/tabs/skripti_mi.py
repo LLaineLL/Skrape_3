@@ -170,7 +170,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         (LT, EE…; no tā nosaka valsti); url — likmju lapa; variant — paveids (PAVEIDS)."""
         row = {"regcode": regcode.strip(), "url": url.strip(), "segments": segment,
                "valsts": bank_rows.country_from_regcode(regcode)}
-        name = api.open_new(bank, product, row)
+        name = api.open_new(bank, product, row, origin="new_mi")
         return (f"Izveidots tukšs {name}.py un atvērts redaktorā. Tagad uzraksti skriptu ar write_script "
                 f"(PAVEIDS = {variant!r}).")
 
