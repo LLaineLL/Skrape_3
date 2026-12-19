@@ -76,7 +76,8 @@
 
   const marked = {};
   Shiny.addCustomMessageHandler("cm_mark", function (msg) {
-    const cm = getEditor(msg.id);
+    const cm = editors[msg.id];  // ne getEditor: tas noņemtu divu redaktoru skatu
+
     if (!cm) return;
     if (marked[msg.id]) cm.removeLineClass(marked[msg.id], "background", "cm-error-line");
     marked[msg.id] = null;

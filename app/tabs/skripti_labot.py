@@ -153,7 +153,8 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         editing.set(None)
         last_test.set(None)
 
-    def open_existing(rel: str, start_text: str | None = None) -> None:
+    def open_existing(rel: str, start_text: str | None = None, restored: str = "") -> None:
+        """restored — vēstures versija, kas atvērta atjaunošanai (commit apraksta sākuma tekstam)."""
         busy_error()
         lock_all([rel])
         name = rel.removeprefix("scrapers/")[:-3]
@@ -172,7 +173,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             raise
         current.set(rel)
         start({"rel": rel, "name": name, "base": checksum, "original": text,
-               "banks_df": df, "banks": banks, "new_row": False, "locks": [rel],
+               "banks_df": df, "banks": banks, "new_row": False, "locks": [rel], "restored": restored,
                "start": text if start_text is None else start_text})
 
     def open_new(bank: str, product: str, row: dict) -> str:
@@ -304,6 +305,8 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
                 if not choices else "")
         return ui.div(
             ui.h6("1. solis — pārbaudi izmaiņas un notestē lietotnē", class_="mt-1"),
+            ui.p(f"Pa labi — vēstures versija {ed['restored']}, pa kreisi — pašreizējā VM versija. Uz VM tā nonāks "
+                 "tikai pēc testa lietotnē un apstiprināšanas.", class_="info-note") if ed.get("restored") else None,
             ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
             ui.p(note, class_="status-muted") if note else None,
             ui.output_ui("mi_test_out"),
@@ -395,6 +398,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.h6("2. solis — nosūti uz VM", class_="mt-3"),
             ui.div("Izmaiņas vēl nav nogādātas uz VM, lai veidotu rezultātu tabulu.", class_="step-note mb-2"),
             ui.input_text("commit_msg", "Izmaiņu apraksts (commit)", width="100%",
+                          value=f"atjaunota versija {ed['restored']}" if ed.get("restored") else "",
                           placeholder="piem., mainīta tabulas atrašana"),
             ui.input_action_button("approve", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
                                    **{"data-busy": "Nosūta uz VM…"}),

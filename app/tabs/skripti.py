@@ -19,6 +19,7 @@ import vm_files
 import vm_git
 import vm_locks
 from scrapers.models import STATUS_ROBOT
+from sync.vm import VMError
 from . import manuali, rinda, skripti_labot, skripti_mi
 from .common import Ctx, call, locked_call, need_vm, show_backup
 
@@ -397,11 +398,14 @@ def tab_server(input, output, session, ctx: Ctx):
             ui.notification_show("Atjaunošanai izvēlies tieši vienu versiju", type="warning")
             return
         ui.modal_show(ui.modal(
-            ui.p(f"Atjaunot {selected_rel()} versiju {versions[0]}? VM tiks izveidots jauns commit; "
-                 "pašreizējā versija paliks vēsturē."),
+            ui.p(f"Atjaunot {selected_rel()} versiju {versions[0]}?"),
+            ui.p("Versija atvērsies labošanai blakus pašreizējai VM versijai. Uz VM tā nonāks tāpat kā labojums: "
+                 "pēc „Testēt lietotnē” un „Apstiprināt un nosūtīt uz VM” (jauns commit; pašreizējā versija paliks "
+                 "vēsturē).", class_="status-muted"),
             title="Atjaunot versiju",
             footer=ui.div(ui.modal_button("Atcelt"),
-                          ui.input_action_button("confirm_restore", "Atjaunot", class_="btn-danger")),
+                          ui.input_action_button("confirm_restore", "Atjaunot", class_="btn-danger",
+                                                 **{"data-overlay": "Atver versiju labošanai…"})),
         ))
 
     @reactive.effect
@@ -477,16 +481,14 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.event(input.confirm_restore)
     def _restore():
         ui.modal_remove()
-        rel, versions, now = selected_rel(), selected_versions(), content()
-        if not rel or len(versions) != 1 or now is None:
+        rel, versions = selected_rel(), selected_versions()
+        if not rel or len(versions) != 1:
             return
         old = call(vm_git.git_show, ctx.vm, versions[0], rel)
         if old is None:
             return
-        name = rel.removeprefix("scrapers/")
-        result = locked_call(ctx, [rel], vm_files.save_files, ctx.vm, {rel: (old, now[1])}, ctx.user(),
-                      f"{name}: atjaunota versija {versions[0]}")
-        if result:
-            ui.notification_show(f"{name}: versija {versions[0]} atjaunota", type="message")
-            show_backup(result.backup)
-            ctx.bump()
+        # Vecā versija iet to pašu ceļu kā labojums: redaktori blakus → „Testēt lietotnē” → „Apstiprināt…”
+        try:
+            api.open_existing(rel, start_text=old, restored=versions[0])
+        except (ValueError, VMError, OSError) as e:
+            ui.notification_show(str(e), type="warning")
