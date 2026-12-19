@@ -296,10 +296,13 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             ui.p(f"Dzēst rindu {row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})?"),
             ui.p(f"Saite: {row['url']}. Skripts {row['skripts']}.py paliek VM. Tiks izveidots commit; "
                  "rinda paliks Git vēsturē.", class_="status-muted"),
+            # Savs lauks: rindas logs (ar „Komentārs”) dzēšot no tabulas nav atvērts
+            ui.input_text("row_delete_note", "Iemesls (commit aprakstam, neobligāts)", width="100%"),
             title="Dzēst rindu",
             footer=ui.div(ui.modal_button("Atcelt"),
-                          ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger busy-btn",
-                                                 **{"data-busy": "Dzēš…"}))))
+                          # Smilšu pulkstenis pa visu ekrānu: logs aizveras uzreiz, bet dzēšana VM vēl notiek
+                          ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger",
+                                                 **{"data-overlay": "Dzēš rindu no VM…"}))))
 
     @reactive.effect
     @reactive.event(input.row_delete)
@@ -317,7 +320,8 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             return
         row = fb["row"]
         table = data["table"][BANKS_COLUMNS]
-        message = bank_rows.change_message(row["banka"] or row["regcode"], fb["values"], None, input.row_note())
+        message = bank_rows.change_message(row["banka"] or row["regcode"], fb["values"], None,
+                                           input.row_delete_note() or "")
         if send(table.drop(index=fb["index"]), message, "Rinda dzēsta no VM",
                 old_key=manual_rates.row_key(fb["values"])):
             current_row.set(None)

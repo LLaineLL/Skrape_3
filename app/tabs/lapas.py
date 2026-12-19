@@ -311,7 +311,8 @@ def tab_server(input, output, session, ctx: Ctx):
             ui.input_text("delete_note", "Iemesls (commit aprakstam, neobligāts)", width="100%"),
             title="Dzēst tabulu",
             footer=ui.div(ui.modal_button("Atcelt"),
-                          ui.input_action_button("confirm_delete", "Dzēst", class_="btn-danger"))))
+                          ui.input_action_button("confirm_delete", "Dzēst", class_="btn-danger",
+                                                 **{"data-overlay": "Dzēš tabulu no VM…"}))))
 
     @reactive.effect
     @reactive.event(input.confirm_delete)

@@ -442,7 +442,8 @@ def tab_server(input, output, session, ctx: Ctx):
                           placeholder="piem., banka vairs netiek skrāpēta"),
             title="Dzēst skriptu",
             footer=ui.div(ui.modal_button("Atcelt"),
-                          ui.input_action_button("confirm_delete", "Dzēst", class_="btn-danger")),
+                          ui.input_action_button("confirm_delete", "Dzēst", class_="btn-danger",
+                                                 **{"data-overlay": "Dzēš skriptu no VM…"})),
         ))
 
     @reactive.effect
