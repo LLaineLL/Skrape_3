@@ -176,11 +176,11 @@ def tab_server(input, output, session, ctx: Ctx):
         start()
 
     @reactive.effect
-    @reactive.event(input.run_row)
-    def _run_row():
-        row = selected_row()
-        if row is not None:
-            start(row["regcode"], row["skripts"])
+    @reactive.event(input.row_run)
+    def _run_row():  # rindas poga „Palaist VM”
+        df, n = status(), input.row_run()
+        if df is not None and 0 <= n < len(df):
+            start(df.iloc[n]["regcode"], df.iloc[n]["skripts"])
 
     @render.ui
     def run_state():
@@ -224,7 +224,7 @@ def tab_server(input, output, session, ctx: Ctx):
         return need_vm(ctx)
 
     picked = reactive.Value(None)  # rinda, kurai zem tabulas redzama kļūda un palaišana (vm_data.ROW_KEY vērtības)
-    pick_id = module.resolve_id("row_pick")
+    pick_id, run_id = module.resolve_id("row_pick"), module.resolve_id("row_run")
 
     @render.ui
     def status_table():
@@ -232,9 +232,13 @@ def tab_server(input, output, session, ctx: Ctx):
         df = status()
         if df is None:
             return None
-        actions = [ui.tags.button("Apskatīt", type="button", class_="btn btn-sm btn-outline-primary row-btn",
-                                  title="Kļūdas teksts un palaišana tikai šai rindai",
-                                  onclick=f"Shiny.setInputValue({json.dumps(pick_id)}, {n}, {{priority: 'event'}})")
+        def button(label: str, input_id: str, n: int, cls: str, title: str):
+            return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", title=title,
+                                  onclick=f"Shiny.setInputValue({json.dumps(input_id)}, {n}, {{priority: 'event'}})")
+        actions = [ui.div(button("Apskatīt", pick_id, n, "btn-outline-secondary", "Kļūdas teksts un rindas dati"),
+                          button("Palaist VM", run_id, n, "btn-outline-primary",
+                                 "Palaist skrāpēšanu VM tikai šai rindai (rezultātu tabulas netiek veidotas)"),
+                          class_="d-flex gap-1")
                    for n in range(len(df))]
         return excel_grid.table(df[COLUMNS], key="vm_status", actions=actions,
                                 numbers=[COLUMNS.index("likmju_skaits")], colors={"statuss": STATUS_COLORS})
@@ -268,7 +272,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def details():
         row = selected_row()
         if row is None:
-            return ui.p("Spied „Apskatīt” rindā, lai redzētu kļūdas tekstu un palaistu skrāpēšanu tikai šai bankai.",
+            return ui.p("Spied „Apskatīt” rindā, lai redzētu kļūdas tekstu; „Palaist VM” — skrāpēšana tikai šai rindai.",
                         class_="status-muted mt-2")
         parts = [
             ui.h6(f"{row['banka']} — {row['produkts']}, {row['segments']}"),
@@ -278,5 +282,4 @@ def tab_server(input, output, session, ctx: Ctx):
         ]
         if row["kļūda"]:
             parts.append(ui.div(row["kļūda"], class_="error-box"))
-        parts.append(ui.input_action_button("run_row", "Palaist šo banku VM", class_="btn-outline-primary mt-2"))
         return ui.div(*parts, class_="mt-3")
