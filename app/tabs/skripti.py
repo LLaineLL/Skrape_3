@@ -45,11 +45,12 @@ def tab_ui():
         ui.nav_panel("Skripta vēsture",
                      ui.p("Izvēlies vienu versiju (salīdzināt ar pašreizējo vai atjaunot) vai divas versijas "
                           "(salīdzināt savā starpā).", class_="status-muted"),
-                     ui.output_data_frame("history"),
+                     # Pogas un salīdzinājums virs saraksta — rezultāts redzams uzreiz, nav jāritina zem tabulas
                      ui.div(ui.input_action_button("compare", "Salīdzināt", class_="btn-outline-primary"),
                             ui.input_action_button("restore", "Atjaunot šo versiju", class_="btn-outline-danger"),
-                            class_="d-flex gap-2 my-2"),
-                     ui.output_ui("diff")),
+                            class_="d-flex gap-2 mb-2"),
+                     ui.div(ui.output_ui("diff"), class_="mb-2"),
+                     ui.output_data_frame("history")),
         id="viewer",
     )
     toolbar = ui.div(
