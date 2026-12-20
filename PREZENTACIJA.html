@@ -122,7 +122,7 @@
 <section class="slide title">
   <h1>Noguldījumu un krājkontu likmju skrāpētājs</h1>
   <p>Shiny lietotne + Linux virtuālā mašīna + MI asistents</p>
-  <div class="goal"><b>Mērķis:</b> katru nedēļu bez cilvēka darba iegūt banku noguldījumu un krājkontu likmes vienā Excel failā un ātri salabot skriptu, kad banka maina savu vietni</div>
+  <div class="goal"><b>Mērķis:</b> katru nedēļu bez cilvēka darba iegūt banku noguldījumu un krājkontu likmes <b>lietotāja definētās kopsavilkuma tabulās</b> ar <b>Info</b> tabulu vienā Excel failā un ātri salabot skriptu, kad banka maina savu vietni</div>
   <div class="pillars">
     <div class="pillar"><div class="pi">⟳</div><h3>Automatizēta iknedēļas likmju iegūšana</h3>
       <p>VM pirmdienās pati skrāpē visas bankas, saglabā vēsturi, izveido Excel failu un nosūta e-pastu</p></div>
@@ -142,19 +142,19 @@
   <div class="cols">
     <div>
       <ul>
-        <li>Likmes ir desmitiem banku vietņu Latvijā un Baltijā, katrā citā formātā</li>
-        <li>Līdz šim tās tika pārrakstītas ar roku</li>
+        <li>Likmes ir daudzu banku vietnēs Latvijā un Baltijā, katrā citā formātā un citiem nosaukumiem</li>
+        <li>Vienā lapā ir vairāki segmenti, paveidi un valūtas — jāatlasa īstie</li>
         <li>Banku vietnes mainās, un skrāpēšanas skripti „lūzt”</li>
         <li>Dažās vietnēs ir robotu pārbaude („Vai esi robots?”)</li>
       </ul>
     </div>
     <div class="card blue" style="align-self:start">
-      <h3>Mērķis</h3>
+      <h3>Prasības risinājumam</h3>
       <ul>
-        <li>Reizi nedēļā viens Excel fails: 8 rezultātu tabulas + <code>Info</code></li>
-        <li>E-pasts: kuras bankas izdevās, kuras ne un kāpēc</li>
-        <li>Salauztu skriptu var izlabot bez programmētāja, ar MI palīdzību</li>
-        <li>Uz serveri nonāk tikai notestēts un apstiprināts kods</li>
+        <li>Kopsavilkuma tabulas lietotājs veido pats: nosaukums, veids, termiņu kolonnas, banku secība; <code>Info</code> aizpildās automātiski</li>
+        <li>Rezultāts tikai tad, ja izdevās visas bankas — nekādu pusdatu</li>
+        <li>Arī bankām ar robotu pārbaudi jānonāk tabulās</li>
+        <li>Divi lietotāji, kas nepārraksta viens otra darbu</li>
       </ul>
     </div>
   </div>
