@@ -12,7 +12,7 @@ import bank_rows
 import excel_grid
 import vm_files
 from scrapers.models import STATUS_ROBOT
-from .common import call, loading
+from .common import call, loading, status_note
 
 TABLE_KEY = "Skripti"  # filtru atslēga pārlūkā (excel_filter.js)
 # Rindas, kurām vajag lietotāja darbību, iekrāsotas visā platumā (statusa šūna — spilgtāka, bank_rows.STATUS_COLORS)
@@ -34,7 +34,7 @@ def pivot_card():
         _proxy("reload", "Pārlādēt", "btn-outline-secondary",
                "Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes"),  # smilšu pulkstenis — no oriģinālās pogas
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
-    return ui.card(toolbar, loading("Ielādē skriptus no VM…", module.resolve_id("pivot_table")),
+    return ui.card(toolbar, status_note(), loading("Ielādē skriptus no VM…", module.resolve_id("pivot_table")),
                    ui.div(ui.output_ui("pivot_table"), class_="excel-grid"))
 
 

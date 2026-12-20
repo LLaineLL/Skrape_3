@@ -260,6 +260,9 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             fields,
             ui.output_ui("man_preview"),
             ui.input_text("man_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
+            ui.p("Pēc nosūtīšanas rindas statuss būs „Traucē robots” (dzeltens). Tas kļūs „izdevās”, kad rindas "
+                 "skripts būs notestēts lietotnē, nosūtīts uz VM un skrāpēšana VM izdosies.",
+                 class_="status-muted small mb-2"),
             ui.div(ui.input_action_button("man_send", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
                                           **{"data-busy": "Nosūta uz VM…"}),
                    ui.input_action_button("man_cancel", "Atcelt", class_="btn-outline-secondary"),
