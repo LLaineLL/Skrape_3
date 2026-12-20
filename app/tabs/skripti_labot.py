@@ -47,7 +47,7 @@ class EditApi:
 
 
 def edit_buttons():
-    # Poga „+ Pievienot skriptu” (id new_script) ir virs tabulas
+    # Poga „+ Pievienot skriptu” (id new_script) ir cilnē „Skripti” virs tabulas
     return ui.div(ui.input_action_button("edit", "Labot", class_="btn-outline-primary btn-sm"),
                   ui.output_ui("fix_ai_button", inline=True),  # nav redzama, ja skriptu jau raksta MI („Izveidot ar MI”)
                   ui.input_action_button("delete_script", "Dzēst skriptu", class_="btn-outline-danger btn-sm"),

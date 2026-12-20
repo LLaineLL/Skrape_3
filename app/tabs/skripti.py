@@ -35,7 +35,8 @@ INFO_GROUP = "Info — aizpildās automātiski pēc skriptu veiksmīgas iedarbin
 @module.ui
 def tab_ui():
     toolbar = ui.div(
-        ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm"),
+        # Paslēpta: redzamā poga ir cilnē „Skripti” (skripti_pivot.py), kas nospiež šo (viens apstrādātājs)
+        ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm d-none"),
         ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm",
                                title="Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes", **{"data-overlay": "Pārlādē datus no VM…"}),
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
