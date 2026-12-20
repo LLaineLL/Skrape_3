@@ -37,6 +37,17 @@ class Ctx:
         self.refresh.set(self.refresh.get() + 1)
 
 
+def loading(text: str, *output_ids: str, wait_for_content: bool = False):
+    """Smilšu pulkstenis, līdz kāda no izvadēm (pilni id) pirmo reizi saņemta; paslēpj editor.js.
+
+    Serveris to parādīt nevar — Shiny izvadi nosūta tikai, kad dati no VM jau nolasīti.
+    wait_for_content: neņemt vērā tukšu vērtību (izvade vispirms ir tukša, līdz pārlūks iestata izvēli)."""
+    return ui.div(ui.span("⏳", class_="busy-hourglass", aria_hidden="true"), ui.span(text),
+                  class_="tab-loading", role="status",
+                  **{"data-loading-for": " ".join(output_ids),
+                     "data-loading-content": "1" if wait_for_content else None})
+
+
 def call(fn: Callable, *args, **kwargs):
     """Izsauc VM funkciju; kļūdu parāda paziņojumā un atgriež None."""
     try:

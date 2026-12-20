@@ -238,6 +238,17 @@
   $(document).on("shiny:idle", () => { if (busySeen) hideBusy(); });
   Shiny.addCustomMessageHandler("busy_done", (_msg) => hideBusy());  // Shiny prasa tieši vienu argumentu
 
+  // Ielādes smilšu pulkstenis cilnē (data-loading-for="<izvades id> …", tabs/common.py loading) pazūd, kad kāda
+  // no izvadēm pirmo reizi saņemta. „Klusā” kļūda nozīmē, ka izvade vēl gaida (piem., cilņu izvēli), — to neņem vērā
+  $(document).on("shiny:value shiny:error", (ev) => {
+    if (ev.type === "shiny:error" && String(ev.error?.type || "").includes("silent")) return;
+    document.querySelectorAll("[data-loading-for]").forEach((el) => {
+      if (!el.dataset.loadingFor.split(" ").includes(ev.name)) return;
+      if (ev.type === "shiny:value" && ev.value == null && el.dataset.loadingContent) return;
+      el.remove();
+    });
+  });
+
   // Skripta un MI logs redzams tikai, kad skripts atvērts; kamēr tas atvērts, lapa zem tā neritinās
   Shiny.addCustomMessageHandler("show_area", function (msg) {
     const el = document.getElementById(msg.id);

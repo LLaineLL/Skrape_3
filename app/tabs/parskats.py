@@ -11,7 +11,7 @@ import excel_grid
 import vm_data
 import vm_files
 from scrapers.models import STATUS_ROBOT
-from .common import Ctx, call, need_vm, status_class
+from .common import Ctx, call, loading, need_vm, status_class
 
 COLUMNS = ["banka", "produkts", "segments", "valsts", "skripts", "statuss", "likmju_skaits", "laiks"]
 
@@ -84,13 +84,15 @@ def tab_ui():
                  "„Skripti neietekmē rezultātu tabulas” var palaist ar roku sadaļā „Veikt izmaiņas” → „Banku produkti”.",
                  class_="status-muted small mt-2"),
         ),
-        ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary"),
+        ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"),
+                loading("Ielādē kopsavilkumu no VM…", module.resolve_id("summary")), ui.output_ui("summary"),
                 # tas pats fails, kas cilnē „Faili” saraksta pirmais (Excel ir tikai pēc pilnīgi veiksmīgas skrāpēšanas)
                 ui.div(ui.download_button("download_excel", "Lejupielādēt pēdējo veiksmīgo Excel failu",
                                           class_="btn-outline-primary"), class_="mt-2")),
         ui.card(
             ui.card_header("Skrāpēšanas skriptu pēdējais statuss"),
             ui.output_ui("no_vm"),
+            loading("Ielādē skriptu statusu no VM…", module.resolve_id("status_table")),
             ui.div(ui.output_ui("status_table"), class_="excel-grid"),  # filtri kolonnu virsrakstos, kā Excel
             ui.output_ui("hidden_note"),
             ui.output_ui("details"),

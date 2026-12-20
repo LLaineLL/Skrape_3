@@ -89,6 +89,8 @@ body.script-open { overflow: hidden; }
   box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .15); text-align: center; }
 .busy-hourglass { font-size: 2.5rem; line-height: 1; display: inline-block; animation: hourglass 2s ease-in-out infinite; }
 .busy-text { margin-top: .6rem; }
+/* Cilnes ielādes smilšu pulkstenis (data-loading-for, editor.js) — tabulas vietā, līdz tā saņemta */
+.tab-loading { display: flex; align-items: center; gap: .75rem; padding: 1.5rem 0; color: #555; }
 @keyframes hourglass { 0%, 40% { transform: rotate(0); } 50%, 90% { transform: rotate(180deg); }
   100% { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .busy-hourglass { animation: none; } }

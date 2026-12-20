@@ -21,7 +21,7 @@ import vm_locks
 from scrapers.models import STATUS_ROBOT
 from sync.vm import VMError
 from . import manuali, rinda, skripti_labot, skripti_mi, skripti_pivot
-from .common import Ctx, call, locked_call, need_vm, show_backup
+from .common import Ctx, call, loading, locked_call, need_vm, show_backup
 
 SCRIPT_TAB = "Skripts"
 SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skripta un MI logu
@@ -41,7 +41,9 @@ def tab_ui():
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
     # Tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel); skripta logs — dialog_ui
     table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
-                         ui.output_ui("sheets_note"), ui.div(ui.output_ui("rows"), class_="excel-grid"))
+                         ui.output_ui("sheets_note"),
+                         loading("Ielādē banku produktus no VM…", module.resolve_id("rows")),
+                         ui.div(ui.output_ui("rows"), class_="excel-grid"))
     return table_card
 
 

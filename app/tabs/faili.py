@@ -2,7 +2,7 @@
 from shiny import module, reactive, render, ui
 
 import vm_data
-from .common import Ctx, call, need_vm
+from .common import Ctx, call, loading, need_vm
 
 
 @module.ui
@@ -14,6 +14,8 @@ def tab_ui():
             ui.p("Excel tiek izveidots tikai tad, ja skrāpēšana izdevusies visām bankām, kuru likmes nonāk "
                  "rezultātu tabulās (rindas cilnē „Skripti neietekmē rezultātu tabulas” netiek palaistas un to neaptur). "
                  "Pirmais sarakstā ir pēdējais veiksmīgais fails.", class_="status-muted"),
+            loading("Ielādē failu sarakstu no VM…", module.resolve_id("file_count")),
+            ui.output_ui("file_count"),
             ui.input_select("excel", "Fails", choices=[], width="100%"),
             ui.download_button("download_excel", "Lejupielādēt Excel", class_="btn-primary"),
         ),
@@ -31,14 +33,28 @@ def tab_ui():
 
 @module.server
 def tab_server(input, output, session, ctx: Ctx):
-    @reactive.effect
-    def _choices():
+    @reactive.calc
+    def lists():
         ctx.refresh()
         if not ctx.vm or not ctx.opened("faili"):  # sarakstu lasa, kad cilni atver
+            return None
+        return call(vm_data.excel_files, ctx.vm) or [], call(vm_data.run_stamps, ctx.vm) or []
+
+    @reactive.effect
+    def _choices():
+        found = lists()
+        if found is None:
             return
-        ui.update_select("excel", choices=call(vm_data.excel_files, ctx.vm) or [])
-        stamps = call(vm_data.run_stamps, ctx.vm) or []
-        ui.update_select("run", choices={s: vm_data.stamp_label(s) for s in reversed(stamps)})
+        ui.update_select("excel", choices=found[0])
+        ui.update_select("run", choices={s: vm_data.stamp_label(s) for s in reversed(found[1])})
+
+    @render.ui
+    def file_count():  # arī pazīme, ka saraksts nolasīts (paslēpj smilšu pulksteni)
+        found = lists()
+        if found is None:
+            return None
+        return ui.p(f"VM ir Excel failu: {len(found[0])}; skrāpēšanas notikumu vēsturē: {len(found[1])}.",
+                    class_="small mb-1")
 
     @render.ui
     def no_vm():

@@ -12,7 +12,7 @@ from shiny.types import SilentException
 import analytics
 import excel_data
 from . import analitika_mi
-from .common import Ctx, call, need_vm
+from .common import Ctx, call, loading, need_vm
 
 NO_COMPARE = "-"
 
@@ -28,6 +28,9 @@ def tab_ui():
                class_="d-flex gap-3 align-items-end flex-wrap toolbar"),
         ui.output_ui("legend"),
         ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
+        # tabula vispirms ir tukša, līdz pārlūks iestata faila izvēli; ja Excel failu nav — paskaidrojums no_vm
+        loading("Ielādē rezultātu tabulas no Excel failiem…", module.resolve_id("table"),
+                module.resolve_id("no_vm"), wait_for_content=True),
         ui.output_ui("table"),
         ui.output_ui("changes_list"))
     ai_items = ui.card(

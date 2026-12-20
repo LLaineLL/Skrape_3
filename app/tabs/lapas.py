@@ -17,7 +17,7 @@ from runner.export import sheet_header
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCTS
 import vm_locks
 from sync.vm import VMError
-from .common import Ctx, EditLock, call, need_vm, show_backup
+from .common import Ctx, EditLock, call, loading, need_vm, show_backup
 
 
 @module.ui
@@ -32,6 +32,7 @@ def tab_ui():
                class_="d-flex gap-2 mb-2"),
         ui.output_ui("load_error"),
         ui.output_ui("lock_banner"),
+        loading("Ielādē rezultātu tabulas no VM…", module.resolve_id("sheets")),
         ui.div(ui.output_data_frame("sheets"), class_="excel-grid"),
     )
 

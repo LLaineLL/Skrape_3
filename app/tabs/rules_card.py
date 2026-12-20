@@ -10,7 +10,7 @@ from shiny import module, reactive, render, ui
 import mi_rules
 from sync.vm import VMError
 from vm_files import ConflictError
-from .common import Ctx, call, show_backup
+from .common import Ctx, call, loading, show_backup
 
 
 @module.ui
@@ -18,6 +18,7 @@ def card_ui(title: str, description: str, placeholder: str):
     return ui.card(
         ui.card_header(title),
         ui.p(description, class_="status-muted"),
+        loading("Ielādē noteikumus no VM…", module.resolve_id("rules_editor")),
         ui.output_ui("rules_info"),
         ui.output_ui("rules_editor"),
         ui.input_text("rules_msg", "Izmaiņu apraksts (commit)", width="100%", placeholder=placeholder),
