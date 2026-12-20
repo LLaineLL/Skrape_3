@@ -131,17 +131,7 @@ def describe_test(result) -> str:
 
 def results_overview(vm) -> str:
     """Excel failu datumi un katras rezultātu tabulas veids, kolonnas un bankas (jaunākajā failā)."""
-    data = excel_data.load_results(vm)
-    names = excel_data.files(data)
-    if not names:
-        return "VM vēl nav neviena Excel faila."
-    lines = [f"Excel faili (jaunākais pirmais): {', '.join(excel_data.file_date(n) for n in names)}"]
-    for sheet in excel_data.sheets(data, names[0]):
-        part = data[(data["fails"] == names[0]) & (data["lapa"] == sheet)]
-        banks = sorted(b for b in part["banka"].unique() if b)
-        lines.append(f"- „{sheet}” ({part['veids'].iloc[0]}); kolonnas: "
-                     f"{'; '.join(excel_data.sheet_columns(data, names[0], sheet))}; bankas: {'; '.join(banks) or 'nav'}")
-    return "\n".join(lines)
+    return excel_data.overview(excel_data.load_results(vm))
 
 
 def result_table(vm, sheet: str, date: str = "", compare_to: str = "") -> dict:

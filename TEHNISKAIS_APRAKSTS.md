@@ -153,6 +153,8 @@ sequenceDiagram
 | `logs/` | `run_all.log`, `cron.log`, `visu_banku_skrapesana.jsonl` | `likmes` |
 | `.env` | SMTP iestatījumi | `likmes`, tiesības 600 |
 | `venv/` | Python virtuālā vide ar Playwright un Chromium | `likmes` |
+| `mcp_server/` | MCP servera kods (tikai, ja ieslēgts ar `setup_mcp.sh`) | `root`; serviss darbojas kā `likmes-mcp` |
+| `/etc/likmes-mcp.env` | MCP nosaukums un žetons | `root`, tiesības 600 |
 
 ---
 
@@ -251,11 +253,12 @@ Posit lietotājam (`posit`) caur `sudo` atļauts palaist tikai šo komandu (liet
 ## 4. Drošība (īsumā)
 
 - **Lietotnes parole.** Posit Connect Cloud bezmaksas plānā saturs ir publisks, tāpēc lietotne prasa vienu kopīgu paroli. Vides mainīgajā `APP_PASSWORD_HASH` glabājas PBKDF2 jaucējvērtība (600 000 iterāciju), nevis pati parole. Pēc 3 nepareizām parolēm pēc kārtas paroli stundu nevar ievadīt neviens. Kamēr parole nav pareiza, lietotne nesazinās ar VM un MI.
-- **VM piekļuve.** Pieteikties var tikai ar SSH atslēgu: `setup.sh` izslēdz paroles pieteikšanos un `root` pieteikšanos. Mākoņa ugunsmūrī ir atvērts tikai SSH ports. Lietotne pārbauda VM servera atslēgu (`VM_HOST_KEY`).
+- **VM piekļuve.** Pieteikties var tikai ar SSH atslēgu: `setup.sh` izslēdz paroles pieteikšanos un `root` pieteikšanos. Mākoņa ugunsmūrī ir atvērts tikai SSH ports (izņēmums — MCP serveris, sk. zemāk). Lietotne pārbauda VM servera atslēgu (`VM_HOST_KEY`).
 - **Atsevišķi VM lietotāji.** `likmes` veic skrāpēšanu un Git darbības, un tam nav čaulas. `posit` ir lietotnes savienojumam: tas drīkst rakstīt tikai `scrapers/`, `config/`, `runner/` un caur `sudo` palaist tikai `likmes-cmd`. Ārējās sistēmas lietotājs drīkst izpildīt tikai `likmes-export`.
 - **Skripta tests.** Tests notiek atsevišķā apakšprocesā ar laika limitu un pagaidu mapi, bez slepenajiem mainīgajiem. Pirms tam `app/code_guard.py` pārbauda skripta tekstu: atļauti tikai likmju nolasīšanai vajadzīgie moduļi, un aizliegti `open`, `eval`, `exec`, `.environ`, `/proc`, `.env` u.tml.
 - **Atslēgas.** Atslēgas un paroles glabājas tikai `.env` failos vai Posit slepenajos mainīgajos, nekad kodā vai Git. Rezerves repozitorija deploy key ir tikai Posit lietotnei, un tai ir rakstīšanas tiesības tikai rezerves repozitorijā.
 - **Pakotnes.** Versijas `requirements.txt` ir fiksētas (`==`). Pirms izvietošanas jāpalaiž `pip-audit -r requirements.txt`.
+- **MCP serveris (izņēmums — ports 443).** Ja MCP serveris ieslēgts (8. sadaļa), ugunsmūrī atvērts arī TCP 443. Tas ir nepieciešams MCP servera nodrošināšanai, jo Claude pārlūkā savienojas no Anthropic serveriem, nevis no lietotāja datora. Risku mazina: atsevišķs lietotājs `likmes-mcp` ar systemd ierobežojumiem (lasāms tikai `output/` un kods; `.env`, `data/`, `.git`, `logs/` — nepieejami), serveris klausās tikai `127.0.0.1`, HTTPS nodrošina Caddy, adresē slepens žetons (bez tā — 404, žurnālos netiek rakstīts), Host galvenes pārbaude, rīki tikai lasa.
 
 ---
 
@@ -327,6 +330,7 @@ Darbojas vienādi Google Cloud un Azure VM (Ubuntu 24.04 LTS).
    sudo bash likmes-src/vm/setup.sh --export-user <vārds> "ssh-ed25519 AAAA… arejais"
    ```
    Šis lietotājs var izpildīt tikai `likmes-export pedejais [N]` un `likmes-export excel likmes_GGGG-MM-DD.xlsx`.
+10. **(Neobligāti) MCP serveris** Claude pārlūkā: `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` un ugunsmūrī TCP 443 (sk. 8. sadaļu).
 
 **VM koda atjaunināšana vēlāk:** kopīgos moduļus (`base.py`, `models.py`, `runner/`) nosūta lietotnes poga „Atjaunināt VM kodu” (cilnē „Mainīt iestatījumus”). Komandas `likmes-cmd` un `likmes-export` atjaunina tikai `setup.sh` (3.–4. solis ar jaunāko kodu).
 
@@ -445,4 +449,47 @@ Pēc pārejas MI plūsmas jāpārbauda ar izvēlēto modeli: labošana ar MI, �
 
 ## 8. MCP serveris
 
-*Sadaļa tiks papildināta vēlāk.*
+MCP serveris ļauj likmju izmaiņas analizēt **Claude pārlūkā** (vai citā MCP klientā, piem., Open WebUI): lietotājs pievieno savienotāju un čatā jautā, piem., „Kā mainījušās 12 mēnešu noguldījumu likmes pēdējos 2 mēnešos?”. Serveris ir neobligāts, un to ieslēdz apzināti.
+
+**Kāpēc VM, nevis Posit Connect.** Posit Connect Cloud (izstrādes vide) atbalsta tikai Shiny, Streamlit, Bokeh, Dash, Quarto un Jupyter, nevis API vai MCP serverus. Organizācijas Posit Connect MCP serverus atbalsta, bet izstrādes laikā tā nav. Tāpēc serveris darbojas VM, kur Excel faili jau atrodas: tos lasa tieši no `output/`, bez SSH.
+
+**Uzbūve.**
+
+```
+Claude pārlūkā ──(Anthropic serveri)──► https://<nosaukums>/<žetons>/mcp
+                                         │ ports 443
+                                     Caddy (HTTPS, Let's Encrypt)
+                                         │ 127.0.0.1:8765
+                                     likmes-mcp serviss: mcp_server/server.py
+                                         │ tikai lasīšana
+                                     output/likmes_*.xlsx
+```
+
+- Kods: `mcp_server/server.py` (bibliotēka `mcp` 2.4, Streamable HTTP, bez sesijām). Datu lasīšana un anomālijas — tie paši moduļi, ko lietotnes analītika (`app/excel_data.py`, `app/anomalies.py`, `app/bank_rows.py`); `setup_mcp.sh` tos nokopē uz `VM_APP_DIR/mcp_server/`.
+- Dati: tikai veiksmīgie Excel faili (tāpat kā analītikā lietotnē); vēstures CSV un datubāze netiek lasīti.
+
+**Rīki** (visi tikai lasīšanai, rezultāts — teksts vai CSV):
+
+| Rīks | Parametri | Rezultāts |
+|---|---|---|
+| `list_results` | — | Excel failu datumi; jaunākā faila rezultātu tabulas, to veids, kolonnas un bankas |
+| `get_table` | `sheet`, `date` (tukšs — jaunākais) | viena rezultātu tabula kā Excel failā |
+| `rate_history` | `sheet`, `column`, `bank` (neobligāti) | likmes visos failos pēc datuma |
+| `compare_files` | `date`, `previous` (tukši — jaunākais pret iepriekšējo) | mainījušās likmes visās tabulās (bija → tagad) |
+| `find_anomalies` | — | anomālijas pēc tiem pašiem noteikumiem kā lietotnē |
+
+**Ieslēgšana VM** (pēc `setup.sh` ar kodu, kurā ir `mcp`):
+
+1. `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` — nosaukums, piem., `34-1-2-3.sslip.io` (VM publiskā IP adrese ar defisēm; bezmaksas, domens nav jāpērk; ieviešanā var būt organizācijas domens). Skripts izveido lietotāju `likmes-mcp`, nokopē kodu, izveido žetonu un `/etc/likmes-mcp.env`, systemd servisu `likmes-mcp` un uzstāda Caddy.
+2. Mākoņa ugunsmūrī atver **TCP 443** (Google: firewall rule ar tīkla birku, Azure: NSG noteikums). Skripts beigās parāda komandas.
+3. Pārbaude: `curl -s -o /dev/null -w '%{http_code}\n' https://<nosaukums>/` → `404`.
+4. Claude pārlūkā: Iestatījumi → Savienotāji → pielāgots savienotājs ar adresi `https://<nosaukums>/<žetons>/mcp` (skripts to parāda). Pielāgotu savienotāju pieejamība atkarīga no Claude plāna.
+
+Citas komandas: `setup_mcp.sh --new-token` (jauna adrese), `setup_mcp.sh --off` (izslēgt; pēc tam aizver portu 443). Atkārtots `setup.sh` atjaunina MCP koda kopiju, ja MCP ir ieslēgts. Žurnāls: `journalctl -u likmes-mcp`.
+
+**Drošība un ierobežojumi.**
+
+- Tas ir vienīgais izņēmums noteikumam „no interneta atvērts tikai SSH”, un tas nepieciešams MCP servera nodrošināšanai: Claude pārlūkā savienojas no Anthropic serveriem ar mainīgām adresēm, tāpēc portu nevar ierobežot pēc IP.
+- Piekļuvi aizsargā tikai slepenā adrese (žetons ≥ 32 zīmes). Kas zina adresi, var lasīt likmes (tikai likmes, nekā cita). OAuth pieteikšanās nav ieviesta.
+- Serveris ir **viens process vienā VM** kopā ar skrāpēšanu; tas paredzēts nedaudziem lietotājiem.
+- Pārceļot uz Azure: tas pats `setup_mcp.sh` ar jauno nosaukumu, NSG noteikums 443, savienotājs claude.ai jāpievieno no jauna (jauna adrese).

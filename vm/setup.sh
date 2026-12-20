@@ -186,6 +186,11 @@ else
     echo "  BRĪDINĀJUMS: $ADMIN_KEYS nav atrasts — paroles pieteikšanās netika izslēgta"
 fi
 
+if [[ -f /etc/likmes-mcp.env ]]; then  # MCP ieslēgts ar vm/setup_mcp.sh — atjaunina tā kodu
+    step "MCP serveris"
+    APP_DIR="$APP_DIR" bash "$SRC/vm/setup_mcp.sh"
+fi
+
 echo
 echo "==================== Gatavs ===================="
 [[ -n "$POSIT_KEY" ]] || echo "Posit atslēga nav dota — palaid vēlreiz ar --posit-key \"<publiskā atslēga>\""

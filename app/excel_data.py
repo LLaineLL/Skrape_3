@@ -9,7 +9,6 @@ import re
 import pandas as pd
 from openpyxl import load_workbook
 
-import vm_data
 from runner.export import BANK_HEADER, SAVINGS_HEADER
 from runner.sheets import INFO_TITLE
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCT_SAVINGS
@@ -72,8 +71,9 @@ def read_workbook(data: bytes, name: str) -> pd.DataFrame:
 
 
 def load_results(vm) -> pd.DataFrame:
-    """Visi Excel faili (vecākais pirmais). Jaunāko lasa vienmēr no jauna: tās pašas dienas palaidiens to pārraksta."""
-    names = sorted(vm_data.excel_files(vm))
+    """Visi Excel faili (vecākais pirmais). Jaunāko lasa vienmēr no jauna: tās pašas dienas palaidiens to pārraksta.
+    vm — jebkas ar listdir() un read_many(): SSH klients lietotnē vai lokālā mape MCP serverī VM."""
+    names = sorted(n for n in vm.listdir("output") if FILE_RE.fullmatch(n))
     wanted = [f"output/{n}" for i, n in enumerate(names) if n not in _cache or i == len(names) - 1]
     for rel, data in vm.read_many(wanted).items():  # vienā komandā, nevis katrs fails atsevišķi
         name = rel.rsplit("/", 1)[1]
@@ -85,6 +85,20 @@ def load_results(vm) -> pd.DataFrame:
 def files(data: pd.DataFrame) -> list[str]:
     """Excel failu nosaukumi, jaunākais pirmais."""
     return sorted(data["fails"].unique(), reverse=True)
+
+
+def overview(data: pd.DataFrame) -> str:
+    """Excel failu datumi un katras rezultātu tabulas veids, kolonnas un bankas (jaunākajā failā)."""
+    names = files(data)
+    if not names:
+        return "VM vēl nav neviena Excel faila."
+    lines = [f"Excel faili (jaunākais pirmais): {', '.join(file_date(n) for n in names)}"]
+    for sheet in sheets(data, names[0]):
+        part = data[(data["fails"] == names[0]) & (data["lapa"] == sheet)]
+        banks = sorted(b for b in part["banka"].unique() if b)
+        lines.append(f"- „{sheet}” ({part['veids'].iloc[0]}); kolonnas: "
+                     f"{'; '.join(sheet_columns(data, names[0], sheet))}; bankas: {'; '.join(banks) or 'nav'}")
+    return "\n".join(lines)
 
 
 def sheets(data: pd.DataFrame, name: str) -> list[str]:

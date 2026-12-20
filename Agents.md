@@ -58,7 +58,8 @@ Sistēmas daļas:
 1. **Skrāpētājs** — Python skripti (katrai bankai un produktam savs modulis), kas iegūst likmes. Viens un tas pats kods darbojas gan VM, gan testēšanai Posit vidē.
 2. **Linux VM** (izstrādē Google Cloud, ieviešanā Azure) — reizi nedēļā skrāpē visas bankas, saglabā vēsturi un rezultātus, nosūta e-pastu ar kopsavilkumu. VM glabā **galveno banku skriptu un `banks.csv` kopiju**. **VM neiegūst skriptus no Git, nelabo skriptus, un tajā nav MI.**
 3. **Shiny lietotne** (Posit Connect) — rezultātu analītika, failu lejupielāde, banku saraksta pārvaldība, kļūdu apskate, MI čats skriptu labošanai un skriptu testēšana.
-4. **MI asistents** — darbojas Shiny lietotnes čatā. Lietotne pati izsauc MI un izpilda tā pieprasītos rīkus (Python funkcijas). MCP serveris šim nav vajadzīgs.
+4. **MI asistents** — darbojas Shiny lietotnes čatā. Lietotne pati izsauc MI un izpilda tā pieprasītos rīkus (Python funkcijas). MCP serveris lietotnes čatam nav vajadzīgs.
+5. **MCP serveris** (neobligāts, VM; `mcp_server/server.py`, ieslēdz `vm/setup_mcp.sh`) — veiksmīgo Excel failu likmes **tikai lasīšanai** ārējiem MI klientiem, piem., Claude pārlūkā (pielāgots savienotājs). Sk. 25. funkciju.
 
 ## Kā kods nonāk VM
 
@@ -130,11 +131,11 @@ Skriptu var labot arī ar roku (bez MI) cilnē „Veikt izmaiņas” → „Bank
   - ieviešanā: `LLM_PROVIDER=openwebui`, `LLM_URL` = Open WebUI adrese, `LLM_API_KEY` = Open WebUI API atslēga, `LLM_MODEL` = Open WebUI pieejams modelis, kas atbalsta rīku izsaukšanu.
 - Ieviestajā versijā programma nedrīkst būt atkarīga no Anthropic API.
 - **MI pastāvīgie noteikumi** (system prompt: skripta uzbūve, datu noteikumi, sinonīmi, darba gaita) glabājas VM failā `config/mi_noteikumi.md` (Git vēsture un rezerves kopija; ja faila nav — noklusējuma noteikumi no `app/mi_rules.py`). Lietotājs tos apskata un labo cilnē „Mainīt iestatījumus” → „MI asistenta noteikumi” (pogas „Saglabāt VM” — viens commit ar kontrolsummas pārbaudi, „Atcelt izmaiņas”, „Atjaunot noklusējumu”). Skripta paraugs `_veidne.py` noteikumiem tiek pievienots automātiski; MI rīkus noteikumi nemaina. Noteikumi tiek nolasīti sarunas sākumā (system prompt sarunas laikā nemaina — Claude domāšanas bloki tam piesaistīti), tāpēc izmaiņas darbojas pēc lapas pārlādēšanas. Informācija par atvērto skriptu tiek pievienota katrai lietotāja ziņai. **Viena saruna = viens skripts (produkts):** ja lietotājs raksta čatā vai sāk „Izveidot ar MI”, „Labot ar MI”, „Ievadīt ar MI” par citu skriptu nekā iepriekšējā sarunā, iepriekšējā saruna tiek notīrīta (čatā un MI atmiņā), un čatā redzams „Jauna saruna par <skripts>.py…”; skripts, ko MI pats izveido vai atver sarunas laikā, sarunu nenotīra. Čata galvenē poga „Jauna saruna” notīra sarunu jebkurā brīdī.
-- **Analītika ar MI** (cilne „Analītika”) — atsevišķs čats ar saviem noteikumiem VM failā `config/analitikas_noteikumi.md` (noklusējums `app/analytics_rules.py`; labo „Mainīt iestatījumus” → „MI analītikas noteikumi”, tāpat kā MI asistenta noteikumus). Noteikumi nosaka, kādus grafikus un tabulas veidot. Poga „Izveidot analītiku ar MI” notīra iepriekšējās kartītes un lūdz MI izveidot analītiku pēc noteikumiem; čatā var jautāt papildus. MI izvēlas gatavus rīkus ar parametriem, un grafikus zīmē lietotnes Plotly kods (`app/analytics.py`), nevis MI rakstīts kods. **Anomālijas:** pirmoreiz sesijā atverot cilni „Analītika”, MI uzreiz pasaka, vai pēdējā Excel failā pret iepriekšējo ir anomālijas (ja nav — vienā teikumā; ja ir — kartīte ar tabulu un skaidrojums). Anomālijas atrod lietotnes kods (`app/anomalies.py`, rīks `find_anomalies`), MI tās tikai skaidro: likmes izmaiņa ≥ 0,5 p.p., pazudusi likme, jauna kolonna, likme vai tabula, likme ārpus 0–10 %, noguldījumiem garākam termiņam likme par > 1 p.p. zemāka nekā īsākam. Jauni produkti (arī jaunas bankas) un produkti, kuru vairs nav, nav anomālijas: tie ir atsevišķā sarakstā „Produktu izmaiņas” tajā pašā kartītē. Ja MI nav iestatīts, čatā redzams lietotnes pārbaudes rezultāts. Dati ir tikai no izveidotajiem Excel failiem (`app/excel_data.py`): vienas bankas palaišanas un vēstures CSV analītikā neizmanto. MCP serveris VM pusē šim nav vajadzīgs: VM paliek bez MI, ar atvērtu tikai SSH portu.
+- **Analītika ar MI** (cilne „Analītika”) — atsevišķs čats ar saviem noteikumiem VM failā `config/analitikas_noteikumi.md` (noklusējums `app/analytics_rules.py`; labo „Mainīt iestatījumus” → „MI analītikas noteikumi”, tāpat kā MI asistenta noteikumus). Noteikumi nosaka, kādus grafikus un tabulas veidot. Poga „Izveidot analītiku ar MI” notīra iepriekšējās kartītes un lūdz MI izveidot analītiku pēc noteikumiem; čatā var jautāt papildus. MI izvēlas gatavus rīkus ar parametriem, un grafikus zīmē lietotnes Plotly kods (`app/analytics.py`), nevis MI rakstīts kods. **Anomālijas:** pirmoreiz sesijā atverot cilni „Analītika”, MI uzreiz pasaka, vai pēdējā Excel failā pret iepriekšējo ir anomālijas (ja nav — vienā teikumā; ja ir — kartīte ar tabulu un skaidrojums). Anomālijas atrod lietotnes kods (`app/anomalies.py`, rīks `find_anomalies`), MI tās tikai skaidro: likmes izmaiņa ≥ 0,5 p.p., pazudusi likme, jauna kolonna, likme vai tabula, likme ārpus 0–10 %, noguldījumiem garākam termiņam likme par > 1 p.p. zemāka nekā īsākam. Jauni produkti (arī jaunas bankas) un produkti, kuru vairs nav, nav anomālijas: tie ir atsevišķā sarakstā „Produktu izmaiņas” tajā pašā kartītē. Ja MI nav iestatīts, čatā redzams lietotnes pārbaudes rezultāts. Dati ir tikai no izveidotajiem Excel failiem (`app/excel_data.py`): vienas bankas palaišanas un vēstures CSV analītikā neizmanto. Lietotnes analītikai MCP serveris nav vajadzīgs. Atsevišķi VM var ieslēgt MCP serveri (25. funkcija), lai likmju izmaiņas varētu analizēt arī Claude pārlūkā; VM joprojām nav MI.
 - **Rezultātu tabulas cilnē „Analītika”** (bez MI): izvēle „Excel fails” un „Salīdzināt ar” (pēc noklusējuma iepriekšējais fails; var izvēlēties citu vai „nesalīdzināt”), cilnes pa lapām (bez `Info`), rindas tādā secībā kā Excel failā; mainījusies vai jauna likme ir gaiši sarkana (virs šūnas — iepriekšējā vērtība), zem tabulas — izmaiņu saraksts.
 - **Rīkiem jābūt vienkāršiem** (īsi apraksti, maz parametru, skaidri rezultāti), lai ar tiem tiktu galā arī mazāks modelis Open WebUI vidē. Piemēram, „aizvietot visu skripta saturu”, nevis daļēji labojumi.
 - Bankas lapas HTML pirms nodošanas MI tiek saīsināts: tiek atstātas tabulas un teksts ap likmēm, izņemti skripti, stili un navigācija.
-- Visi rīki ir vienā modulī `app/tools.py` kā parastas Python funkcijas, lai tos vēlāk varētu atklāt arī caur MCP serveri (7. posms).
+- Visi rīki ir vienā modulī `app/tools.py` kā parastas Python funkcijas. Analītikas datu lasīšana (`app/excel_data.py`, `app/anomalies.py`) nav atkarīga no SSH, tāpēc to pašu kodu izmanto arī MCP serveris VM (7. posms).
 - Izstrādes laikā laiku pa laikam jāpārbauda arī ar mazāku modeli (Open WebUI vai lokāli), lai atšķirības no Claude atklātu agri.
 
 ## Testēšana Posit vidē
@@ -277,12 +278,13 @@ config/banks.csv         # sākotnējais banku saraksts (pēc tam galvenā kopij
 config/excel_lapas.csv   # Excel lapas: secība, veids, termiņi (pēc tam galvenā kopija VM)
 tests/                   # testi un HTML paraugi
 runner/                  # run_all.py (izsauc VM), registry.py (UR), history.py, export.py, notify.py
-vm/                      # setup.sh, likmes-cmd, likmes-export (ārējai sistēmai), env.example
+vm/                      # setup.sh, setup_mcp.sh (MCP serveris), likmes-cmd, likmes-export (ārējai sistēmai), env.example
+mcp_server/              # server.py — MCP serveris VM (tikai lasīšana, Excel faili)
 app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py, script_test.py
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
 ```
-VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/likmes.db` (banku saraksts + statuss, Excel lapas, bloķēšanas atzīmes), `data/vesture/`, `data/pedeja_visu_banku_skrapesana.txt`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`.
+VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/likmes.db` (banku saraksts + statuss, Excel lapas, bloķēšanas atzīmes), `data/vesture/`, `data/pedeja_visu_banku_skrapesana.txt`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`; ja MCP ieslēgts — `mcp_server/` (pieder root) un `/etc/likmes-mcp.env`.
 
 # 4. Funkcijas
 
@@ -328,8 +330,8 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 29. Lietotājs var izveidot jaunu skriptu no veidnes (ar roku vai ar MI) un kopā ar to pievienot produktu (`banks.csv` rindu).
 31. Bankām, kuru lapā traucē robotu pārbaude, lietotājs var ievadīt likmes manuāli (ar roku vai MI nolasa no ekrānšāviņa), apskatīt un nosūtīt uz VM; produkts ir ar statusu „Traucē robots” (dzeltens), VM tā skriptu nepalaiž, Excel bez svaigi ievadītām likmēm netiek veidots; kad skripts atkal izdodas, produkts kļūst parasts (sk. „Likmes manuāli”).
 
-**MCP serveris (vēlāk, neobligāti)**
-25. MCP serveris ar **tikai lasīšanas** rīkiem (jaunākās likmes, likmju vēsture un izmaiņas, banku saraksts, pēdējā palaidiena statuss), ko var pieslēgt Open WebUI (ieviešanā) vai Claude (izstrādē). Izmanto tās pašas funkcijas no `app/tools.py`. Rakstīšanas rīki caur MCP netiek piedāvāti.
+**MCP serveris (neobligāti)**
+25. MCP serveris VM (`mcp_server/server.py`) ar **tikai lasīšanas** rīkiem, kas izmanto tikai veiksmīgos Excel failus (`output/likmes_*.xlsx`): `list_results` (faili, rezultātu tabulas, kolonnas, bankas), `get_table`, `rate_history`, `compare_files`, `find_anomalies` (tie paši noteikumi kā lietotnē). To pieslēdz Claude pārlūkā (pielāgots savienotājs) vai Open WebUI. Rīkiem nav failu ceļu, komandu vai rakstīšanas. Ieslēdz ar `sudo bash vm/setup_mcp.sh <nosaukums>` (piem., `34-1-2-3.sslip.io`), izslēdz ar `--off`, žetonu maina ar `--new-token`. Adrese: `https://<nosaukums>/<žetons>/mcp`.
 
 # 5. Ierobežojumi
 
@@ -345,6 +347,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
   - paroles, SMTP dati, SSH atslēgas un API atslēgas tikai `.env` failos vai Posit slepenajos mainīgajos, nekad kodā vai Git; atslēgu maiņa — tikai mainīgā vērtība (Posit to pārstartē), bez koda izmaiņām;
   - lietotne publiskā Posit vidē ir aizsargāta ar paroli (sk. „Divi lietotāji” — „Lietotnes parole”); MI API atslēgai ieteicams tēriņu limits pakalpojuma konsolē;
   - VM piekļuve tikai ar SSH atslēgu (bez paroles); mākoņa ugunsmūrī (Google VPC ugunsmūra noteikumi / Azure tīkla drošības grupa) no interneta atvērts tikai SSH ports. Izstrādē (lietotne darbojas izstrādātāja datorā ar mainīgu IP adresi) ports ir atvērts internetam; ieviešanā — tikai Posit Connect servera adresei;
+  - **izņēmums — MCP serveris (25. funkcija):** ja tas ieslēgts, ugunsmūrī atvērts arī **TCP 443** (HTTPS). Tas ir nepieciešams MCP servera nodrošināšanai: Claude pārlūkā savienojas ar MCP serveri no Anthropic serveriem (mainīgas adreses), nevis no lietotāja datora, tāpēc serverim jābūt sasniedzamam no interneta. Risku mazina: serveris darbojas kā atsevišķs lietotājs `likmes-mcp` ar systemd ierobežojumiem un var lasīt tikai `output/` un programmas kodu (`.env`, `data/`, `.git`, `logs/` — nepieejami); klausās tikai `127.0.0.1`, internetam to nodod Caddy ar Let's Encrypt sertifikātu (ports 80 netiek lietots); adresē ir slepens žetons (≥ 32 zīmes, glabājas `/etc/likmes-mcp.env`, tikai root), bez tā — 404, un tas netiek rakstīts žurnālos; tiek pārbaudīta Host galvene; rīki tikai lasa. Kad MCP nav vajadzīgs — `vm/setup_mcp.sh --off` un ports 443 jāaizver;
   - Posit savienojumam VM ir atsevišķs lietotājs, kas drīkst rakstīt tikai `scrapers/`, `config/` un `runner/` mapēs (`runner/` — tikai pogai „Atjaunināt VM kodu”) un palaist `likmes-cmd` (skrāpēšana, commit);
   - rezerves repozitorija deploy key (Posit slepenais mainīgais `BACKUP_SSH_KEY`) ir rakstīšanas tiesības **tikai** rezerves repozitorijam, nevis programmas koda repozitorijam; VM šīs atslēgas nav;
   - uz VM nonāk tikai kods, kas izgājis testu Posit vidē un ko apstiprinājis lietotājs;
@@ -367,7 +370,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
    4. skripta testēšana Posit vidē, labošana ar roku un jauns skripts — 17., 28., 29. funkcija;
    5. MI čats un skriptu labošanas plūsma ar Claude, divu lietotāju bloķēšana — 20.–24., 26. funkcija;
    6. pārcelšana uz ieviešanas vidi: Azure VM (sk. „VM pārcelšana no Google uz Azure”), Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli;
-   7. (neobligāti) MCP serveris tikai lasīšanai — 25. funkcija.
+   7. (neobligāti) MCP serveris tikai lasīšanai VM — 25. funkcija.
 
 ---
 
