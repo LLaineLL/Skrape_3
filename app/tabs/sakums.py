@@ -13,7 +13,9 @@ INTRO = [
     "Iknedēļas banku termiņnoguldījumu un krājkontu likmju skrāpēšanu veic virtuālā mašīna (VM), nevis šī "
     "lietotne: VM pēc grafika palaiž katras bankas skriptu, saglabā likmju vēsturi, izveido Excel failu ar "
     "rezultātu tabulām un e-pastā paziņo, kas izdevās un kas ne.",
-    "Šī lietotne galvenokārt paredzēta skrāpēšanas skriptu pārvaldīšanai, nevis to regulārai izpildei.",
+    "Šī lietotne galvenokārt paredzēta skrāpēšanas skriptu pārvaldīšanai, nevis to regulārai izpildei: tajā var "
+    "pievienot jaunas bankas un jaunus produktus (ar savu skriptu), mainīt, kurās rezultātu tabulās likmes "
+    "nonāk, un labot pašas rezultātu tabulas.",
     "To lieto problēmgadījumos: ja skripts vairs nedarbojas, to var izlabot kopā ar MI asistentu (izmaiņas "
     "nonāk VM tikai pēc testa lietotnē un tava apstiprinājuma), bet, ja bankas lapā traucē robotu pārbaude, "
     "likmes var ievadīt manuāli vai iedot MI asistentam likmju tabulas ekrānšāviņu.",
