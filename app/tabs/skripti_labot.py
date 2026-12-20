@@ -91,25 +91,28 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
     return ui.modal(
         ui.p("Iepriekš ievadītie dati — izlabo un turpini. Iepriekš rakstītais skripts vai ievadītās likmes "
              "netika saglabātas.", class_="info-note") if values else None,
-        ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor",
-                      value=v.get("bank", ""), width="100%"),
-        ui.layout_columns(ui.input_select("new_product", "Produkta veids", choices=list(PRODUCTS),
-                                          selected=v.get("product") or None),
-                          ui.input_select("new_segment", "Segments", choices=list(SEGMENTS),
-                                          selected=v.get("segment") or None), col_widths=[6, 6]),
-        ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods, piem., LT; "
-                      "no tā nosaka valsti)", value=v.get("regcode", ""), width="100%"),
-        ui.input_text("new_url", "Saite uz likmju lapu", value=v.get("url", ""), width="100%"),
-        ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", value=v.get("paveids", ""),
-                      width="100%"),
+        ui.layout_columns(
+            ui.tooltip(ui.input_text("new_bank", "Bankas īsais nosaukums", value=v.get("bank", ""),
+                                     placeholder="piem., luminor"), "Faila nosaukumam: <banka>_<produkts>.py"),
+            ui.input_select("new_product", "Produkta veids", choices=list(PRODUCTS), selected=v.get("product") or None),
+            ui.input_select("new_segment", "Segments", choices=list(SEGMENTS), selected=v.get("segment") or None),
+            ui.tooltip(ui.input_text("new_regcode", "regcode", value=v.get("regcode", ""),
+                                     placeholder="reģ. nr. vai valsts kods"),
+                       "LV bankām — reģistrācijas numurs, ārzemju — valsts kods, piem., LT; no tā nosaka valsti"),
+            col_widths={"sm": [6, 6, 6, 6], "lg": [3, 3, 3, 3]}, class_="form-grid"),
+        ui.layout_columns(
+            ui.input_text("new_url", "Saite uz likmju lapu", value=v.get("url", "")),
+            ui.input_text("new_paveids", "Paveids (PAVEIDS)", value=v.get("paveids", ""),
+                          placeholder="piem., Termiņnoguldījums"),
+            col_widths={"sm": [12, 12], "lg": [8, 4]}, class_="form-grid"),
         ui.input_selectize("new_sheets", "Rezultātu tabulas (var izvēlēties vairākas; „Info” — automātiski)",
                            choices=sheet_choices, selected=[t for t in v.get("sheets", []) if t in sheet_choices],
                            multiple=True, width="100%",
                            options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
         ui.output_ui("new_form_warning"),  # segments neatbilst rezultātu tabulai
         ui.p(f"Rezultātu tabulu sarakstu neizdevās nolasīt: {sheets_error}", class_="status-error") if sheets_error else None,
-        *notes,
-        title=title,
+        ui.tags.details(ui.tags.summary("Ko nozīmē pogas?", class_="small text-primary"), *notes, class_="mt-1"),
+        title=title, size="l",
         footer=ui.div(*footer, class_="d-flex gap-2 flex-wrap"),
     )
 

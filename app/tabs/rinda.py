@@ -156,34 +156,37 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             ui.div(row["kļūda"], class_="error-box") if row["kļūda"] else None))
         return ui.div(
             head,
-            ui.input_text(INPUTS["regcode"], "regcode (LV — reģ. nr., ārzemju — valsts kods, piem., LT; "
-                          "no tā nosaka valsti)", value=v["regcode"], width="100%"),
-            ui.input_text(INPUTS["url"], "Saite uz likmju lapu", value=v["url"], width="100%"),
             ui.layout_columns(
+                ui.tooltip(ui.input_text(INPUTS["regcode"], "regcode", value=v["regcode"],
+                                         placeholder="reģ. nr. vai valsts kods"),
+                           "LV bankām — reģistrācijas numurs, ārzemju — valsts kods, piem., LT; no tā nosaka valsti"),
                 ui.input_select(INPUTS["segments"], "Segments", choices(SEGMENTS, v["segments"]), selected=v["segments"]),
                 ui.input_select(INPUTS["produkts"], "Produkta veids", choices(PRODUCTS, v["produkts"]), selected=v["produkts"]),
-                col_widths=[6, 6]),
-            ui.input_select(INPUTS["skripts"], "Skripts", choices(bank_scripts(), v["skripts"]),
-                            selected=v["skripts"]),
+                ui.input_select(INPUTS["skripts"], "Skripts", choices(bank_scripts(), v["skripts"]),
+                                selected=v["skripts"]),
+                col_widths={"sm": [6, 6, 6, 6], "lg": [2, 3, 3, 4]}, class_="form-grid"),
+            ui.layout_columns(
+                ui.input_text(INPUTS["url"], "Saite uz likmju lapu", value=v["url"]),
+                ui.tooltip(ui.input_text(INPUTS["nosaukums"], "Nosaukums rezultātu tabulā", value=v["nosaukums"],
+                                         placeholder=variant_hint(row)),
+                           "Krājkontiem — kolonna „Nosaukums”; tukšs — skripta PAVEIDS"),
+                col_widths={"sm": [12, 12], "lg": [8, 4]}, class_="form-grid"),
             ui.input_selectize(INPUTS["lapas"], "Rezultātu tabulas (var izvēlēties vairākas; „Info” — automātiski)",
                                choices=sheet_options(v["lapas"]), selected=split_sheets(v["lapas"]),
                                multiple=True, width="100%",
                                options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
-            ui.input_text(INPUTS["nosaukums"], "Nosaukums rezultātu tabulā (krājkontiem — kolonna „Nosaukums”; "
-                          "tukšs — skripta PAVEIDS)", value=v["nosaukums"], width="100%",
-                          placeholder=variant_hint(row)),
             ui.output_ui("row_preview"),
             ui.input_text("row_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
             ui.div(ui.input_action_button("row_save", "Saglabāt produktu VM", class_="btn-primary busy-btn",
                                           **{"data-busy": "Saglabā VM…"}),
                    ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
-                   class_="d-flex gap-2 flex-wrap"),
-            ui.div(ui.input_action_button("row_run", "Skrāpēt skriptu VM", class_="btn-outline-secondary btn-sm"),
-                   ui.input_action_button("row_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning btn-sm",
-                                          title="Ja bankas lapā traucē robotu pārbaude: VM šī produkta skriptu "
-                                                "nepalaidīs, un likmes ievadīsi tu (statuss „Traucē robots”)"),
-                   ui.input_action_button("row_delete", "Dzēst produktu", class_="btn-outline-danger btn-sm"),
-                   class_="d-flex gap-2 mt-2") if row is not None else None)
+                   ui.div(ui.input_action_button("row_run", "Skrāpēt skriptu VM", class_="btn-outline-secondary"),
+                          ui.input_action_button("row_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning",
+                                                 title="Ja bankas lapā traucē robotu pārbaude: VM šī produkta skriptu "
+                                                       "nepalaidīs, un likmes ievadīsi tu (statuss „Traucē robots”)"),
+                          ui.input_action_button("row_delete", "Dzēst produktu", class_="btn-outline-danger"),
+                          class_="d-flex gap-2 flex-wrap ms-auto") if row is not None else None,
+                   class_="d-flex gap-2 flex-wrap"))
 
     @render.ui
     def row_preview():

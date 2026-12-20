@@ -286,3 +286,40 @@ body.app-ended #shiny-disconnected-overlay { display: none; }
 .flow-warn .flow-title { color: #8a6100; }
 .flow-fix { max-width: 66rem; margin-top: .6rem; padding: .5rem .8rem; border-left: 4px solid #dc3545;
   background: #f8f9fa; font-size: .85rem; }
+
+/* ===== Kompakts stils: mazāki burti, pogas, lauki un atstarpes (Bootstrap 5.3 CSS mainīgie, bez Sass) ===== */
+:root { --bs-body-font-size: .875rem; --bs-body-line-height: 1.4; }
+body { font-size: .875rem; }
+h4, .h4 { font-size: 1.15rem; }
+h5, .h5 { font-size: 1.02rem; }
+h6, .h6 { font-size: .92rem; }
+/* Visas pogas kā agrākās „btn-sm”; tabulu pogas (btn-sm) — vēl mazliet mazākas */
+.btn { --bs-btn-padding-y: .25rem; --bs-btn-padding-x: .6rem; --bs-btn-font-size: .875rem; }
+.btn-sm { --bs-btn-padding-y: .12rem; --bs-btn-padding-x: .45rem; --bs-btn-font-size: .8rem; }
+/* Lauki */
+.form-control, .form-select { padding: .25rem .5rem; font-size: .875rem; }
+.form-select { padding-right: 1.8rem; background-position: right .5rem center; }
+.selectize-input, .selectize-input input, .selectize-dropdown { font-size: .875rem; }
+.selectize-input { padding: .25rem .5rem; min-height: 0; }
+.selectize-control.multi .selectize-input.has-items { padding: .2rem .4rem .1rem; }
+.shiny-input-container:not(.shiny-input-container-inline) { margin-bottom: .5rem; }
+.form-group { margin-bottom: .5rem; }
+.control-label, .form-label, .shiny-input-container > label { margin-bottom: .15rem; font-size: .8rem; color: #495057; }
+/* Formu režģī (ui.layout_columns) lauks aizņem visu kolonnas platumu */
+.form-grid { --bslib-grid-gap: .2rem .75rem; gap: .2rem .75rem; margin-bottom: 0; }
+.form-grid .shiny-input-container { width: 100% !important; }
+/* Logi un kartītes */
+.modal-header { padding: .55rem .9rem; }
+.modal-title { font-size: 1.05rem; }
+.modal-body { padding: .6rem .9rem; }
+.modal-footer { padding: .45rem .9rem; }
+.modal-footer > * { margin: .15rem; }
+.card-header { padding: .4rem .8rem; }
+.card-body { padding: .6rem .8rem; }
+/* Izvēlne, augšējā josla, paskaidrojumi */
+.app-topbar { padding: .35rem .25rem; }
+.nav-pills .nav-link { padding: .3rem .6rem; }
+.info-note, .preview-box { padding: .35rem .6rem; font-size: .82rem; }
+.error-box, .ok-box { padding: .4rem .6rem; }
+.warn-box { padding: .3rem .6rem; }
+p { margin-bottom: .6rem; }

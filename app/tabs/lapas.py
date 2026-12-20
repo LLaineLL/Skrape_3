@@ -134,12 +134,12 @@ def tab_server(input, output, session, ctx: Ctx):
                     ui.input_action_button("save", "Saglabāt VM", class_="btn-primary busy-btn",
                                            **{"data-busy": "Saglabā…"})])
         return ui.modal(
-            ui.input_text("title", "Tabulas nosaukums (Excel lapas nosaukums, līdz 31 zīmei)", value=v["title"], width="100%"),
             ui.layout_columns(
+                ui.input_text("title", "Tabulas nosaukums (Excel lapa, līdz 31 zīmei)", value=v["title"]),
                 ui.input_select("kind", "Veids", choices={p: p for p in PRODUCTS}, selected=v["kind"]),
-                ui.input_text("terms", "Termiņu kolonnas, mēn. (noguldījumu tabulām)", value=v["terms"],
-                              placeholder="1;3;6;12", width="100%"),
-                col_widths=[4, 8]),
+                ui.input_text("terms", "Termiņu kolonnas, mēn. (noguldījumiem)", value=v["terms"],
+                              placeholder="1;3;6;12"),
+                col_widths={"sm": [12, 4, 8], "lg": [5, 2, 5]}, class_="form-grid"),
             ui.output_ui("columns_preview"),
             ui.output_ui("lock_note"),
             ui.input_text("note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
