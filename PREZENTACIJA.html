@@ -152,7 +152,7 @@
       <h3>Prasības risinājumam</h3>
       <ul>
         <li>Kopsavilkuma tabulas lietotājs veido pats: nosaukums, veids, termiņu kolonnas, banku secība; <code>Info</code> aizpildās automātiski</li>
-        <li>Rezultāts tikai tad, ja izdevās visas bankas — nekādu pusdatu</li>
+        <li>Rezultāts tikai tad, ja izdevās visas bankas — nedrīkst apstiprināt nepilnīgus datus</li>
         <li>Arī bankām ar robotu pārbaudi jānonāk tabulās</li>
         <li>Divi lietotāji, kas nepārraksta viens otra darbu</li>
       </ul>
@@ -164,7 +164,7 @@
 <!-- 3. Risinājums un plūsma -->
 <section class="slide">
   <h2>Risinājums: darba plūsma</h2>
-  <p class="lead">Serveris skrāpē pats; cilvēks iesaistās tikai tad, kad kaut kas neizdodas</p>
+  <p class="lead">Serveris skrāpē pats; kad neizdodas, cilvēks lietotnē kopā ar MI labo skriptu</p>
   <div class="flow">
     <div class="step">Cron<small>pirmdienās 06:00</small></div><div class="arrow">→</div>
     <div class="step">Skrāpēšana<small>skripts katrai bankai un produktam</small></div><div class="arrow">→</div>
@@ -172,7 +172,7 @@
   </div>
   <div class="flow">
     <div class="step r">Kļūda<small>banka mainīja lapu</small></div><div class="arrow">→</div>
-    <div class="step">„Labot ar MI”<small>MI atver lapu, labo skriptu</small></div><div class="arrow">→</div>
+    <div class="step" style="flex:1.5">Cilvēks + MI labo skriptu<small>lietotnē kopā: MI atver lapu un iesaka labojumu, cilvēks pārskata un labo</small></div><div class="arrow">→</div>
     <div class="step">„Testēt lietotnē”<small>izolētā procesā</small></div><div class="arrow">→</div>
     <div class="step">Apstiprināt<small>cilvēks</small></div><div class="arrow">→</div>
     <div class="step g">Uz VM<small>Git commit + rezerves kopija</small></div>
