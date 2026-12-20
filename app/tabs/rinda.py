@@ -286,7 +286,13 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
     @reactive.effect
     @reactive.event(input.row_reset)
     def _reset():
-        reset.set(reset() + 1)
+        if changed():
+            reset.set(reset() + 1)
+            return
+        # Nav ko atcelt: paziņojums aizstāj formas logu (Shiny rāda vienu logu), „Aizvērt” aizver abus
+        form_open.set(False)
+        ui.modal_show(ui.modal(ui.p("Formā nav izmaiņu, ko atcelt."), title="Nav izmaiņu", easy_close=True,
+                               footer=ui.modal_button("Aizvērt")))
 
     def ask_delete(idx: int) -> None:
         data = overview()
