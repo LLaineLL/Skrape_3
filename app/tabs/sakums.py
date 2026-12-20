@@ -62,11 +62,14 @@ def flow():
 RESULT_STEPS = [
     ("1. Skrāpēšana sākas", "VM pēc grafika (cron reizi nedēļā) vai ar pogu „Palaist visas bankas”", "sākta",
      "Nesākas", "VM izslēgta vai grafiks nav iestatīts — nav ne faila, ne e-pasta"),
-    ("2. Likmes katram produktam", "skrāpē produktus, kas ir kādā rezultātu tabulā: skripts nolasa bankas lapu; "
-     "„Traucē robots” — ņem manuāli ievadītās likmes", "visiem izdevās",
-     "Kaut vienam produktam kļūda", "bankas lapa mainījusies, traucē robotu pārbaude, nav nevienas likmes vai tās "
-     "neatbilst formātam; manuālās likmes nav ievadītas no jauna kopš iepriekšējās visu banku skrāpēšanas"),
-    ("3. Rezultātu tabulas", "likmes saliek tabulās to secībā, ar to termiņu kolonnām; pēdējā — „Info”",
+    ("2. Skripti nolasa likmes", "katram produktam, kas ir kādā rezultātu tabulā, skripts nolasa bankas lapu",
+     "skripti izdevās", "Kaut vienam skriptam kļūda", "bankas lapa mainījusies, traucē robotu pārbaude, nav "
+     "nevienas likmes vai tās neatbilst formātam"),
+    ("3. Manuāli ievadītās likmes", "produktiem „Traucē robots” skriptu nepalaiž — ņem likmes, ko ievadīja "
+     "lietotājs („Veikt izmaiņas” → „Skripti” → „Ievadīt likmes”)", "likmes svaigas",
+     "Likmes nav ievadītas no jauna", "tām jābūt ievadītām pēc iepriekšējās visu banku skrāpēšanas vai šīs "
+     "skrāpēšanas dienā; citādi produktam kļūda „ievadi likmes no jauna”, e-pastā — atgādinājums"),
+    ("4. Rezultātu tabulas", "likmes saliek tabulās to secībā, ar to termiņu kolonnām; pēdējā — „Info”",
      "tabulas pareizas", "Kļūda rezultātu tabulās", "rezultātu tabulu saraksts ir kļūdains vai viens skripts "
      "vienā tabulā ir divreiz"),
 ]
@@ -91,7 +94,10 @@ def result_flow():
         ui.div(ui.strong("Ja neizdevās: "), "Excel fails netiek veidots, bet veiksmīgo produktu likmes paliek vēsturē, "
                "un lietotnē pieejams pēdējais veiksmīgais fails. E-pastā un cilnē „Skriptu iedarbināšana virtuālajā "
                "mašīnā (VM)” redzams, kuram produktam kļūda → izlabo skriptu („Veikt izmaiņas” → „Skripti”, var ar MI) "
-               "vai ievadi likmes manuāli → spied „Palaist visas bankas” vēlreiz.", class_="flow-fix"))
+               "vai ievadi likmes manuāli → spied „Palaist visas bankas” vēlreiz.", ui.br(),
+               ui.strong("Manuālās likmes: "), "pirms katras visu banku skrāpēšanas (arī pirms nedēļas grafika) "
+               "produktiem „Traucē robots” likmes jāievada no jauna, citādi rezultāta fails netiks izveidots.",
+               class_="flow-fix"))
 
 
 def tab_ui():

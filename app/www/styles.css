@@ -275,7 +275,8 @@ body.app-ended #shiny-disconnected-overlay { display: none; }
 .flow-down { min-width: 0; padding: .1rem 0; flex-direction: row; gap: .4rem; }
 .flow-side { border-style: dashed; background: #fff; }
 /* Ceļš līdz rezultāta failam: soļi, kad neizdodas (sarkans), rezultāts (zaļš), brīdinājums (dzeltens) */
-.result-flow .flow-box { width: 14rem; }
+.result-flow { grid-template-columns: repeat(9, auto); }
+.result-flow .flow-box { width: 12.5rem; min-width: 0; }
 .flow-step { background: #fff; }
 .flow-ok { border-color: #198754; background: #e9f5ee; }
 .flow-ok .flow-title { color: #146c43; }
