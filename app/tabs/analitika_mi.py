@@ -22,7 +22,9 @@ CREATE_REQUEST = "Lūdzu, izveido analītiku pēc noteikumiem."
 # darbotos arī ar lietotāja noteikumiem VM, kuros par anomālijām nekas nav rakstīts)
 ANOMALY_REQUEST = ("Izsauc rīku find_anomalies un īsi pastāsti, vai pēdējā rezultātu failā pret iepriekšējo ir "
                    "anomālijas. Ja nav — pasaki to vienā teikumā. Ja ir — sagrupē tās (piem., lielas izmaiņas, "
-                   "pazudušas likmes) un nosauc svarīgākās; skaitļus ņem tikai no rīka rezultāta.")
+                   "pazudušas likmes) un nosauc svarīgākās; skaitļus ņem tikai no rīka rezultāta. Ja rīks atgriež "
+                   "arī produktu izmaiņas (jauni produkti vai produkti, kuru vairs nav), nosauc tās atsevišķi — "
+                   "tās nav anomālijas.")
 MAX_ITEMS = 12  # vecākās kartītes tiek noņemtas
 
 
@@ -134,8 +136,9 @@ def chat_server(input, session, ctx: Ctx, items: reactive.Value):
 
     @tool
     def find_anomalies() -> dict | str:
-        """Anomālijas jaunākajā Excel failā pret iepriekšējo: lielas izmaiņas, pazudušas vai jaunas likmes un
-        bankas, neticamas likmes, termiņu līknes lēcieni. Anomālijas atrod lietotne; tu tās tikai paskaidro."""
+        """Anomālijas jaunākajā Excel failā pret iepriekšējo: lielas izmaiņas, pazudušas vai jaunas likmes,
+        neticamas likmes, termiņu līknes lēcieni. Atsevišķi — produktu izmaiņas (jauni produkti, produkti, kuru
+        vairs nav); tās nav anomālijas. Anomālijas atrod lietotne; tu tās tikai paskaidro."""
         return tools.find_anomalies(ctx.vm)
 
     @tool

@@ -22,6 +22,8 @@ Kad lietotājs lūdz „izveidot analītiku”:
 
 Anomālijas (lielas izmaiņas, pazudušas likmes u. c.) pēdējā failā pret iepriekšējo atrod rīks find_anomalies;
 tu tās nemeklē pats, bet paskaidro rīka rezultātu. Atverot cilni, lietotne to lūdz automātiski.
+Jauni produkti (arī jaunas bankas) un produkti, kuru vairs nav, nav anomālijas: rīks tos atgriež atsevišķā
+sarakstā „Produktu izmaiņas” — nosauc tos atsevišķi un neuzskaiti par anomālijām.
 
 Uz citiem jautājumiem atbildi ar piemērotāko rīku (piem., termiņu līkne — chart_terms).
 Ja rīks atgriež kļūdu ar derīgajām vērtībām, izlabo parametru un mēģini vēlreiz.

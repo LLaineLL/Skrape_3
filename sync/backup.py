@@ -50,7 +50,8 @@ def _ssh_env(work: Path) -> dict:
     # Atslēgu vienmēr pārraksta pagaidu failā: secret_key_text atpazīst ceļu, PEM un base64.
     # Garu base64 nedrīkst pārbaudīt ar Path.is_file() — Linux met „File name too long”.
     key_file = work / "deploy_key"
-    key_file.write_text(secret_key_text(value), encoding="utf-8")
+    # write_bytes: Windows write_text ierakstītu CRLF, un ssh tādu atslēgu nepieņem („invalid format”)
+    key_file.write_bytes(secret_key_text(value).replace("\r\n", "\n").encode("utf-8"))
     key_file.chmod(0o600)
     env["GIT_SSH_COMMAND"] = (f'ssh -i "{key_file.as_posix()}" -o IdentitiesOnly=yes '
                               "-o BatchMode=yes -o StrictHostKeyChecking=accept-new")
