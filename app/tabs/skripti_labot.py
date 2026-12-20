@@ -1,4 +1,4 @@
-"""Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
+"""Sadaļas „Veikt izmaiņas” cilnes „Banku produkti” labošanas daļa: labošana ar roku, tests lietotnes vidē, apstiprināšana (17., 28., 29.).
 
 Labojot redzami divi redaktori blakus: pa kreisi VM versija, pa labi jaunā (rediģējama); jaunam skriptam — viens.
 Ceļš uz VM vienmēr ir divos soļos:

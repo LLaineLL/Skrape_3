@@ -106,7 +106,7 @@ def _sheet_rows(sheet: SheetDef, df: pd.DataFrame, warnings: list[str]) -> tuple
         extra = sorted(set(by_term) - set(sheet.terms))
         if extra:
             warnings.append(f"Lapa „{sheet.title}”, {bank}: termiņi {extra} mēn. nav Excel kolonnās — "
-                            f"neiekļauti. Lai iekļautu, pievieno tos tabulai lietotnes sadaļā „Veikt izmaiņas” → „Rezultātu tabulu saraksts”")
+                            f"neiekļauti. Lai iekļautu, pievieno tos tabulai lietotnes sadaļā „Veikt izmaiņas” → „Rezultātu tabulas”")
         rows.append([bank, *(by_term.get(t) for t in sheet.terms)])
     return rows, keys
 

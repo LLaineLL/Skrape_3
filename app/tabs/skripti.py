@@ -1,4 +1,4 @@
-"""Sadaļas „Veikt izmaiņas” cilne „Skripti un banku saraksts”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
+"""Sadaļas „Veikt izmaiņas” cilne „Banku produkti”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
 
 Katrā tabulas rindā pogas: „Mainīt atrašanās vietu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un
 „Apskatīt/labot skriptu”,
@@ -47,7 +47,7 @@ def tab_ui():
 
 @module.ui
 def pivot_ui():
-    """Cilne „Skriptu pārvaldība” (tā pati moduļa vārdtelpa, tāpēc tās pogas apstrādā tab_server)."""
+    """Cilne „Skripti” (tā pati moduļa vārdtelpa, tāpēc tās pogas apstrādā tab_server)."""
     return skripti_pivot.pivot_card()
 
 
@@ -56,7 +56,7 @@ def dialog_ui():
     """Skripts (vai manuālā likmju ievade) un MI čats — vienā uznirstošā logā pāri tabulai, kas atveras, kad
     lietotājs atver skriptu (rindas poga „Apskatīt/labot skriptu”, jauns skripts) vai sāk ievadīt likmes manuāli.
     Logs ir lapas daļa (nevis ui.modal), lai redaktors un čata saruna saglabājas, to aizverot un atverot; tas ir
-    ārpus cilnēm, lai to var atvērt gan no „Skriptu pārvaldība”, gan no „Skripti un banku saraksts”."""
+    ārpus cilnēm, lai to var atvērt gan no „Skripti”, gan no „Banku produkti”."""
     viewer = ui.navset_card_underline(
         ui.nav_panel(SCRIPT_TAB, ui.output_ui("script_usage"), ui.output_ui("file_info"), ui.output_ui("sent_panel"),
                      skripti_labot.edit_buttons(),
@@ -116,7 +116,7 @@ def tab_server(input, output, session, ctx: Ctx):
 
     @reactive.effect
     @reactive.event(input.reload)
-    def _reload():  # „Pārlādēt” (arī cilnē „Skriptu pārvaldība”) — visas „Veikt izmaiņas” cilnes no VM
+    def _reload():  # „Pārlādēt” (arī cilnē „Skripti”) — visas „Veikt izmaiņas” cilnes no VM
         ctx.bump()
         ui.notification_show("Dati pārlādēti no VM", type="message", duration=3)
 
@@ -168,7 +168,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def sheets_note():
         data = overview()
         if data and data["sheets_error"]:
-            return ui.p(f"Rezultātu tabulu saraksts ir kļūdains ({data['sheets_error']}) — labo to sadaļā „Veikt izmaiņas” → „Rezultātu tabulu saraksts”.",
+            return ui.p(f"Rezultātu tabulu saraksts ir kļūdains ({data['sheets_error']}) — labo to sadaļā „Veikt izmaiņas” → „Rezultātu tabulas”.",
                         class_="status-error small")
         return None
 
@@ -226,7 +226,7 @@ def tab_server(input, output, session, ctx: Ctx):
         run_action(action, *found[1][int(n)])
 
     def run_action(action: str, idx, script: str):
-        """Tabulas rindas pogas darbība (arī no „Skriptu pārvaldība”)."""
+        """Tabulas rindas pogas darbība (arī no „Skripti”)."""
         if action in ("edit", "add"):
             row_api.open(idx, script)
         elif action == "delete" and idx is not None:
@@ -334,7 +334,7 @@ def tab_server(input, output, session, ctx: Ctx):
         movable = tab not in (bank_rows.NO_EXCEL_TAB, bank_rows.INFO_TAB)  # secība ir tikai rezultātu tabulās
         # Pogas pa kreisi; rindas numurs pogā ir rindas vieta šajā tabulā (filtrs pārlūkā to nemaina).
         # Rezultātu tabulās — tikai rindas pogas (rinda nosaka, KUR likmes nonāk); skripta pogas — cilnēs „Info”,
-        # „Skripti neietekmē rezultātu tabulas” un „Skriptu pārvaldība”
+        # „Skripti neietekmē rezultātu tabulas” un „Skripti”
         actions = [buttons_for(n, idx, script, movable, script_buttons=not movable)
                    for n, (idx, script) in enumerate(refs)]
         # Virsraksti virs kolonnām: pa kreisi darbības ar skriptu, pa labi tas, ko skripts ir ieguvis

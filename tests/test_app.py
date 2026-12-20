@@ -181,7 +181,7 @@ def test_row_order_in_sheet():
 
 
 def test_pivot_view_groups_by_bank_and_sheet():
-    """„Skriptu pārvaldība”: Banka → Lapa → Paveids → Skripts; rinda katrā savā lapā; skripts bez rindas — bankai."""
+    """„Skripti”: Banka → Lapa → Paveids → Skripts; rinda katrā savā lapā; skripts bez rindas — bankai."""
     base = {"regcode": "1", "url": "https://a.lv", "segments": "Mājsaimniecība", "valsts": "LV",
             "produkts": "noguldījums", "nosaukums": "", "statuss": "izdevās", "laiks": ""}
     table = pd.DataFrame([base | {"banka": "B", "skripts": "b_noguldijums", "lapas": "Visi;Noguldījumi"},
@@ -207,7 +207,7 @@ def test_check_sheets_rejects(value, message):
 
 
 def test_sheet_edit_rename_delete_and_kind():
-    """Cilne „Veikt izmaiņas” → „Rezultātu tabulu saraksts”: pārdēvēšana un dzēšana maina rindu kolonnu "lapas"; veidu nevar mainīt, ja ir rindas."""
+    """Cilne „Veikt izmaiņas” → „Rezultātu tabulas”: pārdēvēšana un dzēšana maina rindu kolonnu "lapas"; veidu nevar mainīt, ja ir rindas."""
     banks = pd.DataFrame([{"produkts": "noguldījums", "lapas": "Noguldījumi;Visi"},
                           {"produkts": "krājkonts", "lapas": "Krājkonti"}])
     table = sheet_edit.sheets_table(SHEETS, banks)
@@ -463,7 +463,7 @@ def test_vm_code_status(vm, monkeypatch):
 
 
 def test_script_variants_from_vm_files(vm):
-    """„Skriptu pārvaldība” paveidu nolasa no skripta faila (PAVEIDS), nevis tikai no pēdējām likmēm."""
+    """„Skripti” paveidu nolasa no skripta faila (PAVEIDS), nevis tikai no pēdējām likmēm."""
     names = vm_files.bank_scripts(vm)
     variants = vm_files.script_variants(vm, names)
     assert variants and set(variants) <= set(names)

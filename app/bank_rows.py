@@ -1,4 +1,4 @@
-"""Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” tabula: banku saraksta rindas pa rezultātu tabulām (Excel faila lapām), ar likmēm un skriptiem.
+"""Sadaļas „Veikt izmaiņas” cilnes „Banku produkti” tabula: banku saraksta rindas pa rezultātu tabulām (Excel faila lapām), ar likmēm un skriptiem.
 
 Tikai datu loģika (bez Shiny), lai to var testēt. Katrai Excel lapai (config/excel_lapas.csv) — sava cilne
 ar tādām pašām kolonnām kā Excel failā (pēdējās zināmās likmes), un beigās skripts, statuss un laiks.
@@ -180,7 +180,7 @@ def _script_bank(name: str, table: pd.DataFrame) -> str:
 
 def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef],
                variants: dict[str, str] | None = None):
-    """„Skriptu pārvaldība”: Banka → Lapa (rezultātu tabula) → Paveids → Skripts, Statuss; rinda, kas ir vairākās
+    """„Skripti”: Banka → Lapa (rezultātu tabula) → Paveids → Skripts, Statuss; rinda, kas ir vairākās
     lapās, redzama katrā; rindas bez lapas un skripti bez rindām — bankas beigās.
     Paveids — kā rezultātu tabulā: rindas „nosaukums”, ja tas ir (ja atšķiras no skripta PAVEIDS — tas iekavās),
     citādi skripta pašreizējais PAVEIDS (variants) vai no pēdējām likmēm."""

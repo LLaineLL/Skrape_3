@@ -81,7 +81,7 @@ def tab_ui():
                    ui.input_action_button("run_all", "Palaist visas bankas", class_="btn-primary"),
                    class_="d-flex gap-2"),
             ui.p("Tiek palaistas tikai rindas, kas ir rezultātu tabulās (tāpat kā iknedēļas skrāpēšanas notikumā). Rindas cilnē "
-                 "„Skripti neietekmē rezultātu tabulas” var palaist ar roku sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts”.",
+                 "„Skripti neietekmē rezultātu tabulas” var palaist ar roku sadaļā „Veikt izmaiņas” → „Banku produkti”.",
                  class_="status-muted small mt-2"),
         ),
         ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary")),
@@ -279,7 +279,7 @@ def tab_server(input, output, session, ctx: Ctx):
             return None
         names = ", ".join(f"{r['banka']} ({r['skripts']}.py)" for _, r in found[1].iterrows())
         return ui.p(f"Nav parādītas {len(found[1])} rindas ar kļūdu, kas nav nevienā rezultātu tabulā: {names}. "
-                    "Tās redzamas sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts” → „Skripti neietekmē rezultātu tabulas”.",
+                    "Tās redzamas sadaļā „Veikt izmaiņas” → „Banku produkti” → „Skripti neietekmē rezultātu tabulas”.",
                     class_="status-muted small mt-2")
 
     def selected_row():

@@ -1,4 +1,4 @@
-"""Sadaļas „Veikt izmaiņas” cilne „Skriptu pārvaldība”: skripti grupēti Banka → Lapa → Paveids → Skripts, Statuss.
+"""Sadaļas „Veikt izmaiņas” cilne „Skripti”: skripti grupēti Banka → Lapa → Paveids → Skripts, Statuss.
 
 Mērķis — lai lietotājs jūt, ka labo skriptu (KĀ likmes nolasa), nevis banku saraksta rindu. Rindas pogas ir tikai
 skripta pogas („Apskatīt/labot skriptu”, „Ar MI testēt vietni”, „Ievadīt likmes”); tās apstrādā tas pats modulis
@@ -14,7 +14,7 @@ import vm_files
 from scrapers.models import STATUS_ROBOT
 from .common import call
 
-TABLE_KEY = "Skriptu pārvaldība"  # filtru atslēga pārlūkā (excel_filter.js)
+TABLE_KEY = "Skripti"  # filtru atslēga pārlūkā (excel_filter.js)
 # Rindas, kurām vajag lietotāja darbību, iekrāsotas visā platumā (statusa šūna — spilgtāka, bank_rows.STATUS_COLORS)
 ROW_COLORS = {STATUS_ROBOT: "#fffaeb", bank_rows.ERROR: "#fcecee"}
 QUICK = [(None, "Visi", "btn-outline-secondary"),
@@ -23,7 +23,7 @@ QUICK = [(None, "Visi", "btn-outline-secondary"),
 
 
 def _proxy(target: str, label: str, cls: str, title: str = ""):
-    """Poga, kas nospiež cilnes „Skripti un banku saraksts” pogu (viens apstrādātājs abām cilnēm)."""
+    """Poga, kas nospiež cilnes „Banku produkti” pogu (viens apstrādātājs abām cilnēm)."""
     js = f"document.getElementById({json.dumps(module.resolve_id(target))}).click()"
     return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls}", onclick=js, title=title or None)
 
@@ -36,7 +36,7 @@ def pivot_card():
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
     note = ui.p("Katrs skripts nosaka, KĀ no bankas lapas tiek nolasītas likmes. Rinda redzama katrā rezultātu "
                 "tabulā, kurā skripta likmes nonāk. Lai mainītu, KURU lapu skrāpēt vai kurās tabulās likmes nonāk, "
-                "izmanto cilni „Skripti un banku saraksts”.", class_="info-note")
+                "izmanto cilni „Banku produkti”.", class_="info-note")
     return ui.card(note, toolbar, ui.div(ui.output_ui("pivot_table"), class_="excel-grid"))
 
 

@@ -1,7 +1,7 @@
-"""Sadaļas „Veikt izmaiņas” cilne „Rezultātu tabulu saraksts”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
+"""Sadaļas „Veikt izmaiņas” cilne „Rezultātu tabulas”: rezultātu tabulas (Excel faila lapas) (config/excel_lapas.csv) — pievienošana, labošana,
 dzēšana un secība (30.). Lapa „Info” aizpildās automātiski un vienmēr ir pēdējā.
 
-Izkārtojums kā sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts”: tabula ar pogām katras rindas sākumā (▲, ▼, Labot, Dzēst),
+Izkārtojums kā sadaļā „Veikt izmaiņas” → „Banku produkti”: tabula ar pogām katras rindas sākumā (▲, ▼, Labot, Dzēst),
 lapas pievienošana un labošana — uznirstošā logā. Lapas pārdēvēšana vai dzēšana maina arī banku
 saraksta rindas (kolonna "lapas") — tajā pašā commit.
 """
@@ -61,7 +61,7 @@ def tab_server(input, output, session, ctx: Ctx):
 
     @reactive.effect
     @reactive.event(input.reload)
-    def _reload():  # „Pārlādēt” — arī cilnes „Skriptu pārvaldība” un „Skripti un banku saraksts”
+    def _reload():  # „Pārlādēt” — arī cilnes „Skripti” un „Banku produkti”
         ctx.bump()
         ui.notification_show("Dati pārlādēti no VM", type="message", duration=3)
 
@@ -86,7 +86,7 @@ def tab_server(input, output, session, ctx: Ctx):
         df = sheet_edit.sheets_table(d["sheets"], d["banks"])
         info = len(df) - 1
         last = len(d["sheets"]) - 1
-        # Pogas pa kreisi, kā sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts”
+        # Pogas pa kreisi, kā sadaļā „Veikt izmaiņas” → „Banku produkti”
         df.insert(0, "Darbības", [action_buttons(n, last) if n < info else "" for n in range(len(df))])
         styles = [{"cols": [1, 5], "style": {"text-align": "right"}},  # Nr. un Rindas
                   {"rows": [info], "style": {"color": "#777", "font-style": "italic"}}]

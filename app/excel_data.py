@@ -99,7 +99,7 @@ def sheet_columns(data: pd.DataFrame, name: str, sheet: str) -> list[str]:
 
 def wide(data: pd.DataFrame, name: str, sheet: str) -> pd.DataFrame:
     """Lapa kā Excel failā: KREDITIESTADE, (Nosaukums), likmju kolonnas; rindas tādā secībā kā failā
-    (to nosaka lietotājs ar ▲/▼ sadaļā „Veikt izmaiņas” → „Skripti un banku saraksts”)."""
+    (to nosaka lietotājs ar ▲/▼ sadaļā „Veikt izmaiņas” → „Banku produkti”)."""
     part = data[(data["fails"] == name) & (data["lapa"] == sheet) & (data["banka"] != "")]
     columns = sheet_columns(data, name, sheet)
     savings = not part.empty and part["veids"].iloc[0] == PRODUCT_SAVINGS
