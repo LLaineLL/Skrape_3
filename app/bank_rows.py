@@ -6,6 +6,7 @@ Rinda, kas ir vairākās lapās, redzama visās. Pēdējā cilne „Skripti neie
 nevienā rezultātu tabulā, un skripti bez rindām (piem., <banka>_common.py).
 """
 import re
+import unicodedata
 
 import pandas as pd
 
@@ -252,6 +253,27 @@ def check_sheets(value: str, product: str, sheets: list[SheetDef]) -> str:
         if product in PRODUCTS and known[title].kind != product:
             raise ValueError(f"lapa „{title}” ir {known[title].kind} lapa, bet rindas produkts ir {product}")
     return join_sheets(chosen, sheets, value)
+
+
+# Vārdi rezultātu tabulas nosaukumā (bez garumzīmēm, mazie burti), pēc kuriem nojaušams tabulas segments
+SEGMENT_WORDS = {"uznem": "Uzņēmums", "majsaimn": "Mājsaimniecība"}
+
+
+def sheet_segment(title: str) -> str | None:
+    """Segments pēc rezultātu tabulas nosaukuma (piem., „Latvijas uznem” → Uzņēmums); None — nevar noteikt."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", title.lower()) if not unicodedata.combining(c))
+    found = {seg for word, seg in SEGMENT_WORDS.items() if word in plain}
+    return found.pop() if len(found) == 1 else None
+
+
+def segment_warning(segment: str, titles) -> str:
+    """Brīdinājums, ja rindas segments neatbilst izvēlētās rezultātu tabulas nosaukumam (saglabāt drīkst)."""
+    other = [(t, s) for t in titles if (s := sheet_segment(t)) and s != segment]
+    if not segment or not other:
+        return ""
+    names = ", ".join(f"„{t}” ({s})" for t, s in other)
+    return (f"Rindas segments ir „{segment}”, bet rezultātu tabula {names} pēc nosaukuma ir paredzēta citam "
+            "segmentam — pārbaudi segmentu vai rezultātu tabulu.")
 
 
 def check_cell(column: str, value: str, scripts: list[str]) -> str:

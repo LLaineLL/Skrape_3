@@ -202,6 +202,9 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             bank_rows.check_sheets(values["lapas"], values["produkts"], sheets)
         except ValueError as e:
             parts.append(ui.div(f"Nevar saglabāt: {e}.", class_="status-error"))
+        warning = bank_rows.segment_warning(values["segments"], titles)
+        if warning:
+            parts.append(ui.div("⚠ ", warning, class_="warn-box"))
         if changed():
             parts.append(ui.p("Ir nesaglabātas izmaiņas — tās vēl nav VM.", class_="status-error"))
         other = vm_locks.other_holder(data["locks"], vm_locks.BANKS_OBJECT, ctx.user()) if data else ""

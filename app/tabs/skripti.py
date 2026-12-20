@@ -388,6 +388,23 @@ def tab_server(input, output, session, ctx: Ctx):
     api = skripti_labot.edit_server(input, session, ctx, current, editing, editor_id)
 
     @reactive.effect
+    @reactive.event(input.back_to_form)
+    def _back_from_script():  # jauns skripts → logs „Pievienot skriptu” ar ievadītajiem datiem
+        ed = editing()
+        if ed and ed.get("form"):
+            api.stop()
+            current.set(None)
+            api.reopen_form(ed["form"])
+
+    @reactive.effect
+    @reactive.event(input.man_back)
+    def _back_from_manual():  # jaunas bankas manuālā ievade → logs „Pievienot skriptu”
+        st = manual_api.state()
+        if st and st.get("form"):
+            manual_api.state.set(None)
+            api.reopen_form(st["form"])
+
+    @reactive.effect
     @reactive.event(input.to_manual)
     def _ask_to_manual():  # skripta labošanas logā — pāreja uz manuālu likmju ievadi
         ui.modal_show(ui.modal(

@@ -43,6 +43,7 @@ class EditApi:
     text: Callable[[], str]
     test: Callable[[], Awaitable[tuple]]
     stop: Callable[[], None]                 # beidz labošanu bez saglabāšanas (noņem bloķēšanas atzīmes)
+    reopen_form: Callable[[dict], None]      # atver logu „Pievienot skriptu” ar iepriekš ievadītajām vērtībām
 
 
 def edit_buttons():
@@ -58,8 +59,11 @@ RUN_HINT = ("Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzam
             "(visām rindām, kas izmanto šo skriptu; Excel fails netiek veidots).")
 
 
-def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manual: bool = False):
-    """Logs „Pievienot skriptu”; manual — „Pievienot likmes manuāli” (tie paši lauki, citas pogas)."""
+def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manual: bool = False,
+                     values: dict | None = None):
+    """Logs „Pievienot skriptu”; manual — „Pievienot likmes manuāli” (tie paši lauki, citas pogas);
+    values — iepriekš ievadītās vērtības (poga „Atpakaļ uz formu”)."""
+    v = values or {}
     if manual:
         notes = [ui.p("Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”). „Ievadīt manuāli” — likmes "
                       "ieraksti pats; „Ievadīt ar MI” — iedod MI asistentam likmju tabulas ekrānšāviņu, un tas "
@@ -85,16 +89,24 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
                   ui.input_action_button("man_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning")]
         title = "Pievienot skriptu"
     return ui.modal(
-        ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
-        ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS)),
-                          ui.input_select("new_segment", "Segments", choices=list(SEGMENTS)), col_widths=[6, 6]),
+        ui.p("Iepriekš ievadītie dati — izlabo un turpini. Iepriekš rakstītais skripts vai ievadītās likmes "
+             "netika saglabātas.", class_="info-note") if values else None,
+        ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor",
+                      value=v.get("bank", ""), width="100%"),
+        ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS),
+                                          selected=v.get("product") or None),
+                          ui.input_select("new_segment", "Segments", choices=list(SEGMENTS),
+                                          selected=v.get("segment") or None), col_widths=[6, 6]),
         ui.input_text("new_regcode", "regcode (LV bankām reģ. nr., ārzemju — valsts kods, piem., LT; "
-                      "no tā nosaka valsti)", width="100%"),
-        ui.input_text("new_url", "Saite uz likmju lapu", width="100%"),
-        ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", width="100%"),
+                      "no tā nosaka valsti)", value=v.get("regcode", ""), width="100%"),
+        ui.input_text("new_url", "Saite uz likmju lapu", value=v.get("url", ""), width="100%"),
+        ui.input_text("new_paveids", "Paveids (PAVEIDS), piem., Termiņnoguldījums", value=v.get("paveids", ""),
+                      width="100%"),
         ui.input_selectize("new_sheets", "Rezultātu tabulas (var izvēlēties vairākas; „Info” — automātiski)",
-                           choices=sheet_choices, multiple=True, width="100%",
+                           choices=sheet_choices, selected=[t for t in v.get("sheets", []) if t in sheet_choices],
+                           multiple=True, width="100%",
                            options={"placeholder": "nevienā lapā — tikai vēsturē", "plugins": ["remove_button"]}),
+        ui.output_ui("new_form_warning"),  # segments neatbilst rezultātu tabulai
         ui.p(f"Rezultātu tabulu sarakstu neizdevās nolasīt: {sheets_error}", class_="status-error") if sheets_error else None,
         *notes,
         title=title,
@@ -202,6 +214,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         objs = [f"scrapers/{name}.py", BANKS]  # jaunā rinda nonāks banku sarakstā
         lock_all(objs)
         start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs, "origin": origin,
+               "form": script_edit.form_values(bank, row, paveids),
                "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.new_script_text(paveids),
                "paveids": paveids.strip()})
         return name
@@ -262,19 +275,30 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         except (ValueError, VMError, OSError) as e:
             ui.notification_show(str(e), type="warning")
 
+    def show_form(values: dict | None = None) -> None:
+        sheets, error = [], ""
+        try:
+            sheets = vm_files.read_sheets(ctx.vm)[0]
+        except (ValueError, VMError, OSError) as e:
+            error = str(e)
+        modal_sheets.set(sheets)
+        ui.modal_show(new_script_modal(bank_rows.sheet_choices(sheets), error, values=values))
+
     @reactive.effect
     @reactive.event(input.new_script)
     def _ask_new():
         if editing():
             ui.notification_show("Vispirms pabeidz vai atcel pašreizējo labošanu", type="warning")
         elif ctx.vm:
-            sheets, error = [], ""
-            try:
-                sheets = vm_files.read_sheets(ctx.vm)[0]
-            except (ValueError, VMError, OSError) as e:
-                error = str(e)
-            modal_sheets.set(sheets)
-            ui.modal_show(new_script_modal(bank_rows.sheet_choices(sheets), error))
+            show_form()
+
+    @render.ui
+    def new_form_warning():
+        try:
+            warning = bank_rows.segment_warning(input.new_segment(), input.new_sheets() or ())
+        except SilentException:
+            return None
+        return ui.div("⚠ ", warning, class_="warn-box") if warning else None
 
     def create_from_form(for_ai: bool) -> str | None:
         """Izveido skriptu no loga „Jauns skripts”. for_ai — atgriež ziņu MI čatam."""
@@ -324,6 +348,9 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.output_ui("mi_test_out"),
             ui.div(ui.input_task_button("run_test", "Testēt lietotnē", label_busy="Testē lietotnē…"),
                    ui.input_action_button("cancel_edit", "Atcelt izmaiņas", class_="btn-outline-secondary"),
+                   ui.input_action_button("back_to_form", "Atpakaļ uz formu", class_="btn-outline-secondary",
+                                          title="Labot bankas, segmenta, saites u.c. datus logā „Pievienot skriptu”; "
+                                                "skripts netiks saglabāts") if ed.get("form") else None,
                    # Bieži tieši šeit kļūst skaidrs, ka bankas lapu skrāpēt nevar (robotu pārbaude)
                    ui.input_action_button("to_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning ms-auto",
                                           title="Ja bankas lapā traucē robotu pārbaude un skriptu nevar uzrakstīt"),
@@ -611,4 +638,4 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             # Logs varēja būt aizvērts — tad rezultātu atver no jauna
             ui.modal_show(run_modal(name))
 
-    return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now, stop_editing)
+    return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now, stop_editing, show_form)

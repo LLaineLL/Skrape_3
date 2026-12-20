@@ -18,6 +18,8 @@
 .mg-cell:focus { outline: 2px solid #217346; outline-offset: -2px; }
 .status-muted { color: #6c757d; }
 
+/* Brīdinājums (saglabāt drīkst), piem., segments neatbilst rezultātu tabulai */
+.warn-box { background: #fff3cd; border-left: 4px solid #e0a800; color: #664d03; padding: .4rem .7rem; border-radius: 3px; margin: .4rem 0; }
 .error-box {
   background: #fdecea; border-left: 4px solid #b42318; padding: .6rem .8rem;
   white-space: pre-wrap; font-family: var(--bs-font-monospace); font-size: .85rem;

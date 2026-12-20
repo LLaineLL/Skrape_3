@@ -477,3 +477,20 @@ def test_new_script_text_has_paveids():
     text = script_edit.new_script_text(' Krājkase "EUR" ')
     assert text.endswith('PAVEIDS = "Krājkase \\"EUR\\""\n')
     assert script_edit.script_name("a", "krājkonts") and compile(text, "x", "exec")
+
+
+def test_segment_warning_by_sheet_name():
+    assert bank_rows.sheet_segment("Latvijas uznem") == "Uzņēmums"
+    assert bank_rows.sheet_segment("Krājkonti Mājsaimn. ārpus LV") == "Mājsaimniecība"
+    assert bank_rows.sheet_segment("Baltija") is None
+    assert "Latvijas uznem" in bank_rows.segment_warning("Mājsaimniecība", ["Latvijas uznem", "Baltija"])
+    assert bank_rows.segment_warning("Uzņēmums", ["Latvijas uznem", "Baltija"]) == ""
+
+
+def test_form_values_for_back_button():
+    import script_edit
+    row = {"regcode": "1", "url": "https://a.lv", "segments": "Uzņēmums", "produkts": "noguldījums",
+           "lapas": "Latvijas uznem:2;Visi"}
+    assert script_edit.form_values(" bigbank ", row, "Termiņnoguldījums ") == {
+        "bank": "bigbank", "product": "noguldījums", "segment": "Uzņēmums", "regcode": "1",
+        "url": "https://a.lv", "paveids": "Termiņnoguldījums", "sheets": ["Latvijas uznem", "Visi"]}

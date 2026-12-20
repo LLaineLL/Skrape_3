@@ -116,7 +116,8 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             return False
         st = {"row": row, "new_row": True, "terms": manual_rates.terms_for(row, data["sheets"]),
               "label": f"{input.new_bank().strip()} ({product}, {row['segments']})",
-              "values": (input.new_paveids().strip(), {}, None)}
+              "values": (input.new_paveids().strip(), {}, None),
+              "form": script_edit.form_values(input.new_bank(), row, input.new_paveids())}
         if not open_state(st):
             return False
         ui.modal_remove()
@@ -138,7 +139,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         row = {c: "" if pd.isna(picked.get(c)) else str(picked.get(c, "")) for c in BANKS_COLUMNS}
         return open_state({"row": row, "new_row": True, "terms": manual_rates.terms_for(row, data["sheets"]),
                            "label": f"{ed['name']} ({row['produkts']}, {row['segments']})",
-                           "values": (row["nosaukums"] or ed.get("paveids", ""), {}, None)})
+                           "values": (row["nosaukums"] or ed.get("paveids", ""), {}, None), "form": ed.get("form")})
 
     @reactive.effect
     @reactive.event(input.man_manual)
@@ -262,6 +263,10 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             ui.div(ui.input_action_button("man_send", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
                                           **{"data-busy": "Nosūta uz VM…"}),
                    ui.input_action_button("man_cancel", "Atcelt", class_="btn-outline-secondary"),
+                   # jaunai rindai — atpakaļ uz logu „Pievienot skriptu” ar ievadītajiem datiem (piem., cits segments)
+                   ui.input_action_button("man_back", "Atpakaļ uz formu", class_="btn-outline-secondary ms-auto",
+                                          title="Labot bankas, segmenta, saites u.c. datus; ievadītās likmes netiks saglabātas")
+                   if st.get("form") else None,
                    class_="d-flex gap-2"))
 
     @render.ui
@@ -269,6 +274,11 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         st = state()
         if st is None:
             return None
+        warning = bank_rows.segment_warning(st["row"]["segments"], split_sheets(st["row"]["lapas"]))
+        warn = ui.div("⚠ ", warning, class_="warn-box my-2") if warning else None
+        return ui.div(warn, rates_preview(st))
+
+    def rates_preview(st: dict):
         try:
             values = read_form(st)
             if not values[1]:  # vēl nekas nav ievadīts — padoms, nevis kļūda

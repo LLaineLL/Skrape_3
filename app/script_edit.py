@@ -15,6 +15,13 @@ TEMPLATE = ROOT / "scrapers" / "_veidne.py"  # skripta uzbūves paraugs MI asist
 NEW_SCRIPT_TEXT = "# Lūdzu ieraksti Python skriptu šeit!\n"  # jauna skripta sākuma saturs redaktorā
 
 
+def form_values(bank: str, row: dict, paveids: str) -> dict:
+    """Loga „Pievienot skriptu” lauku vērtības — lai pogu „Atpakaļ uz formu” atvērtu logu ar tām."""
+    sheets = [t.partition(":")[0].strip() for t in str(row.get("lapas", "")).split(";") if t.strip()]
+    return {"bank": bank.strip(), "product": row.get("produkts", ""), "segment": row.get("segments", ""),
+            "regcode": row.get("regcode", ""), "url": row.get("url", ""), "paveids": paveids.strip(), "sheets": sheets}
+
+
 def new_script_text(paveids: str = "") -> str:
     """Jauna skripta sākuma saturs: komentārs un (ja ievadīts logā „Pievienot skriptu”) PAVEIDS."""
     if not paveids.strip():
