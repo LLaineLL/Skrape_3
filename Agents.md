@@ -112,7 +112,7 @@ Programmu lieto divi cilvēki, tāpēc viens skripts nedrīkst tikt labots vienl
 - Pirms nosūtīšanas uz VM lietotne pārbauda, vai VM esošais fails nav mainījies kopš tā nolasīšanas (salīdzina kontrolsummu). Ja ir mainījies, nosūtīšana tiek atteikta, un lietotājs redz abas versijas.
 
 ## Darba plūsma
-1. VM pēc grafika skrāpē visas bankas no `config/banks.csv`, kuru likmes nonāk Excel lapās (rindas bez lapas izlaiž; tās palaiž tikai ar roku). Tāpat darbojas poga „Palaist visas bankas” (cilnē „Skriptu iedarbināšana virtuālajā mašīnā (VM)”): skrāpēšanas gaita (grābekļa animācija un žurnāla pēdējās rindas) atveras atsevišķā logā; to var aizvērt (skrāpēšana turpinās, poga „Rādīt skrāpēšanas gaitu” to atver atkal), un beigās tajā vietā atveras rezultāts (vai izveidots Excel fails).
+1. VM pēc grafika skrāpē visas bankas no `config/banks.csv`, kuru likmes nonāk Excel lapās (rindas bez lapas izlaiž; tās palaiž tikai ar roku). Tāpat darbojas poga „Palaist visas bankas” (cilnē „Skriptu iedarbināšana virtuālajā mašīnā (VM)”): skrāpēšanas gaita (grābekļa animācija un žurnāla pēdējās rindas) atveras atsevišķā logā; to var aizvērt (skrāpēšana turpinās, poga „Rādīt skrāpēšanas gaitu” to atver atkal), un beigās tajā vietā atveras rezultāts (vai izveidots Excel fails). Tāpat darbojas tabulas rindas poga „Palaist VM” šajā cilnē: gaita atsevišķā logā, beigās — katras palaistās rindas statuss un kļūdas teksts.
 2. VM saglabā rezultātus vēsturē un katras bankas statusu (izdevās / kļūda + kļūdas teksts). Ja izdevies visām rindām, kuru likmes nonāk Excel lapās, izveido Excel failu.
 3. VM nosūta lietotājam e-pastu: kuras bankas izdevās, kuras neizdevās.
 4. Shiny lietotne nolasa rezultātus, vēsturi un kļūdas no VM.
