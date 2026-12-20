@@ -47,11 +47,11 @@ def _ssh_env(work: Path) -> dict:
     value = os.getenv("BACKUP_SSH_KEY", "").strip()
     if not value:
         return env  # piem., lokāls ceļš testos
-    key_file = Path(value).expanduser()
-    if "BEGIN" in value or not key_file.is_file():
-        key_file = work / "deploy_key"
-        key_file.write_text(secret_key_text(value), encoding="utf-8")
-        key_file.chmod(0o600)
+    # Atslēgu vienmēr pārraksta pagaidu failā: secret_key_text atpazīst ceļu, PEM un base64.
+    # Garu base64 nedrīkst pārbaudīt ar Path.is_file() — Linux met „File name too long”.
+    key_file = work / "deploy_key"
+    key_file.write_text(secret_key_text(value), encoding="utf-8")
+    key_file.chmod(0o600)
     env["GIT_SSH_COMMAND"] = (f'ssh -i "{key_file.as_posix()}" -o IdentitiesOnly=yes '
                               "-o BatchMode=yes -o StrictHostKeyChecking=accept-new")
     return env

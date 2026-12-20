@@ -44,7 +44,11 @@ def secret_key_text(value: str) -> str:
     value = (value or "").strip()
     if not value:
         raise VMError("SSH atslēga nav iestatīta")
-    if "BEGIN" not in value and len(value) < 260 and Path(value).expanduser().is_file():
+    try:  # Linux garam nosaukumam met OSError („File name too long”) — tad tas nav ceļš
+        is_file = "BEGIN" not in value and len(value) < 260 and Path(value).expanduser().is_file()
+    except OSError:
+        is_file = False
+    if is_file:
         return Path(value).expanduser().read_text(encoding="utf-8")
     if "BEGIN" in value:
         return value.replace("\\n", "\n") + "\n"

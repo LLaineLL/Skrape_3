@@ -2,6 +2,8 @@
 /* Shiny pārzīmējamās daļas uz ielādes laiku padara bālas (30 %) — lietotājai tas traucē; ilgām darbībām ir
    smilšu pulkstenis (editor.js) */
 :root { --shiny-fade-opacity: 1; }
+/* Gari nosaukumi bez atstarpēm (piem., skriptu faili) logā tiek pārnesti, nevis iziet ārpus loga */
+.modal-title, .modal-body p, .modal-body li { overflow-wrap: anywhere; }
 .status-ok { color: #1e7b34; font-weight: 600; }
 .status-error { color: #b42318; font-weight: 600; }
 .status-robot { color: #8a6100; font-weight: 600; }
