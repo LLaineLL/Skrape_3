@@ -73,12 +73,16 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
                   ui.input_action_button("man_site", "Ar MI testēt vietni", class_="btn-outline-primary")]
         title = "Pievienot likmes manuāli"
     else:
-        notes = [ui.p("„Izveidot” — tukšs skripts, ko raksti pats. „Izveidot ar MI” — tukšs skripts, un šī informācija "
-                      "tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar jauno "
-                      "banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas.", class_="status-muted")]
+        notes = [ui.p("„Izveidot” — skripts (ar ievadīto PAVEIDS), ko raksti pats. „Izveidot ar MI” — tas pats skripts, un šī "
+                      "informācija tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar "
+                      "jauno banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas. „Ievadīt likmes "
+                      "manuāli” — ja bankas lapā traucē robotu pārbaude: skripta vietā likmes ievadi pats (vai iedod MI "
+                      "ekrānšāviņu); rinda tabulā būs ar statusu „Traucē robots”.", class_="status-muted")]
         footer = [ui.modal_button("Atcelt"),
                   ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
-                  ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary")]
+                  ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary"),
+                  # bankām, kuru lapā traucē robotu pārbaude — skripta vietā likmes ievada pats vai MI no ekrānšāviņa
+                  ui.input_action_button("man_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning")]
         title = "Pievienot skriptu"
     return ui.modal(
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor", width="100%"),
@@ -184,7 +188,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         if origin == "mi" and start_text is not None:
             mi_wrote.set(True)
 
-    def open_new(bank: str, product: str, row: dict, origin: str = "new") -> str:
+    def open_new(bank: str, product: str, row: dict, origin: str = "new", paveids: str = "") -> str:
         busy_error()
         name = script_edit.script_name(bank, product)
         if name in vm_files.bank_scripts(ctx.vm):
@@ -198,7 +202,8 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         objs = [f"scrapers/{name}.py", BANKS]  # jaunā rinda nonāks banku sarakstā
         lock_all(objs)
         start({"rel": f"scrapers/{name}.py", "name": name, "base": None, "original": "", "locks": objs, "origin": origin,
-               "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.NEW_SCRIPT_TEXT})
+               "banks_df": df, "banks": banks, "new_row": True, "start": script_edit.new_script_text(paveids),
+               "paveids": paveids.strip()})
         return name
 
     async def set_text(text: str) -> None:
@@ -282,7 +287,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             return None
         try:
             row["lapas"] = bank_rows.check_sheets(";".join(input.new_sheets() or ()), product, modal_sheets())
-            name = open_new(input.new_bank(), product, row, origin="new_mi" if for_ai else "new")
+            name = open_new(input.new_bank(), product, row, origin="new_mi" if for_ai else "new", paveids=paveids)
         except (ValueError, VMError, OSError) as e:
             ui.notification_show(str(e), type="error", duration=12)
             return None

@@ -1,5 +1,6 @@
 """Skripta labošanas palīgfunkcijas: jauns skripts, testa rindas (28., 29. funkcija)."""
 import io
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -12,6 +13,13 @@ from scrapers.models import PRODUCT_DEPOSIT, PRODUCT_SAVINGS
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "scrapers" / "_veidne.py"  # skripta uzbūves paraugs MI asistentam
 NEW_SCRIPT_TEXT = "# Lūdzu ieraksti Python skriptu šeit!\n"  # jauna skripta sākuma saturs redaktorā
+
+
+def new_script_text(paveids: str = "") -> str:
+    """Jauna skripta sākuma saturs: komentārs un (ja ievadīts logā „Pievienot skriptu”) PAVEIDS."""
+    if not paveids.strip():
+        return NEW_SCRIPT_TEXT
+    return f"{NEW_SCRIPT_TEXT}PAVEIDS = {json.dumps(paveids.strip(), ensure_ascii=False)}\n"
 SUFFIX = {PRODUCT_DEPOSIT: "noguldijums", PRODUCT_SAVINGS: "krajkonts"}  # faila nosaukumā bez garumzīmēm
 
 

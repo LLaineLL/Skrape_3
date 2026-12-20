@@ -31,7 +31,7 @@ from .skripti_labot import BANKS
 class ManualApi:
     state: reactive.Value                   # None vai {row, new_row, label, terms, values}
     open_row: Callable[[int], bool]         # esoša saraksta rinda (indekss tabulā)
-    from_form: Callable[[], bool]           # logs „Pievienot likmes manuāli” → jauna banka
+    from_form: Callable[[], bool]           # logs „Pievienot skriptu” → „Ievadīt likmes manuāli” (jauna banka)
     fill: Callable[[str, dict, float | None], str]  # MI aizpilda laukus; atgriež pārbaudes kļūdu vai ""
     from_script: Callable[[dict, str | None], bool]  # no skripta labošanas (rinda no labošanas stāvokļa)
 
@@ -63,7 +63,6 @@ def rates_table(columns: list[tuple]):
 
 def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) -> ManualApi:
     state = reactive.Value(None)
-    form_sheets = reactive.Value([])  # rezultātu tabulas logā „Pievienot likmes manuāli”
     recording = reactive.Value("")    # rinda, kuras likmes VM pašlaik ieraksta vēsturē
     started = [0.0]
 
@@ -91,7 +90,8 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                            "values": values})
 
     def from_form() -> bool:
-        """Logs → jaunas bankas rinda (uz VM vēl nenosūta). Kļūda — paziņojums un False."""
+        """Logs „Pievienot skriptu” → jaunas bankas rinda ar manuālām likmēm (uz VM vēl nenosūta).
+        Kļūda — paziņojums un False."""
         data = overview()
         if data is None:
             return False
@@ -106,7 +106,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             row = {"regcode": regcode, "url": url, "segments": input.new_segment(),
                    "valsts": bank_rows.country_from_regcode(regcode), "produkts": product,
                    "skripts": script_edit.script_name(input.new_bank(), product),
-                   "lapas": bank_rows.check_sheets(";".join(input.new_sheets() or ()), product, form_sheets()),
+                   "lapas": bank_rows.check_sheets(";".join(input.new_sheets() or ()), product, data["sheets"]),
                    "nosaukums": ""}
             key = manual_rates.row_key(row)
             if any(manual_rates.row_key(r) == key for _, r in data["table"].iterrows()):
@@ -114,7 +114,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         except ValueError as e:
             ui.notification_show(f"Nevar turpināt: {e}", type="error", duration=12)
             return False
-        st = {"row": row, "new_row": True, "terms": manual_rates.terms_for(row, form_sheets()),
+        st = {"row": row, "new_row": True, "terms": manual_rates.terms_for(row, data["sheets"]),
               "label": f"{input.new_bank().strip()} ({product}, {row['segments']})",
               "values": (input.new_paveids().strip(), {}, None)}
         if not open_state(st):
@@ -138,7 +138,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         row = {c: "" if pd.isna(picked.get(c)) else str(picked.get(c, "")) for c in BANKS_COLUMNS}
         return open_state({"row": row, "new_row": True, "terms": manual_rates.terms_for(row, data["sheets"]),
                            "label": f"{ed['name']} ({row['produkts']}, {row['segments']})",
-                           "values": (row["nosaukums"], {}, None)})
+                           "values": (row["nosaukums"] or ed.get("paveids", ""), {}, None)})
 
     @reactive.effect
     @reactive.event(input.man_manual)
@@ -270,7 +270,11 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         if st is None:
             return None
         try:
-            found = manual_rates.build_rates(st["row"], *read_form(st))
+            values = read_form(st)
+            if not values[1]:  # vēl nekas nav ievadīts — padoms, nevis kļūda
+                return ui.p("Ieraksti likmes tabulā (var iekopēt no Excel ar Ctrl+V) vai iedod MI asistentam likmju "
+                            "tabulas ekrānšāviņu — apskate parādīsies šeit.", class_="status-muted preview-box my-2")
+            found = manual_rates.build_rates(st["row"], *values)
         except SilentException:
             return None
         except ValueError as e:

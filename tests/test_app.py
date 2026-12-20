@@ -469,3 +469,11 @@ def test_script_variants_from_vm_files(vm):
     assert variants and set(variants) <= set(names)
     assert vm_files.script_constant('PAVEIDS = "Krājkase"\n', "PAVEIDS") == "Krājkase"
     assert vm_files.script_constant("def (", "PAVEIDS") is None
+
+
+def test_new_script_text_has_paveids():
+    import script_edit
+    assert script_edit.new_script_text("") == script_edit.NEW_SCRIPT_TEXT
+    text = script_edit.new_script_text(' Krājkase "EUR" ')
+    assert text.endswith('PAVEIDS = "Krājkase \\"EUR\\""\n')
+    assert script_edit.script_name("a", "krājkonts") and compile(text, "x", "exec")
