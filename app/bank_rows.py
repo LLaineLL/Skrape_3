@@ -16,7 +16,7 @@ from scrapers.base import BANKS_COLUMNS, MAX_PRODUCT_NAME
 from scrapers.models import PRODUCT_SAVINGS, PRODUCTS, SEGMENTS, STATUS_ROBOT
 
 NOT_INCLUDED = "netiek iekļauta rezultātu tabulās"
-NO_ROW = "bez rindas"
+NO_ROW = "bez produkta"
 NO_EXCEL_TAB = "Skripti neietekmē rezultātu tabulas"
 INFO_TAB = INFO_TITLE  # tāpat kā Excel failā — aiz rezultātu tabulām
 HELPER = "palīgfails"
@@ -27,7 +27,7 @@ STATUS_COLORS = {"izdevās": "#d4edda", ERROR: "#f8d7da",   # statusa šūna: za
 TAIL = ["Skripts", "Statuss", "Laiks"]  # pa kreisi no Excel kolonnām — kas rindu aizpilda un kā tam veicās
 RATE_KEY = ["regcode", "segments", "produkts", "saite"]  # likmes ↔ saraksta rinda
 FIELD_LABELS = {"regcode": "regcode", "url": "saite", "segments": "segments", "valsts": "valsts (no regcode)",
-                "produkts": "produkts", "skripts": "skripts", "lapas": "rezultātu tabulas",
+                "produkts": "produkta veids", "skripts": "skripts", "lapas": "rezultātu tabulas",
                 "nosaukums": "nosaukums rezultātu tabulā"}
 
 
@@ -104,7 +104,7 @@ def move_in_sheet(table: pd.DataFrame, sheets: list[SheetDef], title: str, idx, 
     sheet = next((s for s in sheets if s.title == title), None)
     order = [i for i, _ in ordered_part(sheet, table, sheets)] if sheet else []
     if idx not in order or not 0 <= order.index(idx) + step < len(order):
-        raise ValueError("rindu tālāk pārvietot nevar")
+        raise ValueError("produktu tālāk pārvietot nevar")
     n = order.index(idx)
     order[n], order[n + step] = order[n + step], order[n]
     out = table.copy()
@@ -157,12 +157,12 @@ def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef
     """Cilne „Skripti neietekmē rezultātu tabulas”: rindas, kas nav nevienā lapā (visu banku skrāpēšanas notikumā VM tās izlaiž;
     palaiž tikai ar roku), un skripti bez rindām (VM tos nepalaiž)."""
     part = _not_included(table, sheets)
-    rows = [(_tail(r) | {"Banka": r["banka"] or r["regcode"], "Produkts": r["produkts"],
+    rows = [(_tail(r) | {"Banka": r["banka"] or r["regcode"], "Produkta veids": r["produkts"],
                          "Segments": r["segments"], "Valsts": r["valsts"]}, (i, r["skripts"])) for i, r in part]
     used = set(table["skripts"])
     rows += [({"Skripts": f"{n}.py", "Statuss": HELPER if n.endswith("_common") else NO_ROW}, (None, n))
              for n in scripts if n not in used]
-    df = pd.DataFrame([x[0] for x in rows], columns=[*TAIL, "Banka", "Produkts", "Segments", "Valsts"])
+    df = pd.DataFrame([x[0] for x in rows], columns=[*TAIL, "Banka", "Produkta veids", "Segments", "Valsts"])
     df = df.astype(object).fillna("")  # skriptiem bez rindas — tukšas šūnas
     return df, [x[1] for x in rows]
 
@@ -231,7 +231,7 @@ def error_tabs(table: pd.DataFrame, sheets: list[SheetDef], status: str = ERROR)
 
 def number_columns(df: pd.DataFrame) -> list[int]:
     """Kolonnas ar likmēm — Excel tās līdzina pa labi."""
-    text = {BANK_HEADER, "Banka", "Nosaukums", "Valsts", "Produkts", "Segments", "VEIDS", "SAIKNE", *TAIL}
+    text = {BANK_HEADER, "Banka", "Nosaukums", "Valsts", "Produkta veids", "Segments", "VEIDS", "SAIKNE", *TAIL}
     return [n for n, c in enumerate(df.columns) if c not in text]
 
 
@@ -251,7 +251,7 @@ def check_sheets(value: str, product: str, sheets: list[SheetDef]) -> str:
         if title not in known:
             raise ValueError(f"lapas „{title}” nav rezultātu tabulu sarakstā")
         if product in PRODUCTS and known[title].kind != product:
-            raise ValueError(f"lapa „{title}” ir {known[title].kind} lapa, bet rindas produkts ir {product}")
+            raise ValueError(f"lapa „{title}” ir {known[title].kind} lapa, bet produkta veids ir {product}")
     return join_sheets(chosen, sheets, value)
 
 
@@ -272,7 +272,7 @@ def segment_warning(segment: str, titles) -> str:
     if not segment or not other:
         return ""
     names = ", ".join(f"„{t}” ({s})" for t, s in other)
-    return (f"Rindas segments ir „{segment}”, bet rezultātu tabula {names} pēc nosaukuma ir paredzēta citam "
+    return (f"Produkta segments ir „{segment}”, bet rezultātu tabula {names} pēc nosaukuma ir paredzēta citam "
             "segmentam — pārbaudi segmentu vai rezultātu tabulu.")
 
 
@@ -317,9 +317,9 @@ def change_message(bank: str, old: dict | None, new: dict | None, note: str) -> 
     row = new or old
     who = f"banks.csv: {bank} ({row['produkts']}, {row['segments']})"
     if old is None:
-        text = f"{who} — pievienota rinda"
+        text = f"{who} — pievienots produkts"
     elif new is None:
-        text = f"{who} — dzēsta rinda"
+        text = f"{who} — dzēsts produkts"
     else:
         changed = [FIELD_LABELS[c] for c in BANKS_COLUMNS if old.get(c, "") != new.get(c, "")]
         text = f"{who} — mainīts: {', '.join(changed)}"

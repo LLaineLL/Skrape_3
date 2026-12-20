@@ -28,7 +28,7 @@ SCRIPT_BUTTON = "Apskatīt/labot skriptu"  # rindas poga, kas atver skripta un M
 # Tabulas kolonnu grupas (virsraksti virs kolonnām)
 SCRIPT_GROUP = "Darbības ar skriptiem"
 RESULT_GROUP = "Rezultāts pēc skriptu veiksmīgas iedarbināšanas"
-NO_EXCEL_GROUP = "Rinda banku sarakstā (nav nevienā rezultātu tabulā)"
+NO_EXCEL_GROUP = "Produkts banku sarakstā (nav nevienā rezultātu tabulā)"
 INFO_GROUP = "Info — aizpildās automātiski pēc skriptu veiksmīgas iedarbināšanas"
 
 
@@ -150,9 +150,9 @@ def tab_server(input, output, session, ctx: Ctx):
 
         def label(t: str):  # kļūda (sarkana) ir svarīgāka par „Traucē robots” (dzeltena)
             if t in errors:
-                return ui.span(f"⚠ {t}", class_="tab-error", title="Lapā ir rinda ar kļūdu")
+                return ui.span(f"⚠ {t}", class_="tab-error", title="Lapā ir produkts ar kļūdu")
             if t in robots:
-                return ui.span(t, class_="tab-robot", title="Lapā ir rinda ar statusu „Traucē robots” — "
+                return ui.span(t, class_="tab-robot", title="Lapā ir produkts ar statusu „Traucē robots” — "
                                                             "likmes ievada manuāli")
             return t
         return ui.navset_tab(
@@ -190,18 +190,18 @@ def tab_server(input, output, session, ctx: Ctx):
         move = [button("up", "▲", "btn-outline-secondary", "Pārvietot uz augšu (tāda secība būs arī Excel failā)", saving),
                 button("down", "▼", "btn-outline-secondary", "Pārvietot uz leju", saving)] if movable and idx is not None else []
         parts = ([*move, button("edit", "Mainīt atrašanās vietu", "btn-outline-primary",
-                                "Rindas saite, segments, produkts, skripts un rezultātu tabulas"),
+                                "Produkta saite, segments, produkta veids, skripts un rezultātu tabulas"),
                   button("delete", "Dzēst", "btn-outline-danger")]
                  if idx is not None else
                  [] if script.endswith("_common") else  # palīgfailu dzēš tikai no skripta daļas (pārbauda importus)
-                 [button("add", "Pievienot rindu", "btn-outline-primary"),
+                 [button("add", "Pievienot produktu", "btn-outline-primary"),
                   button("delete_script", "Dzēst skriptu", "btn-outline-danger")])
         parts = parts if row_buttons else []
         if not script_buttons:
             return ui.div(*parts, class_="d-flex gap-1")
         if robot:  # bankas lapā traucē robotu pārbaude — likmes ievada manuāli
             parts.append(button("manual", "Ievadīt likmes", "btn-outline-warning",
-                                "Ievadīt šīs rindas likmes manuāli (piem., bankas lapā traucē robotu pārbaude); "
+                                "Ievadīt šī produkta likmes manuāli (piem., bankas lapā traucē robotu pārbaude); "
                                 "statuss būs „Traucē robots”"))
         last = (button("script", SCRIPT_BUTTON, "btn-outline-secondary") if has_script else
                 button("mi_site", "Ar MI testēt vietni", "btn-outline-secondary",
@@ -354,11 +354,11 @@ def tab_server(input, output, session, ctx: Ctx):
         name = rel.removeprefix("scrapers/").removesuffix(".py")
         used = script_edit.test_rows(data["table"], name)
         if used.empty:
-            where = "Šo skriptu pašlaik neizmanto neviena rinda."
+            where = "Šo skriptu pašlaik neizmanto neviens produkts."
         else:
             names = "; ".join(f"{r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']})"
                               for _, r in used.iterrows())
-            where = f"Labojums ietekmēs {len(used)} rind{'u' if len(used) == 1 else 'as'}: {names}."
+            where = f"Labojums ietekmēs {len(used)} produkt{'u' if len(used) == 1 else 'us'}: {names}."
         note = ui.p("Skripts nosaka, KĀ likmes tiek nolasītas no bankas lapas. ", where, class_="info-note")
         failed = used[used["statuss"] == "kļūda"] if not used.empty else used
         if failed.empty:
@@ -410,7 +410,7 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.event(input.to_manual)
     def _ask_to_manual():  # skripta labošanas logā — pāreja uz manuālu likmju ievadi
         ui.modal_show(ui.modal(
-            ui.p("Skripta izmaiņas netiks saglabātas, un tajā pašā logā atvērsies likmju manuāla ievade šai rindai. "
+            ui.p("Skripta izmaiņas netiks saglabātas, un tajā pašā logā atvērsies likmju manuāla ievade šim produktam. "
                  "MI asistents paliek blakus — tam var iedot likmju tabulas ekrānšāviņu."),
             title="Ievadīt likmes manuāli?", easy_close=True,
             footer=ui.div(ui.modal_button("Atcelt"),
@@ -512,10 +512,10 @@ def tab_server(input, output, session, ctx: Ctx):
             return
         delete_banks.set(banks_checksum)
         delete_target.set({"rel": rel, "checksum": script_now[1]})
-        row_list = (ui.div(ui.strong("Tiks dzēstas arī šīs rindas (tabulā augšā):"),
-                           ui.tags.ul(*[ui.tags.li(f"{n}. rinda: {r['url']} ({r['segments']}, {r['produkts']})")
-                                        for n, r in rows_used.iterrows()]))
-                    if not rows_used.empty else ui.p("Rindu, kas izmanto šo skriptu, nav.", class_="status-muted"))
+        row_list = (ui.div(ui.strong("Tiks dzēsti arī šie produkti (tabulā augšā):"),
+                           ui.tags.ul(*[ui.tags.li(f"{r['url']} ({r['segments']}, {r['produkts']})")
+                                        for _, r in rows_used.iterrows()]))
+                    if not rows_used.empty else ui.p("Produktu, kas izmanto šo skriptu, nav.", class_="status-muted"))
         ui.modal_show(ui.modal(
             ui.p(f"Dzēst skriptu {name} no VM? Tiks izveidots viens commit, un tiks nosūtīta rezerves kopija. "
                  "Skripta saturs paliks VM Git vēsturē un rezerves kopijas vēsturē."),
@@ -540,7 +540,7 @@ def tab_server(input, output, session, ctx: Ctx):
         reason = input.delete_reason().strip()
         result = locked_call(ctx, [rel, vm_locks.BANKS_OBJECT], vm_files.delete_script, ctx.vm, rel, target["checksum"],
                              delete_banks(), ctx.user(),
-                      f"{name}: dzēsts skripts un tā banks.csv rindas" + (f" ({reason})" if reason else ""))
+                      f"{name}: dzēsts skripts un tā produkti (banks.csv)" + (f" ({reason})" if reason else ""))
         ui.modal_remove()
         if result:
             ui.notification_show(f"{name} dzēsts no VM" + (f" (commit {result.commit})" if result.commit else ""),

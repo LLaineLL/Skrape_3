@@ -10,7 +10,7 @@ from runner.sheets import (INFO_TITLE, SHEETS_FILE, SheetDef, check_title, forma
                            parse_terms, sheets_csv)
 from scrapers.models import PRODUCT_DEPOSIT, PRODUCTS
 
-TABLE_COLUMNS = ["Nr.", "Tabula (Excel lapa)", "Veids", "Termiņi (mēn.)", "Rindas"]
+TABLE_COLUMNS = ["Nr.", "Tabula (Excel lapa)", "Veids", "Termiņi (mēn.)", "Produkti"]
 
 
 def sheets_table(sheets: list[SheetDef], banks: pd.DataFrame) -> pd.DataFrame:
@@ -47,8 +47,8 @@ def kind_problem(banks: pd.DataFrame, title: str, kind: str) -> str:
     other = other[other["produkts"] != kind] if not other.empty else other
     if other.empty:
         return ""
-    return (f"lapai „{title}” piesaistītas {len(other)} rindas ar produktu {other['produkts'].iloc[0]} — "
-            f"vispirms noņem lapu šīm rindām sadaļā „Veikt izmaiņas” → „Banku produkti” → „Mainīt atrašanās vietu”")
+    return (f"lapai „{title}” piesaistīti {len(other)} produkti ar veidu {other['produkts'].iloc[0]} — "
+            f"vispirms noņem lapu šiem produktiem sadaļā „Veikt izmaiņas” → „Banku produkti” → „Mainīt atrašanās vietu”")
 
 
 def _replace_in_banks(banks: pd.DataFrame, old: str, new: str | None) -> pd.DataFrame:
@@ -98,5 +98,5 @@ def change_message(old: SheetDef | None, new: SheetDef | None, note: str = "", r
             changed.append(f"termiņi {';'.join(map(str, new.terms)) or '—'}")
         text = f"{SHEETS_FILE}: lapa „{new.title}” — mainīts: {', '.join(changed)}"
     if rows:
-        text += f"; mainītas {rows} banku saraksta rindas"
+        text += f"; mainīti {rows} banku produkti"
     return f"{text}; {note.strip()}" if note.strip() else text

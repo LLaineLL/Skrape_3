@@ -50,8 +50,8 @@ def loading(text: str, *output_ids: str, wait_for_content: bool = False):
 
 def status_note():
     """Paskaidrojums cilnēs „Skripti” un „Banku produkti”: kad statuss ir „Traucē robots” un kad „izdevās”."""
-    return ui.p("Statuss „Traucē robots” — likmes ievadītas manuāli, jo bankas lapā traucē robotu pārbaude; VM šīs "
-                "rindas skriptu nepalaiž. Tas kļūst „izdevās”, kad skripts ir notestēts lietotnē, nosūtīts uz VM "
+    return ui.p("Statuss „Traucē robots” — likmes ievadītas manuāli, jo bankas lapā traucē robotu pārbaude; VM šī "
+                "produkta skriptu nepalaiž. Tas kļūst „izdevās”, kad skripts ir notestēts lietotnē, nosūtīts uz VM "
                 "(„Apstiprināt un nosūtīt uz VM”) un skrāpēšana VM izdodas. Pēc manuāli ievadītu likmju nosūtīšanas "
                 "uz VM statuss atkal kļūst „Traucē robots”.", class_="info-note")
 

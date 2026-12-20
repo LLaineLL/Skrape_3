@@ -45,8 +45,8 @@ def template_text() -> str:
 
 def ai_request(name: str, product: str, paveids: str, row: dict) -> str:
     """Ziņa MI čatam: jaunā skripta informācija no loga „Jauns skripts”."""
-    return (f"Izveidoju jaunu tukšu skriptu {name}.py (tas jau atvērts redaktorā, banks.csv rinda pievienota). "
-            f"Produkts: {product}; paveids (PAVEIDS): {paveids}; segments: {row['segments']}; "
+    return (f"Izveidoju jaunu tukšu skriptu {name}.py (tas jau atvērts redaktorā, produkts pievienots banku sarakstā). "
+            f"Produkta veids: {product}; paveids (PAVEIDS): {paveids}; segments: {row['segments']}; "
             f"valsts: {row['valsts']}; regcode: {row['regcode']}; saite: {row['url']}. "
             f"Lūdzu, atver lapu, uzraksti pilnu skriptu ar write_script (name={name}) un notestē to.")
 

@@ -54,7 +54,7 @@ Nekad neizdomā likmes — tām jānāk no lapas. Neapej pieteikšanos vai aizsa
 
 Ja bankas lapā traucē robotu pārbaude („Vai esi robots?”, captcha), skripts likmes iegūt nevar —
 tad likmes ievada manuāli: palūdz lietotājam likmju tabulas ekrānšāviņu (vai nokopētu tekstu),
-nolasi no tā tikai EUR likmes rindas segmentam un paveidam un izsauc set_manual_rates.
+nolasi no tā tikai EUR likmes produkta segmentam un paveidam un izsauc set_manual_rates.
 Ja kaut kas ekrānšāviņā nav salasāms vai nav skaidrs, kuru paveidu ņemt, pajautā.
 """
 

@@ -224,7 +224,7 @@ def check_refs(conn: sqlite3.Connection) -> None:
                 raise ValueError(f"banks.csv {n}. rinda: lapas „{title}” nav Excel lapu sarakstā")
             if kinds[title] != row["produkts"]:
                 raise ValueError(f"banks.csv {n}. rinda: lapa „{title}” ir {kinds[title]} lapa, "
-                                 f"bet rindas produkts ir {row['produkts']}")
+                                 f"bet produkta veids ir {row['produkts']}")
 
 
 def export_csv(conn: sqlite3.Connection, base: Path) -> None:

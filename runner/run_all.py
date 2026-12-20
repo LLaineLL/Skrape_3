@@ -132,17 +132,17 @@ def _run(base: Path, started: datetime, regcodes: list[str] | None, scripts: lis
         skipped = [e for e in entries if not affects_excel(e, sheets)]
         entries = [e for e in entries if affects_excel(e, sheets)]
         if skipped:
-            log.info("Izlaistas %d rindas, kas nav nevienā Excel lapā: %s", len(skipped),
+            log.info("Izlaisti %d produkti, kas nav nevienā Excel lapā: %s", len(skipped),
                      ", ".join(e.script for e in skipped))
     if regcodes:
         entries = [e for e in entries if e.regcode in regcodes]
     if scripts:
         entries = [e for e in entries if e.script in scripts]
     if not entries:
-        log.error("Neviena banku saraksta rinda neatbilst filtram")
+        log.error("Neviens banku produkts neatbilst filtram")
         if full_run:
             run_log.append(base / "logs", run_log.problem_record(
-                started, run_log.FAILED, "Neviena banku saraksta rinda nav nevienā Excel lapā"))
+                started, run_log.FAILED, "Neviens banku produkts nav nevienā Excel lapā"))
         return 2
 
     try:
@@ -167,7 +167,7 @@ def _run(base: Path, started: datetime, regcodes: list[str] | None, scripts: lis
     excel_ok = all(r.ok for r in results if affects_excel(r.entry, sheets))
     outside = [r for r in results if not r.ok and not affects_excel(r.entry, sheets)]
     if outside:
-        log.info("Kļūdas rindās, kas Excel neietekmē (Excel tās nekavē): %s",
+        log.info("Kļūdas produktos, kas Excel neietekmē (Excel tās nekavē): %s",
                  ", ".join(f"{r.bank_name} ({r.entry.script})" for r in outside))
     excel_name, warnings, excel_error = None, [], ""
     if excel_ok and full_run:
@@ -196,7 +196,7 @@ def _run(base: Path, started: datetime, regcodes: list[str] | None, scripts: lis
 def main() -> None:
     parser = argparse.ArgumentParser(description="Banku likmju skrāpēšana")
     parser.add_argument("--regcode", nargs="*", help="skrāpēt tikai šīs bankas (regcode)")
-    parser.add_argument("--skripts", nargs="*", help="skrāpēt tikai rindas ar šiem skriptiem")
+    parser.add_argument("--skripts", nargs="*", help="skrāpēt tikai produktus ar šiem skriptiem")
     args = parser.parse_args()
     sys.exit(run(args.regcode, args.skripts))
 

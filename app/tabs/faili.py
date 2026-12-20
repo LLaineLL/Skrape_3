@@ -12,7 +12,7 @@ def tab_ui():
             ui.card_header("Excel fails"),
             ui.output_ui("no_vm"),
             ui.p("Excel tiek izveidots tikai tad, ja skrāpēšana izdevusies visām bankām, kuru likmes nonāk "
-                 "rezultātu tabulās (rindas cilnē „Skripti neietekmē rezultātu tabulas” netiek palaistas un to neaptur). "
+                 "rezultātu tabulās (produkti cilnē „Skripti neietekmē rezultātu tabulas” netiek palaisti un to neaptur). "
                  "Pirmais sarakstā ir pēdējais veiksmīgais fails.", class_="status-muted"),
             loading("Ielādē failu sarakstu no VM…", module.resolve_id("file_count")),
             ui.output_ui("file_count"),

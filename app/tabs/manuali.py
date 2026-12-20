@@ -110,7 +110,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                    "nosaukums": ""}
             key = manual_rates.row_key(row)
             if any(manual_rates.row_key(r) == key for _, r in data["table"].iterrows()):
-                raise ValueError("tāda rinda jau ir — tabulas rindā spied „Ievadīt likmes”")
+                raise ValueError("tāds produkts jau ir — tabulas rindā spied „Ievadīt likmes”")
         except ValueError as e:
             ui.notification_show(f"Nevar turpināt: {e}", type="error", duration=12)
             return False
@@ -129,7 +129,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         data = overview()
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         if data is None or rows.empty:
-            ui.notification_show("Šim skriptam nav rindas, kurai ievadīt likmes", type="warning")
+            ui.notification_show("Šim skriptam nav produkta, kuram ievadīt likmes", type="warning")
             return False
         picked = rows.loc[int(choice)] if choice and int(choice) in rows.index else rows.iloc[0]
         key = manual_rates.row_key(picked)
@@ -253,14 +253,14 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                  "vairākas šūnas pēc kārtas, divas kolonnas „termiņš | likme” vai rindu ar termiņu virsrakstiem. "
                  "Vari arī iedot MI asistentam (pa labi) likmju tabulas ekrānšāviņu (poga „+” vai Ctrl+V čata "
                  "laukā) — tas aizpildīs tabulu.", class_="info-note"),
-            ui.p(f"Jauna banka: uz VM tiks nosūtīta arī banku saraksta rinda (skripts {row['skripts']}.py — to var "
+            ui.p(f"Jauna banka: uz VM tiks nosūtīts arī banku produkts (skripts {row['skripts']}.py — to var "
                  "uzrakstīt vēlāk, kad lapa vairs netraucēs).", class_="status-muted") if st["new_row"] else None,
             place,
             ui.input_text("man_variant", "Paveids — produkta nosaukums rezultātu tabulā", value=variant, width="100%"),
             fields,
             ui.output_ui("man_preview"),
             ui.input_text("man_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
-            ui.p("Pēc nosūtīšanas rindas statuss būs „Traucē robots” (dzeltens). Tas kļūs „izdevās”, kad rindas "
+            ui.p("Pēc nosūtīšanas produkta statuss būs „Traucē robots” (dzeltens). Tas kļūs „izdevās”, kad produkta "
                  "skripts būs notestēts lietotnē, nosūtīts uz VM un skrāpēšana VM izdosies.",
                  class_="status-muted small mb-2"),
             ui.div(ui.input_action_button("man_send", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
@@ -302,7 +302,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             return None
         df = script_edit.read_banks(found[0])
         if any(manual_rates.row_key(r) == manual_rates.row_key(row) for _, r in df.iterrows()):
-            raise ValueError("tāda rinda banku sarakstā jau ir")
+            raise ValueError("tāds produkts banku sarakstā jau ir")
         text = script_edit.banks_text(pd.concat([df, pd.DataFrame([row])], ignore_index=True))
         error = vm_files.validate_text(load_banks, text)
         if error:
@@ -318,7 +318,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
         key = manual_rates.row_key(row)
         hits = [i for i, r in df.iterrows() if manual_rates.row_key(r) == key]
         if not hits:
-            raise ValueError("šīs rindas banku sarakstā vairs nav — pārlādē tabulu")
+            raise ValueError("šī produkta banku sarakstā vairs nav — pārlādē tabulu")
         df.loc[hits[0], "lapas"] = row["lapas"]
         text = script_edit.banks_text(df)
         error = vm_files.validate_text(load_banks, text)
@@ -365,7 +365,7 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             return
         note = input.man_note().strip()
         message = (f"{st['label']}: manuāli ievadītas likmes ({len(found)}) — traucē robots"
-                   + ("; pievienota banku saraksta rinda" if st["new_row"] else "")
+                   + ("; pievienots banku produkts" if st["new_row"] else "")
                    + (f"; rezultātu tabulas: {' + '.join(old_sheets) or '—'} → "
                       f"{' + '.join(split_sheets(row['lapas'])) or '—'}" if moved else "")
                    + (f"; {note}" if note else ""))

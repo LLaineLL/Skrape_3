@@ -80,7 +80,7 @@ def tab_ui():
             ui.div(ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
                    ui.input_action_button("run_all", "Palaist visas bankas", class_="btn-primary"),
                    class_="d-flex gap-2"),
-            ui.p("Tiek palaistas tikai rindas, kas ir rezultātu tabulās (tāpat kā iknedēļas skrāpēšanas notikumā). Rindas cilnē "
+            ui.p("Tiek palaisti tikai produkti, kas ir rezultātu tabulās (tāpat kā iknedēļas skrāpēšanas notikumā). Produktus cilnē "
                  "„Skripti neietekmē rezultātu tabulas” var palaist ar roku sadaļā „Veikt izmaiņas” → „Banku produkti”.",
                  class_="status-muted small mt-2"),
         ),
@@ -188,7 +188,7 @@ def tab_server(input, output, session, ctx: Ctx):
                 ui.p(ui.strong("Skrāpēšana pabeigta veiksmīgi."), class_="status-ok mb-2") if all_ok else
                 ui.p(ui.strong("Skrāpēšana pabeigta."), class_="mb-2"))
         ui.modal_show(ui.modal(
-            head, ui.tags.ul(*items) if items else ui.p("Rindas statuss nav atrasts.", class_="status-muted"),
+            head, ui.tags.ul(*items) if items else ui.p("Produkta statuss nav atrasts.", class_="status-muted"),
             ui.p("Statuss tabulā ir atjaunots.", class_="status-muted small"),
             title=f"Skrāpēšana VM — {run['script']}.py", easy_close=True, footer=ui.modal_button("Labi")))
 
@@ -310,14 +310,14 @@ def tab_server(input, output, session, ctx: Ctx):
         def button(label: str, input_id: str, n: int, cls: str, title: str):
             return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", title=title,
                                   onclick=f"Shiny.setInputValue({json.dumps(input_id)}, {n}, {{priority: 'event'}})")
-        actions = [ui.div(button("Apskatīt", pick_id, n, "btn-outline-secondary", "Kļūdas teksts un rindas dati"),
+        actions = [ui.div(button("Apskatīt", pick_id, n, "btn-outline-secondary", "Kļūdas teksts un produkta dati"),
                           # „Traucē robots” — likmes ievada manuāli, skriptu VM nepalaiž, tāpēc pogas nav
                           None if df.iloc[n]["statuss"] == STATUS_ROBOT else
                           button("Palaist VM", run_id, n, "btn-outline-primary",
-                                 "Palaist skrāpēšanu VM tikai šai rindai (rezultātu tabulas netiek veidotas)"),
+                                 "Palaist skrāpēšanu VM tikai šim produktam (rezultātu tabulas netiek veidotas)"),
                           class_="d-flex gap-1")
                    for n in range(len(df))]
-        return excel_grid.table(df[COLUMNS], key="vm_status", actions=actions,
+        return excel_grid.table(df[COLUMNS].rename(columns={"produkts": "produkta veids"}), key="vm_status", actions=actions,
                                 numbers=[COLUMNS.index("likmju_skaits")], colors={"statuss": bank_rows.STATUS_COLORS})
 
     @reactive.effect
@@ -333,7 +333,7 @@ def tab_server(input, output, session, ctx: Ctx):
         if found is None or found[1].empty:
             return None
         names = ", ".join(f"{r['banka']} ({r['skripts']}.py)" for _, r in found[1].iterrows())
-        return ui.p(f"Nav parādītas {len(found[1])} rindas ar kļūdu, kas nav nevienā rezultātu tabulā: {names}. "
+        return ui.p(f"Nav parādīti {len(found[1])} produkti ar kļūdu, kas nav nevienā rezultātu tabulā: {names}. "
                     "Tās redzamas sadaļā „Veikt izmaiņas” → „Banku produkti” → „Skripti neietekmē rezultātu tabulas”.",
                     class_="status-muted small mt-2")
 
@@ -349,7 +349,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def details():
         row = selected_row()
         if row is None:
-            return ui.p("Spied „Apskatīt” rindā, lai redzētu kļūdas tekstu; „Palaist VM” — skrāpēšana tikai šai rindai.",
+            return ui.p("Spied „Apskatīt” tabulas rindā, lai redzētu kļūdas tekstu; „Palaist VM” — skrāpēšana tikai šim produktam.",
                         class_="status-muted mt-2")
         parts = [
             ui.h6(f"{row['banka']} — {row['produkts']}, {row['segments']}"),

@@ -18,7 +18,7 @@ LAST_FULL_FILE = "data/pedeja_visu_banku_skrapesana.txt"
 KEY = ["regcode", "url", "segments", "produkts", "skripts"]  # tā pati atslēga kā rindas statusam
 COLUMNS = KEY + ["paveids", "termins_men", "likme", "min_summa", "ievadits", "ievadija"]
 TIME_FORMAT = "%Y-%m-%d %H:%M"
-ENTER_HINT = "sadaļā „Veikt izmaiņas” → „Banku produkti” rindas poga „Ievadīt likmes”"
+ENTER_HINT = "sadaļā „Veikt izmaiņas” → „Banku produkti” produkta poga „Ievadīt likmes”"
 
 Groups = dict[tuple, list[dict]]  # rindas atslēga → tās likmju rindas failā
 

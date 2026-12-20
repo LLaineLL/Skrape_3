@@ -308,10 +308,10 @@ def tab_server(input, output, session, ctx: Ctx):
         delete_idx.set(idx)
         title = d["sheets"][idx].title
         used = sheet_edit.sheet_rows(d["banks"], title)
-        rows = (ui.div(ui.strong("Šīm rindām tabula tiks noņemta (rindas un skripti paliek):"),
+        rows = (ui.div(ui.strong("Šiem produktiem tabula tiks noņemta (produkti un skripti paliek):"),
                        ui.tags.ul(*[ui.tags.li(f"{r['regcode']} — {r['url']} ({r['segments']}, {r['produkts']})")
                                     for _, r in used.iterrows()]))
-                if not used.empty else ui.p("Tabulai nav piesaistītu rindu.", class_="status-muted"))
+                if not used.empty else ui.p("Tabulai nav piesaistītu produktu.", class_="status-muted"))
         ui.modal_show(ui.modal(
             ui.p(f"Dzēst tabulu „{title}” (Excel faila lapu)? Tiks izveidots viens commit VM; tabula paliks Git vēsturē."),
             rows,

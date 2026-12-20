@@ -42,10 +42,10 @@ class RowApi:
 
 def row_modal():
     return ui.modal(
-        ui.p("Rinda nosaka, kuru bankas lapu skrāpē un kurās rezultātu tabulās likmes nonāk. Skripta kods šeit netiek "
+        ui.p("Produkts nosaka, kuru bankas lapu skrāpē un kurās rezultātu tabulās likmes nonāk. Skripta kods šeit netiek "
              "mainīts. „Aizvērt” atmet nesaglabātās izmaiņas.", class_="info-note"),
         ui.output_ui("row_panel"),
-        title="Rinda un rezultātu tabulas", size="l", easy_close=False,
+        title="Produkts un rezultātu tabulas", size="l", easy_close=False,
         footer=ui.input_action_button("row_close", "Aizvērt", class_="btn-outline-secondary"))
 
 
@@ -140,15 +140,15 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
         reset()
         fb = form_base()
         if fb is None:
-            return ui.p("Izvēlies rindu tabulā.", class_="status-muted")
+            return ui.p("Izvēlies produktu tabulā.", class_="status-muted")
         v, row = fb["values"], fb["row"]
 
         def choices(options, value):  # pašreizējā vērtība vienmēr redzama, arī ja tā nav derīga
             options = dict(options) if isinstance(options, dict) else {o: o for o in options}
             return options if value in options or not value else {value: value, **options}
 
-        head = (ui.p("Skriptam ", ui.code(f"{v['skripts']}.py"), " vēl nav rindas. Aizpildi laukus un spied "
-                     "„Saglabāt rindu VM”.", class_="status-muted") if row is None else ui.div(
+        head = (ui.p("Skriptam ", ui.code(f"{v['skripts']}.py"), " vēl nav produkta. Aizpildi laukus un spied "
+                     "„Saglabāt produktu VM”.", class_="status-muted") if row is None else ui.div(
             ui.h6(f"{row['banka'] or row['regcode']} — {row['produkts']}, {row['segments']}"),
             ui.p("Statuss: ", ui.span(row["statuss"], class_=status_class(row["statuss"])),
                  f" · {row['laiks']}" if row["laiks"] else "", f" · likmes: {row['likmju_skaits']}",
@@ -161,7 +161,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             ui.input_text(INPUTS["url"], "Saite uz likmju lapu", value=v["url"], width="100%"),
             ui.layout_columns(
                 ui.input_select(INPUTS["segments"], "Segments", choices(SEGMENTS, v["segments"]), selected=v["segments"]),
-                ui.input_select(INPUTS["produkts"], "Produkts", choices(PRODUCTS, v["produkts"]), selected=v["produkts"]),
+                ui.input_select(INPUTS["produkts"], "Produkta veids", choices(PRODUCTS, v["produkts"]), selected=v["produkts"]),
                 col_widths=[6, 6]),
             ui.input_select(INPUTS["skripts"], "Skripts", choices(bank_scripts(), v["skripts"]),
                             selected=v["skripts"]),
@@ -174,15 +174,15 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
                           placeholder=variant_hint(row)),
             ui.output_ui("row_preview"),
             ui.input_text("row_note", "Komentārs commit aprakstam (neobligāts)", width="100%"),
-            ui.div(ui.input_action_button("row_save", "Saglabāt rindu VM", class_="btn-primary busy-btn",
+            ui.div(ui.input_action_button("row_save", "Saglabāt produktu VM", class_="btn-primary busy-btn",
                                           **{"data-busy": "Saglabā VM…"}),
                    ui.input_action_button("row_reset", "Atcelt izmaiņas", class_="btn-outline-secondary"),
                    class_="d-flex gap-2 flex-wrap"),
             ui.div(ui.input_action_button("row_run", "Skrāpēt skriptu VM", class_="btn-outline-secondary btn-sm"),
                    ui.input_action_button("row_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning btn-sm",
-                                          title="Ja bankas lapā traucē robotu pārbaude: VM šīs rindas skriptu "
+                                          title="Ja bankas lapā traucē robotu pārbaude: VM šī produkta skriptu "
                                                 "nepalaidīs, un likmes ievadīsi tu (statuss „Traucē robots”)"),
-                   ui.input_action_button("row_delete", "Dzēst rindu", class_="btn-outline-danger btn-sm"),
+                   ui.input_action_button("row_delete", "Dzēst produktu", class_="btn-outline-danger btn-sm"),
                    class_="d-flex gap-2 mt-2") if row is not None else None)
 
     @render.ui
@@ -196,8 +196,8 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
         titles = bank_rows.row_sheets(values, sheets)
         items = [ui.tags.li(t) for t in titles] + ([ui.tags.li(f"{INFO_TITLE} (apraksts un saite, automātiski)")]
                                                    if titles else [])
-        parts = [ui.strong("Šī rinda būs rezultātu tabulās (Excel faila lapās):"), ui.tags.ul(*items)] if titles else [
-            ui.div("Šī rinda Excel failā netiks iekļauta (likmes paliks vēsturē).", class_="status-error")]
+        parts = [ui.strong("Šis produkts būs rezultātu tabulās (Excel faila lapās):"), ui.tags.ul(*items)] if titles else [
+            ui.div("Šis produkts Excel failā netiks iekļauts (likmes paliks vēsturē).", class_="status-error")]
         try:
             bank_rows.check_sheets(values["lapas"], values["produkts"], sheets)
         except ValueError as e:
@@ -213,7 +213,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             parts.append(ui.div(busy, class_="error-box"))
         return ui.div(*parts, class_="preview-box my-2")
 
-    def send(new_table: pd.DataFrame, message: str, done: str = "Rinda saglabāta VM",
+    def send(new_table: pd.DataFrame, message: str, done: str = "Produkts saglabāts VM",
              old_key: tuple | None = None, new_key: tuple | None = None) -> bool:
         """Pārbauda visu sarakstu un nosūta uz VM (kontrolsumma — no tabulas nolasīšanas brīža).
 
@@ -261,7 +261,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
         if as_new:
             values["lapas"] = ";".join(split_sheets(values["lapas"]))  # jauna rinda — lapu beigās
             if (table == pd.Series(values)).all(axis=1).any():
-                ui.notification_show("Tāda rinda jau ir — nomaini, piem., saiti vai segmentu", type="warning")
+                ui.notification_show("Tāds produkts jau ir — nomaini, piem., saiti vai segmentu", type="warning")
                 return
             new_table = pd.concat([table, pd.DataFrame([values])], ignore_index=True)
             message = bank_rows.change_message(bank, None, values, input.row_note())
@@ -296,16 +296,16 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
         form_open.set(False)  # dzēšana atmet nesaglabātās izmaiņas logā
         row = data["table"].loc[idx]
         ui.modal_show(ui.modal(
-            ui.p(f"Dzēst rindu {row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})?"),
+            ui.p(f"Dzēst produktu {row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})?"),
             ui.p(f"Saite: {row['url']}. Skripts {row['skripts']}.py paliek VM. Tiks izveidots commit; "
-                 "rinda paliks Git vēsturē.", class_="status-muted"),
+                 "produkts paliks Git vēsturē.", class_="status-muted"),
             # Savs lauks: rindas logs (ar „Komentārs”) dzēšot no tabulas nav atvērts
             ui.input_text("row_delete_note", "Iemesls (commit aprakstam, neobligāts)", width="100%"),
-            title="Dzēst rindu",
+            title="Dzēst produktu",
             footer=ui.div(ui.modal_button("Atcelt"),
                           # Smilšu pulkstenis pa visu ekrānu: logs aizveras uzreiz, bet dzēšana VM vēl notiek
                           ui.input_action_button("row_confirm_delete", "Dzēst", class_="btn-danger",
-                                                 **{"data-overlay": "Dzēš rindu no VM…"}))))
+                                                 **{"data-overlay": "Dzēš produktu no VM…"}))))
 
     @reactive.effect
     @reactive.event(input.row_delete)
@@ -325,7 +325,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
         table = data["table"][BANKS_COLUMNS]
         message = bank_rows.change_message(row["banka"] or row["regcode"], fb["values"], None,
                                            input.row_delete_note() or "")
-        if send(table.drop(index=fb["index"]), message, "Rinda dzēsta no VM",
+        if send(table.drop(index=fb["index"]), message, "Produkts dzēsts no VM",
                 old_key=manual_rates.row_key(fb["values"])):
             current_row.set(None)
             form_script.set("")
@@ -344,7 +344,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
             return
         row = data["table"].loc[idx]
         message = (f"banks.csv: rezultātu tabula „{title}” — {row['banka'] or row['regcode']} ({row['produkts']}, "
-                   f"{row['segments']}) pārvietota uz {'augšu' if step < 0 else 'leju'}")
+                   f"{row['segments']}) pārvietots uz {'augšu' if step < 0 else 'leju'}")
         if send(new_table, message, "Secība saglabāta VM"):
             ctx.bump()
 
@@ -355,7 +355,7 @@ def row_server(input, ctx: Ctx, overview: Callable, manual_open: Callable[[int],
         if fb is None or fb["index"] is None:
             return
         if changed():
-            ui.notification_show("Vispirms saglabā vai atcel rindas izmaiņas", type="warning")
+            ui.notification_show("Vispirms saglabā vai atcel produkta izmaiņas", type="warning")
             return
         if manual_open(fb["index"]):
             close()

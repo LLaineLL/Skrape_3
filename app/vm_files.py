@@ -148,12 +148,12 @@ def product_problems(vm, banks: pd.DataFrame, overrides: dict[str, str] | None =
                                              row.skripts) in manual_keys:
             continue  # likmes ievada manuāli; skriptu var uzrakstīt vēlāk
         if product is FileNotFoundError:
-            problems.append(f"{n}. rinda: skripts {row.skripts}.py VM nav atrasts")
+            problems.append(f"banks.csv {n}. rinda: skripts {row.skripts}.py VM nav atrasts")
         elif product is None:
-            problems.append(f"{n}. rinda: skriptā {row.skripts}.py nav konstantes PRODUCT — tas nav bankas skripts")
+            problems.append(f"banks.csv {n}. rinda: skriptā {row.skripts}.py nav konstantes PRODUCT — tas nav bankas skripts")
         elif product != row.produkts:
-            problems.append(f"{n}. rinda: skripts {row.skripts}.py paredzēts produktam „{product}”, "
-                            f"bet rindā norādīts „{row.produkts}”")
+            problems.append(f"banks.csv {n}. rinda: skripts {row.skripts}.py paredzēts produkta veidam „{product}”, "
+                            f"bet produkta veids ir „{row.produkts}”")
     return "; ".join(problems)
 
 

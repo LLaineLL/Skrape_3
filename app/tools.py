@@ -22,13 +22,13 @@ KEEP_ATTRS = ("id", "class", "data-id", "colspan", "rowspan")
 
 
 def list_banks(vm) -> str:
-    """banks.csv rindas ar pēdējā skrāpēšanas notikuma statusu."""
+    """Banku produkti (banks.csv) ar pēdējā skrāpēšanas notikuma statusu."""
     df = vm_data.latest_status(vm)
     return df[["banka", "regcode", "saite", "segments", "valsts", "produkts", "skripts", "statuss"]].to_csv(index=False)
 
 
 def vm_errors(vm) -> str:
-    """Rindas, kurām pēdējā VM skrāpēšanas notikumā bija kļūda, ar kļūdas tekstu."""
+    """Produkti, kuriem pēdējā VM skrāpēšanas notikumā bija kļūda, ar kļūdas tekstu."""
     df = vm_data.latest_status(vm)
     df = df[df["statuss"] == "kļūda"]
     if df.empty:

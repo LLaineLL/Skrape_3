@@ -56,7 +56,7 @@ def edit_buttons():
 
 
 RUN_HINT = ("Palaid to VM, lai skrāpēšana notiktu tur un tabulā būtu redzams statuss un likmes "
-            "(visām rindām, kas izmanto šo skriptu; Excel fails netiek veidots).")
+            "(visiem produktiem, kas izmanto šo skriptu; Excel fails netiek veidots).")
 
 
 def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manual: bool = False,
@@ -68,8 +68,8 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
         notes = [ui.p("Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”). „Ievadīt manuāli” — likmes "
                       "ieraksti pats; „Ievadīt ar MI” — iedod MI asistentam likmju tabulas ekrānšāviņu, un tas "
                       "aizpildīs likmes; „Ar MI testēt vietni” — MI pārbauda, vai lapa atveras bez robotu pārbaudes, "
-                      "un, ja atveras, piedāvā uzrakstīt skriptu. Uz VM likmes kopā ar jauno banku saraksta rindu "
-                      "nonāks tikai pēc tavas apskates un apstiprināšanas; rinda tabulā būs ar statusu „Traucē robots”.",
+                      "un, ja atveras, piedāvā uzrakstīt skriptu. Uz VM likmes kopā ar jauno banku produktu "
+                      "nonāks tikai pēc tavas apskates un apstiprināšanas; produkts tabulā būs ar statusu „Traucē robots”.",
                       class_="status-muted")]
         footer = [ui.modal_button("Atcelt"),
                   ui.input_action_button("man_manual", "Ievadīt manuāli", class_="btn-outline-primary"),
@@ -79,9 +79,9 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
     else:
         notes = [ui.p("„Izveidot” — skripts (ar ievadīto PAVEIDS), ko raksti pats. „Izveidot ar MI” — tas pats skripts, un šī "
                       "informācija tiek nosūtīta MI asistentam, kas uzraksta un notestē skriptu. Uz VM skripts kopā ar "
-                      "jauno banks.csv rindu nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas. „Ievadīt likmes "
+                      "jauno produktu (banks.csv) nonāks tikai pēc veiksmīga testa un tavas apstiprināšanas. „Ievadīt likmes "
                       "manuāli” — ja bankas lapā traucē robotu pārbaude: skripta vietā likmes ievadi pats (vai iedod MI "
-                      "ekrānšāviņu); rinda tabulā būs ar statusu „Traucē robots”.", class_="status-muted")]
+                      "ekrānšāviņu); produkts tabulā būs ar statusu „Traucē robots”.", class_="status-muted")]
         footer = [ui.modal_button("Atcelt"),
                   ui.input_action_button("create_new", "Izveidot", class_="btn-outline-primary"),
                   ui.input_action_button("create_new_ai", "Izveidot ar MI", class_="btn-primary"),
@@ -93,7 +93,7 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
              "netika saglabātas.", class_="info-note") if values else None,
         ui.input_text("new_bank", "Bankas īsais nosaukums (faila nosaukumam), piem., luminor",
                       value=v.get("bank", ""), width="100%"),
-        ui.layout_columns(ui.input_select("new_product", "Produkts", choices=list(PRODUCTS),
+        ui.layout_columns(ui.input_select("new_product", "Produkta veids", choices=list(PRODUCTS),
                                           selected=v.get("product") or None),
                           ui.input_select("new_segment", "Segments", choices=list(SEGMENTS),
                                           selected=v.get("segment") or None), col_widths=[6, 6]),
@@ -238,7 +238,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         """(skripts, faili, banks.csv rinda testam)."""
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         if rows.empty:
-            raise ValueError("Šis skripts netiek izmantots nevienā banks.csv rindā — testam vajag rindu")
+            raise ValueError("Šis skripts netiek izmantots nevienā produktā — testam vajag produktu")
         try:
             with reactive.isolate():
                 choice = input.test_row()
@@ -338,12 +338,12 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             return None
         rows = script_edit.test_rows(ed["banks_df"], ed["name"])
         choices = {str(i): script_edit.row_label(r) for i, r in rows.iterrows()}
-        note = ("Šis skripts netiek izmantots nevienā rindā — testam vajag rindu (tabulas cilnē „Skripti neietekmē "
-                "rezultātu tabulas” poga „Pievienot rindu”)." if not choices else "")
+        note = ("Šis skripts netiek izmantots nevienā produktā — testam vajag produktu (tabulas cilnē „Skripti neietekmē "
+                "rezultātu tabulas” poga „Pievienot produktu”)." if not choices else "")
         return ui.div(
             ui.h6("1. solis — pārbaudi izmaiņas un notestē lietotnē", class_="mt-1"),
             ui.output_ui("step_note"),  # atsevišķi: mainoties (MI ieraksta tekstu), testa rindas izvēle paliek
-            ui.input_select("test_row", "Testa rinda (banks.csv)", choices=choices, width="100%"),
+            ui.input_select("test_row", "Testa produkts (banks.csv)", choices=choices, width="100%"),
             ui.p(note, class_="status-muted") if note else None,
             ui.output_ui("mi_test_out"),
             ui.div(ui.input_task_button("run_test", "Testēt lietotnē", label_busy="Testē lietotnē…"),
@@ -372,7 +372,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         ed = editing()
         if not ed:
             return None
-        to_vm = ("Uz VM tas kopā ar jauno banks.csv rindu nonāks" if ed["new_row"] else
+        to_vm = ("Uz VM tas kopā ar jauno produktu (banks.csv) nonāks" if ed["new_row"] else
                  "Uz VM tas nonāks" if not ed["original"] else "Uz VM tā nonāks")
         to_vm += " tikai pēc testa lietotnē un apstiprināšanas."
         mi = mi_wrote() or ed.get("origin") in ("mi", "new_mi")
@@ -527,7 +527,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         robot_keys = [k for k in manual[0] if k[4] == ed["name"]]
         if robot_keys:
             files[MANUAL_FILE] = (manual_csv({k: v for k, v in manual[0].items() if k not in robot_keys}), manual[1])
-            message += f"; {len(robot_keys)} rind{'a' if len(robot_keys) == 1 else 'as'} vairs netiek ievadītas manuāli"
+            message += f"; {len(robot_keys)} produkt{'am' if len(robot_keys) == 1 else 'iem'} likmes vairs neievada manuāli"
         try:
             result = vm_files.save_files(ctx.vm, files, ctx.user(), f"{ed['name']}.py: {message}")
         except ConflictError as e:  # lietotājs redz abas versijas
@@ -612,7 +612,7 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
         items = [ui.tags.li(ui.strong(label + ": "), status,
                             ui.div(error, class_="error-box mt-1") if error else None)
                  for label, status, error in res["rows"]]
-        return ui.div(head, ui.tags.ul(*items) if items else ui.p("Rindu statuss nav atrasts.", class_="status-muted"),
+        return ui.div(head, ui.tags.ul(*items) if items else ui.p("Produktu statuss nav atrasts.", class_="status-muted"),
                       ui.p("Statuss tabulā ir atjaunots.", class_="status-muted small"))
 
     @reactive.effect

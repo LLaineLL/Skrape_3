@@ -46,7 +46,7 @@ def manual_note(st: dict) -> str:
     deposit = row["produkts"] == PRODUCT_DEPOSIT
     what = (f"noguldījuma likmes pa termiņiem (lauki: {', '.join(map(str, st['terms']))} mēn.; citi termiņi arī derēs) "
             "un minimālo summu, ja norādīta" if deposit else "vienu krājkonta likmi")
-    return (f"[Lietotnes piezīme: lietotājs ievada likmes manuāli — bankas lapā traucē robotu pārbaude. Rinda: "
+    return (f"[Lietotnes piezīme: lietotājs ievada likmes manuāli — bankas lapā traucē robotu pārbaude. Produkts: "
             f"{st['label']}, segments {row['segments']}, saite {row['url']}, paveids „{st['values'][0]}”"
             f"{', jauna banka (sarakstā vēl nav)' if st['new_row'] else ''}. Ja lietotājs iedod ekrānšāviņu vai "
             f"tekstu ar likmēm, nolasi tikai EUR {what} — tikai šim segmentam un paveidam; ja nav skaidrs, kuru "
@@ -164,7 +164,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
 
     @tool
     def new_script(bank: str, product: str, segment: str, regcode: str, url: str, variant: str) -> str:
-        """Izveido jaunu tukšu skriptu un jaunu banks.csv rindu (vēl nenosūta uz VM).
+        """Izveido jaunu tukšu skriptu un jaunu produktu banku sarakstā (banks.csv; vēl nenosūta uz VM).
         bank — bankas īsais nosaukums, piem. luminor; product — noguldījums vai krājkonts;
         segment — Mājsaimniecība vai Uzņēmums; regcode — LV bankām reģ. nr., ārzemju — valsts kods
         (LT, EE…; no tā nosaka valsti); url — likmju lapa; variant — paveids (PAVEIDS)."""
@@ -191,7 +191,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
 
     @tool
     async def test_script() -> str:
-        """Notestē redaktorā esošo skriptu ar banks.csv rindu (rezultātu redz arī lietotājs)."""
+        """Notestē redaktorā esošo skriptu ar produktu no banku saraksta (rezultātu redz arī lietotājs)."""
         problem, result = await api.test()
         if problem:
             return f"Sintakses kļūda: {problem}"
@@ -245,8 +245,8 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         if st is None:
             return
         row = st["row"]
-        how = ("ar new_script (bank, product, segment, regcode, url, variant no šīs rindas)" if st["new_row"] else
-               f"ar write_script(name=\"{row['skripts']}\") — rinda jau ir sarakstā")
+        how = ("ar new_script (bank, product, segment, regcode, url, variant no šī produkta)" if st["new_row"] else
+               f"ar write_script(name=\"{row['skripts']}\") — produkts jau ir sarakstā")
         chat.update_user_input(value=(
             f"Lūdzu, pārbaudi, vai bankas lapa {row['url']} atveras bez robotu pārbaudes (fetch_page; ja vajag — "
             f"browser=true). Ja likmes ir redzamas, pasaki to un piedāvā uzrakstīt skriptu {row['skripts']}.py "

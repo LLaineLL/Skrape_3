@@ -136,7 +136,7 @@ def test_sheet_tabs_like_excel(vm):
     df, refs = bank_rows.tab_view(bank_rows.NO_EXCEL_TAB, table, scripts, latest, sheets)
     assert refs == [(4, "citadele_krajkonts"), (None, "swedbank_common")]
     assert list(df["Statuss"]) == ["kļūda", bank_rows.HELPER] and df.loc[1, "Banka"] == ""
-    assert list(df.columns) == ["Skripts", "Statuss", "Laiks", "Banka", "Produkts", "Segments", "Valsts"]
+    assert list(df.columns) == ["Skripts", "Statuss", "Laiks", "Banka", "Produkta veids", "Segments", "Valsts"]
 
 
 SHEETS = [SheetDef("Noguldījumi", "noguldījums", (1, 12)), SheetDef("Visi", "noguldījums", (12,)),
@@ -153,7 +153,7 @@ def test_row_sheets_and_message():
     assert bank_rows.join_sheets(["Visi", "Nav", "Noguldījumi"], SHEETS) == "Noguldījumi;Visi;Nav"
     message = bank_rows.change_message("Citadele", row, row | {"url": "https://b.lv", "lapas": "Visi"}, "jauna lapa")
     assert message == "banks.csv: Citadele (noguldījums, Mājsaimniecība) — mainīts: saite, rezultātu tabulas; jauna lapa"
-    assert bank_rows.change_message("X", None, row, "").endswith("pievienota rinda")
+    assert bank_rows.change_message("X", None, row, "").endswith("pievienots produkts")
     with pytest.raises(ValueError, match="saite"):
         bank_rows.clean_values(row | {"url": "a.lv"}, ["a_noguldijums"], SHEETS)
     assert bank_rows.clean_values(row, ["a_noguldijums"], SHEETS)["lapas"] == "Noguldījumi;Visi"
@@ -212,7 +212,7 @@ def test_sheet_edit_rename_delete_and_kind():
                           {"produkts": "krājkonts", "lapas": "Krājkonti"}])
     table = sheet_edit.sheets_table(SHEETS, banks)
     assert list(table["Tabula (Excel lapa)"]) == ["Noguldījumi", "Visi", "Krājkonti", "Info"]
-    assert list(table["Rindas"])[:3] == [1, 1, 1]
+    assert list(table["Produkti"])[:3] == [1, 1, 1]
     assert list(sheet_edit.rename_in_banks(banks, "Visi", "Kopā")["lapas"]) == ["Noguldījumi;Kopā", "Krājkonti"]
     assert list(sheet_edit.rename_in_banks(banks, "Visi", "Noguldījumi")["lapas"])[0] == "Noguldījumi"
     assert list(sheet_edit.remove_from_banks(banks, "Krājkonti")["lapas"]) == ["Noguldījumi;Visi", ""]
@@ -227,7 +227,7 @@ def test_sheet_edit_rename_delete_and_kind():
     assert sheet_edit.form_sheet("K", "krājkonts", "x") == SheetDef("K", "krājkonts")
     old, new = SHEETS[1], SheetDef("Kopā", "noguldījums", (6, 12))
     assert sheet_edit.change_message(old, new, "", 1) == (
-        "excel_lapas.csv: lapa „Kopā” — mainīts: nosaukums „Visi” → „Kopā”, termiņi 6;12; mainītas 1 banku saraksta rindas")
+        "excel_lapas.csv: lapa „Kopā” — mainīts: nosaukums „Visi” → „Kopā”, termiņi 6;12; mainīti 1 banku produkti")
 
 
 def test_sheets_and_rows_one_commit(vm, monkeypatch):
@@ -332,7 +332,7 @@ def test_product_problems(vm):
     bigbank = {"regcode": "40103200513", "url": "https://www.bigbank.lv/privatpersonam/noguldijumi/",
                "segments": "Mājsaimniecība", "valsts": "LV", "produkts": "noguldījums"}
     wrong = pd.concat([banks, pd.DataFrame([{**bigbank, "skripts": "citadele_krajkonts"}])], ignore_index=True)
-    assert "7. rinda: skripts citadele_krajkonts.py paredzēts produktam „krājkonts”" in vm_files.product_problems(vm, wrong)
+    assert "7. rinda: skripts citadele_krajkonts.py paredzēts produkta veidam „krājkonts”" in vm_files.product_problems(vm, wrong)
     helper = pd.concat([banks, pd.DataFrame([{**bigbank, "skripts": "swedbank_common"}])], ignore_index=True)
     assert "nav konstantes PRODUCT" in vm_files.product_problems(vm, helper)
     missing = pd.concat([banks, pd.DataFrame([{**bigbank, "skripts": "bigbank_noguldijums"}])], ignore_index=True)

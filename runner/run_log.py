@@ -33,7 +33,7 @@ def result_record(started: datetime, results: list[EntryResult], excel_name: str
     elif excel_error:
         reason = f"Excel netika izveidots: {excel_error}"
     elif failed:
-        reason = f"neizdevās {len(failed)} no {len(results)} rindām"
+        reason = f"neizdevās {len(failed)} no {len(results)} produktiem"
     else:
         reason = "Excel netika izveidots"
     return {
