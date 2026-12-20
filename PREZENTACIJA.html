@@ -11,10 +11,10 @@
     --red: #b91c1c; --red-soft: #fee2e2; --yellow: #a16207; --yellow-soft: #fef9c3;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #111827; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); }
+  html, body { margin: 0; height: 100%; background: #e6e9f2; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); }
   #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #deck { width: 1600px; height: 900px; position: relative; transform-origin: center center; flex: none; }
-  .slide { position: absolute; inset: 0; background: #fff; padding: 70px 90px 80px; display: none; flex-direction: column; }
+  .slide { position: absolute; inset: 0; background: linear-gradient(135deg, #f6f8ff 0%, #fbf8f4 100%); padding: 70px 90px 80px; display: none; flex-direction: column; }
   .slide.active { display: flex; }
   .slide h2 { font-size: 54px; margin: 0 0 8px; color: var(--blue); letter-spacing: -0.5px; }
   .slide .lead { font-size: 28px; color: var(--muted); margin: 0 0 36px; }
@@ -37,18 +37,18 @@
   .rob { background: var(--yellow-soft); color: var(--yellow); }
 
   /* Titulslaids */
-  .title { background: linear-gradient(135deg, #1e3a8a, #1d4ed8 60%, #2563eb); color: #fff; justify-content: center; }
-  .title h1 { font-size: 66px; line-height: 1.1; margin: 0 0 14px; }
-  .title p { font-size: 30px; margin: 0 0 12px; opacity: .9; }
-  .title .goal { font-size: 26px; line-height: 1.4; margin: 22px 0 30px; padding: 16px 24px; border-left: 6px solid #fde047; background: rgba(255,255,255,.1); border-radius: 0 12px 12px 0; max-width: 1300px; }
-  .title .goal b { color: #fde047; }
+  .title { background: linear-gradient(135deg, #dce8fb 0%, #e8e2f7 50%, #fbe6df 100%); color: var(--ink); justify-content: center; }
+  .title h1 { color: #1e3a8a; font-size: 66px; line-height: 1.1; margin: 0 0 14px; }
+  .title p { font-size: 30px; margin: 0 0 12px; color: #374151; }
+  .title .goal { font-size: 26px; line-height: 1.4; margin: 22px 0 30px; padding: 16px 24px; border-left: 6px solid #f4b400; background: rgba(255,255,255,.6); border-radius: 0 12px 12px 0; max-width: 1300px; }
+  .title .goal b { color: #1e3a8a; }
   .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
-  .pillar { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); border-radius: 16px; padding: 20px 24px; }
-  .pillar .pi { width: 48px; height: 48px; border-radius: 12px; background: #fff; color: var(--blue); font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
-  .pillar h3 { margin: 0 0 8px; font-size: 25px; line-height: 1.25; }
-  .pillar p { font-size: 20px; line-height: 1.4; margin: 0; opacity: .85; }
-  .title .meta { margin-top: 34px; font-size: 22px; opacity: .75; }
-  .title .foot { color: rgba(255,255,255,.6); border-color: rgba(255,255,255,.25); }
+  .pillar { background: rgba(255,255,255,.65); border: 1px solid rgba(30,58,138,.15); border-radius: 16px; padding: 20px 24px; }
+  .pillar .pi { width: 48px; height: 48px; border-radius: 12px; background: var(--blue-soft); color: var(--blue); font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .pillar h3 { color: #1e3a8a; margin: 0 0 8px; font-size: 25px; line-height: 1.25; }
+  .pillar p { font-size: 20px; line-height: 1.4; margin: 0; color: #374151; }
+  .title .meta { margin-top: 34px; font-size: 22px; color: var(--muted); }
+  .title .foot { border-color: rgba(30,58,138,.15); }
 
   /* Plūsma */
   .flow { display: flex; align-items: stretch; gap: 0; margin: 10px 0 30px; }
@@ -101,7 +101,7 @@
   .stat .t { font-size: 20px; color: var(--muted); }
 
   /* Navigācija */
-  #bar { position: fixed; left: 0; bottom: 0; height: 5px; background: #3b82f6; transition: width .2s; }
+  #bar { position: fixed; left: 0; bottom: 0; height: 5px; background: #93b4f5; transition: width .2s; }
   #hint { position: fixed; right: 16px; top: 10px; transition: opacity .5s; color: #9ca3af; font-size: 13px; font-family: system-ui; }
 
   @media print {
