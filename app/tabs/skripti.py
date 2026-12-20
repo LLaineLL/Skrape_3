@@ -318,7 +318,7 @@ def tab_server(input, output, session, ctx: Ctx):
     def no_vm():
         return need_vm(ctx)
 
-    skripti_pivot.pivot_server(input, overview, buttons_for, run_action, module.resolve_id("pivot_action"))
+    skripti_pivot.pivot_server(input, ctx, overview, buttons_for, run_action, module.resolve_id("pivot_action"))
 
     @render.ui
     def rows():

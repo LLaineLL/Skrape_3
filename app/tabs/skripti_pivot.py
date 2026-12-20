@@ -10,6 +10,8 @@ from shiny import module, reactive, render, ui
 
 import bank_rows
 import excel_grid
+import vm_files
+from .common import call
 
 
 def _proxy(target: str, label: str, cls: str, title: str = ""):
@@ -31,13 +33,14 @@ def pivot_card():
     return ui.card(note, toolbar, ui.div(ui.output_ui("pivot_table"), class_="excel-grid"))
 
 
-def pivot_server(input, overview, buttons_for, run_action, action_id: str) -> None:
+def pivot_server(input, ctx, overview, buttons_for, run_action, action_id: str) -> None:
     @reactive.calc
     def pivot():
         data = overview()
         if data is None:
             return None
-        return bank_rows.pivot_view(data["table"], data["scripts"], data["latest"], data["sheets"])
+        variants = call(vm_files.script_variants, ctx.vm, data["scripts"]) or {}
+        return bank_rows.pivot_view(data["table"], data["scripts"], data["latest"], data["sheets"], variants)
 
     @render.ui
     def pivot_table():
@@ -48,7 +51,7 @@ def pivot_server(input, overview, buttons_for, run_action, action_id: str) -> No
         actions = [buttons_for(n, idx, script, row_buttons=False, target=action_id)
                    for n, (idx, script) in enumerate(refs)]
         return excel_grid.table(df, key="Skriptu pārvaldība", actions=actions, actions_last=True,
-                                merged=["Banka", "Lapa"], colors={"Statuss": bank_rows.STATUS_COLORS})
+                                merged=["Banka"], colors={"Statuss": bank_rows.STATUS_COLORS})
 
     @reactive.effect
     @reactive.event(input.pivot_action)

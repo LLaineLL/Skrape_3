@@ -177,14 +177,17 @@ def _script_bank(name: str, table: pd.DataFrame) -> str:
     return str(same["banka"].iloc[0] or same["regcode"].iloc[0]) if len(same) else ""
 
 
-def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef]):
+def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef],
+               variants: dict[str, str] | None = None):
     """„Skriptu pārvaldība”: Banka → Lapa (rezultātu tabula) → Paveids → Skripts, Statuss; rinda, kas ir vairākās
-    lapās, redzama katrā; rindas bez lapas un skripti bez rindām — bankas beigās."""
-    order = {s.title: n for n, s in enumerate(sheets)}
+    lapās, redzama katrā; rindas bez lapas un skripti bez rindām — bankas beigās.
+    Paveids — skripta pašreizējais PAVEIDS (variants); ja nav zināms — no pēdējām likmēm vai rindas nosaukuma."""
+    order, variants = {s.title: n for n, s in enumerate(sheets)}, variants or {}
     items = []
     for i, r in table.iterrows():
         bank = str(r["banka"] or r["regcode"])
-        variant = last_variant(latest, r) or str(r.get("nosaukums", "") or "").strip()
+        variant = (variants.get(r["skripts"]) or last_variant(latest, r)
+                   or str(r.get("nosaukums", "") or "").strip())
         positions = parse_lapas(r["lapas"])
         for title in row_sheets(r, sheets) or [NO_SHEET]:
             pos = positions.get(title)
@@ -195,7 +198,7 @@ def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sh
         if n not in used:
             bank = _script_bank(n, table)
             items.append(((bank.lower(), len(order) + 1, True, 0, n),
-                          [bank, NO_SHEET, "", f"{n}.py", HELPER if n.endswith("_common") else NO_ROW], (None, n)))
+                          [bank, NO_SHEET, variants.get(n, ""), f"{n}.py", HELPER if n.endswith("_common") else NO_ROW], (None, n)))
     items.sort(key=lambda x: x[0])
     df = pd.DataFrame([x[1] for x in items], columns=PIVOT_COLUMNS).astype(object).fillna("")
     return df, [x[2] for x in items]

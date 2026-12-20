@@ -84,12 +84,28 @@ def bank_scripts(vm) -> list[str]:
 
 def script_product(source: str) -> str | None:
     """Skripta konstante PRODUCT, nolasīta no teksta (skripts netiek izpildīts)."""
+    return script_constant(source, "PRODUCT")
+
+
+def script_variants(vm, names: list[str]) -> dict[str, str]:
+    """Katra skripta pašreizējais PAVEIDS (no VM faila, vienā komandā) — redzams uzreiz pēc skripta labošanas."""
+    found = vm.read_many([f"scrapers/{n}.py" for n in names])
+    out = {}
+    for rel, data in found.items():
+        value = script_constant(data.decode("utf-8", errors="replace"), "PAVEIDS")
+        if value:
+            out[rel.removeprefix("scrapers/").removesuffix(".py")] = value
+    return out
+
+
+def script_constant(source: str, name: str) -> str | None:
+    """Skripta teksta konstante (piem., PRODUCT, PAVEIDS), nolasīta bez skripta izpildes."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return None
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "PRODUCT" for t in node.targets):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
             if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
                 return node.value.value
             if isinstance(node.value, ast.Name):  # piem., PRODUCT = PRODUCT_SAVINGS

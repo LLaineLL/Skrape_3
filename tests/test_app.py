@@ -188,11 +188,11 @@ def test_pivot_view_groups_by_bank_and_sheet():
                           base | {"banka": "A", "skripts": "a_noguldijums", "lapas": ""},
                           base | {"banka": "B", "skripts": "b_cits", "lapas": "Noguldījumi", "nosaukums": "Cits"}])
     df, refs = bank_rows.pivot_view(table, ["a_noguldijums", "b_noguldijums", "b_cits", "b_common"],
-                                    pd.DataFrame(), SHEETS)
+                                    pd.DataFrame(), SHEETS, {"b_cits": "Krājkase"})
     assert list(df.columns) == bank_rows.PIVOT_COLUMNS
     assert df[["Banka", "Lapa", "Paveids", "Skripts"]].values.tolist() == [
         ["A", bank_rows.NO_SHEET, "", "a_noguldijums.py"],
-        ["B", "Noguldījumi", "Cits", "b_cits.py"],
+        ["B", "Noguldījumi", "Krājkase", "b_cits.py"],  # skripta PAVEIDS pirms rindas nosaukuma
         ["B", "Noguldījumi", "", "b_noguldijums.py"],
         ["B", "Visi", "", "b_noguldijums.py"],
         ["B", bank_rows.NO_SHEET, "", "b_common.py"]]
@@ -460,3 +460,12 @@ def test_vm_code_status(vm, monkeypatch):
     status = vm_version.code_status(vm)
     assert status.differ == ["runner/export.py"] and status.missing == ["runner/notify.py"]
     assert not status.up_to_date
+
+
+def test_script_variants_from_vm_files(vm):
+    """„Skriptu pārvaldība” paveidu nolasa no skripta faila (PAVEIDS), nevis tikai no pēdējām likmēm."""
+    names = vm_files.bank_scripts(vm)
+    variants = vm_files.script_variants(vm, names)
+    assert variants and set(variants) <= set(names)
+    assert vm_files.script_constant('PAVEIDS = "Krājkase"\n', "PAVEIDS") == "Krājkase"
+    assert vm_files.script_constant("def (", "PAVEIDS") is None
