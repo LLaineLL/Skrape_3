@@ -250,3 +250,23 @@ body.app-ended #shiny-disconnected-overlay { display: none; }
 .result-table td.changed, .legend-changed { background: #f8d7da; }
 .legend-changed { padding: 0 .4rem; border: 1px solid #e3a7ad; }
 .ai-item { border-bottom: 1px solid #e9ecef; padding: .5rem 0 .8rem; }
+
+/* Sadaļa „Sākums” (tabs/sakums.py): apraksts un plūsmas shēma */
+.home-icon { vertical-align: -2px; }
+.intro-text { max-width: 60rem; font-size: 1.02rem; }
+.flow { margin-top: .5rem; display: grid; grid-template-columns: repeat(7, auto); justify-content: start;
+  align-items: stretch; gap: .2rem .3rem; }
+.flow > div > .flow-box { height: 100%; }
+.flow-box { border: 2px solid #9ec5fe; background: #f1f6fd; border-radius: .6rem; padding: .5rem .8rem;
+  min-width: 9rem; max-width: 14rem; }
+.flow-title { font-weight: 600; color: #0b4f8a; }
+.flow-text { font-size: .8rem; color: #495057; }
+.flow-app { border-color: #0d6efd; background: #e3eefb; }
+.flow-vm { border-color: #198754; background: #e9f5ee; }
+.flow-vm .flow-title { color: #146c43; }
+.flow-bank, .flow-user { background: #fff; }
+.flow-link { display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 5.5rem; }
+.flow-arrow { font-size: 1.6rem; line-height: 1; color: #6c757d; }
+.flow-label { font-size: .72rem; color: #6c757d; text-transform: uppercase; letter-spacing: .03em; }
+.flow-down { min-width: 0; padding: .1rem 0; flex-direction: row; gap: .4rem; }
+.flow-side { border-style: dashed; background: #fff; }

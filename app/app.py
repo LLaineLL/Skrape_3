@@ -22,7 +22,7 @@ load_dotenv(ROOT / ".env")
 import auth  # noqa: E402
 import vm_locks  # noqa: E402
 from sync.vm import VMClient, VMError  # noqa: E402
-from tabs import analitika, faili, iestatijumi, izmainas, parskats, vm_code  # noqa: E402
+from tabs import analitika, faili, iestatijumi, izmainas, parskats, sakums, vm_code  # noqa: E402
 from tabs.common import Ctx, release_all  # noqa: E402
 
 try:
@@ -69,7 +69,8 @@ head = ui.head_content(
 )
 
 def menu_items():
-    """Izvēlne kreisajā pusē: grupu virsraksti un zem tiem sadaļas."""
+    """Izvēlne kreisajā pusē: „Sākums” (redzams pirmais pēc pieteikšanās), grupu virsraksti un zem tiem sadaļas."""
+    yield ui.nav_panel(ui.span(sakums.HOME_ICON, " Sākums"), sakums.tab_ui(), value=sakums.TAB_ID)
     for heading, tabs in MENU:
         yield ui.nav_control(ui.div(heading, class_="menu-heading"))
         for title, module, tab_id in tabs:
