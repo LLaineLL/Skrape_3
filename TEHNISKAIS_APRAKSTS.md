@@ -428,7 +428,7 @@ Pēc pārejas MI plūsmas jāpārbauda ar izvēlēto modeli: labošana ar MI, �
 
 **Arhitektūras ierobežojumi**
 
-- **Viena VM.** Datubāze, vēsture un skriptu galvenā kopija ir vienā VM, un rezerves kopijā ir tikai `scrapers/` un `config/`. Ja VM pazūd, `data/` (vēsture, Excel faili) jāatjauno no mākoņa diska momentuzņēmuma, ja tāds ir iestatīts. Programma pati `data/` rezerves kopiju neveido.
+- **Viena VM.** Datubāze, vēsture un skriptu galvenā kopija ir vienā VM. Rezerves repozitorijā ir tikai `scrapers/` un `config/`, tāpēc šī programma vēstures un Excel failu (`data/`, `output/`) kopiju neveido. To paredzēts darīt ar atsevišķu procesu, kas rezultātus no VM nogādās lokālajā vidē, lai tie būtu pasargāti, ja VM pazūd.
 - **Vienlaikus notiek tikai viens skrāpēšanas notikums** (`flock`). Otrs pieprasījums gaida, līdz pirmais beidzas.
 - **Divi lietotāji.** Bloķēšana paredzēta nelielam lietotāju skaitam. Atzīme beidzas pēc 60 minūšu neaktivitātes. Ja lietotājs aizver pārlūku bez pogas „Beigt darbu”, otrs lietotājs var gaidīt līdz atzīmes beigām.
 - **Posit failu sistēma ir pagaidu.** Pēc pārstartēšanas Chromium tiek lejupielādēts no jauna (pirmais tests ir lēnāks), un kešs tiek notīrīts.
