@@ -85,6 +85,9 @@
   .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .tool { font-family: Consolas, monospace; font-size: 19px; background: var(--blue-soft); color: var(--blue); padding: 4px 10px; border-radius: 6px; }
   .tool.w { background: var(--yellow-soft); color: var(--yellow); }
+  .tl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; align-items: center; font-size: 20px; line-height: 1.25; }
+  .tl .tool { font-size: 18px; padding: 2px 8px; justify-self: start; }
+  .tn { font-size: 19px; margin: 10px 0 0; color: var(--muted); }
   .why { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 
   /* Drošība */
@@ -310,40 +313,44 @@
 <!-- 7. MI rīki un MCP -->
 <section class="slide">
   <h2>MI rīki un MCP</h2>
-  <p class="lead" style="margin-bottom:24px">MI izvēlas rīku, lietotne to izpilda (chatlas tool calling); rīki ir vienkārši arī mazākam modelim</p>
-  <div class="cols" style="flex:none">
-    <div class="card blue">
-      <h3>Skriptu labošanas čats</h3>
-      <div class="tools">
-        <span class="tool">list_banks</span><span class="tool">vm_errors</span><span class="tool">read_script</span>
-        <span class="tool">fetch_page</span><span class="tool w">new_script</span><span class="tool w">write_script</span>
-        <span class="tool w">test_script</span><span class="tool w">set_manual_rates</span>
+  <p class="lead" style="margin-bottom:18px">Rīki ir <b>šī projekta Python funkcijas</b>; MI izvēlas rīku, lietotne to izpilda (chatlas tool calling)</p>
+  <div class="cols" style="flex:none; gap:28px">
+    <div class="card blue" style="padding:14px 22px">
+      <h3 style="font-size:24px; margin-bottom:8px">Skriptu labošanas čats</h3>
+      <div class="tl">
+        <span class="tool">list_banks</span><span>banku saraksts ar statusu</span>
+        <span class="tool">vm_errors</span><span>pēdējās skrāpēšanas kļūdas VM</span>
+        <span class="tool">read_script</span><span>nolasa skriptu no VM</span>
+        <span class="tool">fetch_page</span><span>atver bankas lapu, saīsina HTML, pamana robotus</span>
+        <span class="tool">editor_state</span><span>kas tagad ir redaktorā</span>
+        <span class="tool w">new_script</span><span>jauns skripts + produkts (vēl ne VM)</span>
+        <span class="tool w">write_script</span><span>ieliek visu jauno skripta tekstu redaktorā</span>
+        <span class="tool w">test_script</span><span>testē redaktora skriptu, rezultātu redz arī cilvēks</span>
+        <span class="tool w">set_manual_rates</span><span>aizpilda manuālo likmju laukus no ekrānšāviņa</span>
       </div>
-      <p style="font-size:20px; margin:14px 0 0; color:var(--muted)">Dzeltenie maina tikai redaktora saturu; uz VM sūta tikai cilvēks</p>
+      <p class="tn">Dzeltenie maina tikai redaktora saturu; uz VM sūta tikai cilvēks</p>
     </div>
-    <div class="card green">
-      <h3>Analītikas čats (tikai lasīšana)</h3>
-      <div class="tools">
-        <span class="tool">results_overview</span><span class="tool">show_table</span><span class="tool">chart_history</span>
-        <span class="tool">chart_banks</span><span class="tool">chart_terms</span><span class="tool">find_anomalies</span>
+    <div class="card green" style="padding:14px 22px">
+      <h3 style="font-size:24px; margin-bottom:8px">Analītikas čats (tikai lasīšana)</h3>
+      <div class="tl">
+        <span class="tool">results_overview</span><span>kādi Excel faili, tabulas, kolonnas, bankas</span>
+        <span class="tool">show_table</span><span>rezultātu tabula; mainījušās likmes iekrāsotas</span>
+        <span class="tool">chart_history</span><span>likmes izmaiņas pa nedēļām (līnijas)</span>
+        <span class="tool">chart_banks</span><span>banku salīdzinājums (stabiņi)</span>
+        <span class="tool">chart_terms</span><span>likme pret termiņu noguldījumiem</span>
+        <span class="tool">find_anomalies</span><span>neparastas izmaiņas pret iepriekšējo failu</span>
       </div>
-      <p style="font-size:20px; margin:14px 0 0; color:var(--muted)">Grafikus zīmē lietotnes Plotly kods, nevis MI rakstīts kods</p>
+      <p class="tn">Grafikus zīmē lietotnes Plotly kods, nevis MI rakstīts kods</p>
     </div>
   </div>
-  <div class="why">
-    <div class="card">
-      <h3>Kāpēc MCP serveris nav izveidots</h3>
-      <ul>
-        <li>Lietotne pati izsauc MI un izpilda rīkus — starpslānis nav vajadzīgs</li>
-        <li>VM paliek bez MI, ar atvērtu tikai SSH portu</li>
-      </ul>
+  <div class="why" style="margin-top:16px">
+    <div class="card" style="padding:12px 22px">
+      <h3 style="font-size:23px; margin-bottom:6px">Kāpēc MCP serveris nav izveidots</h3>
+      <p class="tn" style="margin:0; color:var(--ink)">Lietotne pati izsauc MI un izpilda rīkus — starpslānis nav vajadzīgs; VM paliek bez MI, ar atvērtu tikai SSH</p>
     </div>
-    <div class="card">
-      <h3>Nākotnē (neobligāti)</h3>
-      <ul>
-        <li>Tos pašus <code>app/tools.py</code> rīkus var atvērt caur MCP</li>
-        <li>Tikai lasīšana: likmes, vēsture, statuss — Open WebUI vai Claude</li>
-      </ul>
+    <div class="card" style="padding:12px 22px">
+      <h3 style="font-size:23px; margin-bottom:6px">Nākotnē (neobligāti)</h3>
+      <p class="tn" style="margin:0; color:var(--ink)">Tās pašas <code>app/tools.py</code> funkcijas caur MCP, tikai lasīšanai, jebkuram MCP klientam (Open WebUI, Claude)</p>
     </div>
   </div>
   <div class="foot"><span>Likmju skrāpētājs</span><span class="num"></span></div>
