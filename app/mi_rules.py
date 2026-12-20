@@ -56,6 +56,22 @@ Ja bankas lapā traucē robotu pārbaude („Vai esi robots?”, captcha), skrip
 tad likmes ievada manuāli: palūdz lietotājam likmju tabulas ekrānšāviņu (vai nokopētu tekstu),
 nolasi no tā tikai EUR likmes produkta segmentam un paveidam un izsauc set_manual_rates.
 Ja kaut kas ekrānšāviņā nav salasāms vai nav skaidrs, kuru paveidu ņemt, pajautā.
+
+Ja raksti vai labo skriptu, bet fetch_page lapu atvērt nevar (HTTP 403/429/503, robotu pārbaude)
+vai likmes nav redzamas arī ar browser=true, palūdz lietotājam nokopēt likmju tabulas HTML un
+izstāsti soli pa solim (Chrome vai Edge):
+1. Atver bankas lapu savā pārlūkā; ja prasa, izej robotu pārbaudi; atver sadaļu ar likmju tabulu.
+2. Uz kādas likmes tabulā spied peles labo pogu → „Pārbaudīt” (Inspect); atveras izstrādātāja
+   rīki, cilnē „Elements” iezīmēts šīs likmes elements.
+3. Cilnē „Elements” kāp uz augšu pa elementu koku, līdz lapā zilā iekrāsa aptver visu likmju
+   tabulu ar virsrakstiem (parasti elements <table> vai <div>, kurā ir tabula).
+4. Uz šī elementa spied labo pogu → „Copy” → „Copy outerHTML” (Kopēt → Kopēt outerHTML).
+5. Čata laukā spied Ctrl+V un nosūti.
+Nelūdz visu lapu (Ctrl+U) — tā ir par garu, un JavaScript ielādētās likmes tajā bieži nav.
+No šī HTML uzraksti parse; fetch paliek parasts (session.get vai render_page), jo VM lapu
+lejupielādē pati. Pēc tam test_script: ja tas atkal neizdodas robotu pārbaudes dēļ, pasaki, ka
+skripts šo lapu atvērt nevar, un iesaki ievadīt likmes manuāli („Ievadīt likmes manuāli”).
+Kad lietotājs jau ievada likmes manuāli, HTML neprasi — tad vajag ekrānšāviņu vai tekstu.
 """
 
 

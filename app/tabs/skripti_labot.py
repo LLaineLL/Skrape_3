@@ -347,8 +347,11 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.p(note, class_="status-muted") if note else None,
             ui.output_ui("mi_test_out"),
             ui.div(ui.input_task_button("run_test", "Testēt lietotnē", label_busy="Testē lietotnē…"),
-                   ui.input_action_button("cancel_edit", "Atcelt izmaiņas", class_="btn-outline-secondary"),
+                   # data-overlay: smilšu pulkstenis uzreiz (editor.js) — bloķēšanas atzīmes noņemšana VM aizņem brīdi
+                   ui.input_action_button("cancel_edit", "Atcelt izmaiņas", class_="btn-outline-secondary",
+                                          **{"data-overlay": "Atceļ izmaiņas…"}),
                    ui.input_action_button("back_to_form", "Atpakaļ uz formu", class_="btn-outline-secondary",
+                                          **{"data-overlay": "Atver logu „Pievienot skriptu”…"},
                                           title="Labot bankas, segmenta, saites u.c. datus logā „Pievienot skriptu”; "
                                                 "skripts netiks saglabāts") if ed.get("form") else None,
                    # Bieži tieši šeit kļūst skaidrs, ka bankas lapu skrāpēt nevar (robotu pārbaude)

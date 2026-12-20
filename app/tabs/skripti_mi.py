@@ -34,7 +34,10 @@ IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]  # ekrānš
 
 def chat_card():
     return ui.card(
-        ui.card_header("MI asistents"),
+        ui.card_header(ui.div("MI asistents",
+                              ui.input_action_button("new_chat", "Jauna saruna", class_="btn-outline-secondary btn-sm",
+                                                     title="MI aizmirst iepriekšējo sarunu, un čats sākas no jauna"),
+                              class_="d-flex justify-content-between align-items-center")),
         ui.output_ui("chat_status"),
         ui.chat_ui("chat", placeholder="Raksti MI asistentam vai ielīmē ekrānšāviņu (Ctrl+V)…", height="650px",
                    show_history=False, width="100%", allow_attachments=IMAGE_TYPES))
@@ -81,6 +84,11 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         @reactive.event(input.create_new_ai, input.man_ai, input.man_site)
         def _no_llm_create():
             no_llm_notice()
+
+        @reactive.effect
+        @reactive.event(input.new_chat)
+        async def _clear():
+            await chat.clear_messages()
         return no_llm_notice
 
     sample = script_edit.template_text()
@@ -93,6 +101,15 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     # System prompt sarunas laikā nemaina: Claude domāšanas bloki ir piesaistīti tam, un izmaiņa
     # sarunas vidū dod API kļūdu „Invalid signature in thinking block”
     client = llm.make_client(base_prompt)
+    topic: list[str | None] = [None]  # skripts, par kuru ir pašreizējā saruna (None — vēl nav zināms)
+
+    def subject() -> str | None:
+        """Skripts, par kuru lietotājs tagad runā: manuālās ievades produkta, labojamais vai atvērtais."""
+        if manual.state() is not None:
+            return manual.state()["row"]["skripts"]
+        ed = editing()
+        rel = ed["rel"] if ed else current()
+        return rel.removeprefix("scrapers/")[:-3] if rel else None
 
     def open_script_note() -> str:
         """Ziņa MI pirms lietotāja teksta: kurš skripts atvērts un tā VM kļūda (lietotājs to čatā neredz)."""
@@ -171,6 +188,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         row = {"regcode": regcode.strip(), "url": url.strip(), "segments": segment,
                "valsts": bank_rows.country_from_regcode(regcode)}
         name = api.open_new(bank, product, row, origin="new_mi", paveids=variant)
+        topic[0] = name  # MI pats sāka šo skriptu sarunā — nākamā ziņa sarunu nenotīra
         return (f"Izveidots tukšs {name}.py un atvērts redaktorā. Tagad uzraksti skriptu ar write_script "
                 f"(PAVEIDS = {variant!r}).")
 
@@ -187,6 +205,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
             await api.set_text(text)
         else:
             api.open_existing(f"scrapers/{name}.py", start_text=text, origin="mi")
+            topic[0] = name
         return "Teksts ievietots redaktorā. Tagad izsauc test_script."
 
     @tool
@@ -217,9 +236,36 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
 
     chat = ui.Chat("chat", history=False, greeting=GREETING)
 
+    async def clear_chat() -> None:
+        client.set_turns([])  # MI aizmirst iepriekšējo sarunu (system prompt paliek tas pats)
+        await chat.clear_messages()
+
+    async def follow_topic(key: str | None, user_text: str | None = None) -> None:
+        """Ja saruna pāriet uz citu skriptu (produktu), iepriekšējā saruna tiek notīrīta, lai MI to nejauc."""
+        old = topic[0]
+        if not key or key == old:
+            return
+        topic[0] = key
+        if old is None:
+            return
+        await clear_chat()
+        await chat.append_message(f"*Jauna saruna par {key}.py — iepriekšējā saruna (par {old}.py) notīrīta, "
+                                  "MI to vairs neatceras.*")
+        if user_text is not None:  # lietotāja ziņa notīrīšanas laikā pazuda no čata — parāda to atkal
+            await chat.append_message({"role": "user", "content": user_text})
+
+    @reactive.effect
+    @reactive.event(input.new_chat)
+    async def _new_chat():
+        topic[0] = None
+        await clear_chat()
+
     @chat.on_user_submit
     async def _answer(user_input: str, attachments: list):
         # Čatā redzams lietotāja teksts; MI saņem to kopā ar piezīmi par atvērto skriptu (un ekrānšāviņus)
+        with reactive.isolate():
+            key = subject()
+        await follow_topic(key, user_input or "Ekrānšāviņš pielikumā.")
         with reactive.isolate():
             note = open_script_note()
         images = [content_image_url(a.data_url) for a in attachments or [] if a.mime in IMAGE_TYPES]
@@ -233,6 +279,9 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
         if not manual.from_form():
             return
         st = manual.state()
+        with reactive.isolate():
+            key = subject()
+        await follow_topic(key)  # cits produkts — iepriekšējā saruna tiek notīrīta pirms lūguma
         # Atbilde uzreiz (bez MI izsaukuma): saite un lūgums iedot ekrānšāviņu
         await chat.append_message(
             f"Bankas lapu aizsargā robotu pārbaude, tāpēc likmes ievadīsim kopā. Atver saiti: [{st['row']['url']}]"

@@ -91,14 +91,16 @@ def fetch_page(url: str, browser: bool = False) -> str:
             response = session.get(url)
             if response.status_code in (403, 429, 503):  # parasti — aizsardzība pret robotiem
                 raise ValueError(f"Lapa atteica (HTTP {response.status_code}) — iespējams, robotu aizsardzība; "
-                                 "mēģini browser=true, citādi lūdz lietotājam likmju tabulas ekrānšāviņu")
+                                 "mēģini browser=true, citādi lūdz lietotājam nokopēt likmju tabulas HTML "
+                                 "(soļi — noteikumos); manuālās ievades laikā — ekrānšāviņu")
             response.raise_for_status()
             html = response.text
     page = shorten_html(html)
     hint = "" if browser or "%" in page else "\n[Lapā nav „%” — iespējams, likmes ielādē JavaScript; mēģini browser=true]"
     if robot_check(html):
         hint += ("\n[Lietotnes piezīme: lapā, šķiet, ir robotu pārbaude (captcha) — skripts likmes no tās iegūt "
-                 "nevarēs; lūdz lietotājam likmju tabulas ekrānšāviņu]")
+                 "nevarēs; lūdz lietotājam nokopēt likmju tabulas HTML (soļi — noteikumos), manuālās "
+                 "ievades laikā — ekrānšāviņu]")
     return page + hint
 
 

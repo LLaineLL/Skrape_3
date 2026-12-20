@@ -265,7 +265,8 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                  class_="status-muted small mb-2"),
             ui.div(ui.input_action_button("man_send", "Apstiprināt un nosūtīt uz VM", class_="btn-primary busy-btn",
                                           **{"data-busy": "Nosūta uz VM…"}),
-                   ui.input_action_button("man_cancel", "Atcelt", class_="btn-outline-secondary"),
+                   ui.input_action_button("man_cancel", "Atcelt", class_="btn-outline-secondary",
+                                          **{"data-overlay": "Atceļ…"}),
                    # jaunai rindai — atpakaļ uz logu „Pievienot skriptu” ar ievadītajiem datiem (piem., cits segments)
                    ui.input_action_button("man_back", "Atpakaļ uz formu", class_="btn-outline-secondary ms-auto",
                                           title="Labot bankas, segmenta, saites u.c. datus; ievadītās likmes netiks saglabātas")
