@@ -165,6 +165,22 @@
   window.addEventListener("resize", close);
   document.addEventListener("scroll", (ev) => { if (popup && !popup.contains(ev.target)) close(); }, true);
 
+  // Ātrā atlase (piem., pogas „Kļūda” virs tabulas): kolonnā col rāda tikai vērtību value; value null — bez filtra
+  window.xfShowOnly = function (key, col, value) {
+    const table = document.querySelector(`.xf-table[data-key="${CSS.escape(key)}"]`);
+    if (!table) return;
+    const i = headers(table).findIndex((th) => th.dataset.col === col);
+    if (i < 0) return;
+    const filters = filtersOf(table);
+    if (value === null) {
+      delete filters[col];
+    } else {
+      const all = Array.from(table.tBodies[0].rows).map((tr) => text(tr.cells[i]));
+      filters[col] = new Set(all.filter((v) => v !== value));
+    }
+    apply(table);
+  };
+
   // Pēc Shiny pārzīmēšanas filtri tiek piemēroti no jauna (jaunais HTML ievietots pēc šī notikuma)
   $(document).on("shiny:value", () => setTimeout(() => document.querySelectorAll(".xf-table").forEach(apply), 0));
 })();

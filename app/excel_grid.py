@@ -15,13 +15,14 @@ def _classes(*names: str | None) -> str | None:
 
 def table(df: pd.DataFrame, key: str, actions: list | None = None, numbers: list[int] | None = None,
           colors: dict[str, dict[str, str]] | None = None, groups: list[tuple[str, int]] | None = None,
-          merged: list[str] | None = None, actions_last: bool = False) -> Tag:
+          merged: list[str] | None = None, actions_last: bool = False,
+          row_colors: list[str | None] | None = None) -> Tag:
     """df — šūnu teksts; actions — pogas katrai rindai (pirmā kolonna, bez filtra);
     numbers — kolonnu numuri df, kas līdzināti pa labi; colors — {kolonna: {vērtība: fona krāsa}};
     groups — virsraksti virs kolonnām [(teksts, df kolonnu skaits)], pirmajai grupai pieder arī pogu kolonna;
     grupas tiek iekrāsotas (xf-g0, xf-g1) un atdalītas ar biezāku līniju;
     merged — kolonnas (pēc kārtas no kreisās), kurās atkārtota vērtība netiek rādīta, kā apvienotās šūnas;
-    actions_last — pogu kolonna pēdējā (bez grupām)."""
+    actions_last — pogu kolonna pēdējā (bez grupām); row_colors — katras rindas fona krāsa (vai None)."""
     numbers, colors, merged = set(numbers or []), colors or {}, set(merged or [])
     group_of, starts = [], set()  # katras df kolonnas grupas nr. un grupu pirmās kolonnas
     for g, (_, size) in enumerate(groups or []):
@@ -58,7 +59,8 @@ def table(df: pd.DataFrame, key: str, actions: list | None = None, numbers: list
                                  style=f"background-color: {color}" if color else None))
         if actions is not None and actions_last:
             cells.append(tags.td(actions[n], class_="xf-actions"))
-        body.append(tags.tr(*cells))
+        color = row_colors[n] if row_colors else None
+        body.append(tags.tr(*cells, style=f"background-color: {color}" if color else None))
     return tags.div(
         tags.div(tags.table(tags.thead(*head_rows), tags.tbody(*body), class_="xf-table", **{"data-key": key}),
                  class_="xf-wrap"),
