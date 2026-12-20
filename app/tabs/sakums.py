@@ -10,14 +10,15 @@ HOME_ICON = ui.HTML('<svg class="home-icon" viewBox="0 0 16 16" width="16" heigh
                     '<path d="M8 1.5 1 7.6h2v6.9h4v-4.5h2v4.5h4V7.6h2z" fill="currentColor"/></svg>')
 
 INTRO = [
-    "Šī lietotne apkopo banku termiņnoguldījumu un krājkontu likmes no banku mājaslapām un sagatavo tās Excel "
-    "failā ar rezultātu tabulām.",
-    "Skrāpēšanu reizi nedēļā veic virtuālā mašīna (VM): tā palaiž katras bankas skriptu, saglabā likmju vēsturi "
-    "un e-pastā paziņo, kas izdevās un kas ne.",
-    "Lietotnē var pārvaldīt skriptus, banku produktus un rezultātu tabulas, palaist skrāpēšanu VM un analizēt "
-    "likmju izmaiņas.",
-    "Ja skripts vairs nedarbojas, to var izlabot kopā ar MI asistentu — izmaiņas nonāk VM tikai pēc testa "
-    "lietotnē un tava apstiprinājuma.",
+    "Iknedēļas banku termiņnoguldījumu un krājkontu likmju skrāpēšanu veic virtuālā mašīna (VM), nevis šī "
+    "lietotne: VM pēc grafika palaiž katras bankas skriptu, saglabā likmju vēsturi, izveido Excel failu ar "
+    "rezultātu tabulām un e-pastā paziņo, kas izdevās un kas ne.",
+    "Šī lietotne galvenokārt paredzēta skrāpēšanas skriptu pārvaldīšanai, nevis to regulārai izpildei.",
+    "To lieto problēmgadījumos: ja skripts vairs nedarbojas, to var izlabot kopā ar MI asistentu (izmaiņas "
+    "nonāk VM tikai pēc testa lietotnē un tava apstiprinājuma), bet, ja bankas lapā traucē robotu pārbaude, "
+    "likmes var ievadīt manuāli vai iedot MI asistentam likmju tabulas ekrānšāviņu.",
+    "Lietotne noder arī analītikai: tajā var apskatīt rezultātu tabulas, salīdzināt likmju izmaiņas un "
+    "lejupielādēt Excel failus.",
 ]
 
 
