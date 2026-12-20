@@ -1,4 +1,4 @@
-"""Sadaļas „Veikt izmaiņas” cilne „Skripti”: skripti grupēti Banka → Lapa → Paveids → Skripts, Statuss.
+"""Sadaļas „Veikt izmaiņas” cilne „Skripti”: Statuss (blakus „Darbības”), skripti grupēti Banka → Lapa → Paveids → Skripts.
 
 Mērķis — lai lietotājs jūt, ka labo skriptu (KĀ likmes nolasa), nevis banku saraksta rindu. Rindas pogas ir tikai
 skripta pogas („Apskatīt/labot skriptu”, „Ar MI testēt vietni”, „Ievadīt likmes”); tās apstrādā tas pats modulis

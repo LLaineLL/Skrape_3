@@ -167,7 +167,7 @@ def no_excel_view(table: pd.DataFrame, scripts: list[str], sheets: list[SheetDef
     return df, [x[1] for x in rows]
 
 
-PIVOT_COLUMNS = ["Banka", "Lapa", "Paveids", "Skripts", "Statuss"]
+PIVOT_COLUMNS = ["Statuss", "Banka", "Lapa", "Paveids", "Skripts"]  # Statuss — blakus „Darbības”
 NO_SHEET = "— (nav nevienā rezultātu tabulā)"
 
 
@@ -180,7 +180,7 @@ def _script_bank(name: str, table: pd.DataFrame) -> str:
 
 def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sheets: list[SheetDef],
                variants: dict[str, str] | None = None):
-    """„Skripti”: Banka → Lapa (rezultātu tabula) → Paveids → Skripts, Statuss; rinda, kas ir vairākās
+    """„Skripti”: Statuss, Banka → Lapa (rezultātu tabula) → Paveids → Skripts; rinda, kas ir vairākās
     lapās, redzama katrā; rindas bez lapas un skripti bez rindām — bankas beigās.
     Paveids — kā rezultātu tabulā: rindas „nosaukums”, ja tas ir (ja atšķiras no skripta PAVEIDS — tas iekavās),
     citādi skripta pašreizējais PAVEIDS (variants) vai no pēdējām likmēm."""
@@ -197,13 +197,13 @@ def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sh
         for title in row_sheets(r, sheets) or [NO_SHEET]:
             pos = positions.get(title)
             sort = (bank.lower(), order.get(title, len(order)), pos is None, pos or 0, str(r["skripts"]))
-            items.append((sort, [bank, title, variant, f"{r['skripts']}.py", r["statuss"]], (i, r["skripts"])))
+            items.append((sort, [r["statuss"], bank, title, variant, f"{r['skripts']}.py"], (i, r["skripts"])))
     used = set(table["skripts"])
     for n in scripts:
         if n not in used:
             bank = _script_bank(n, table)
             items.append(((bank.lower(), len(order) + 1, True, 0, n),
-                          [bank, NO_SHEET, variants.get(n, ""), f"{n}.py", HELPER if n.endswith("_common") else NO_ROW], (None, n)))
+                          [HELPER if n.endswith("_common") else NO_ROW, bank, NO_SHEET, variants.get(n, ""), f"{n}.py"], (None, n)))
     items.sort(key=lambda x: x[0])
     df = pd.DataFrame([x[1] for x in items], columns=PIVOT_COLUMNS).astype(object).fillna("")
     return df, [x[2] for x in items]
