@@ -235,8 +235,12 @@ def tab_server(input, output, session, ctx: Ctx):
         email_text = f"E-pasts: {email}" + (f" — {data['epasta_kļūda']}" if data.get("epasta_kļūda") else "")
         text = data.get("teksts", "")
         no_excel = "nav izveidots" in data.get("temats", "") or excel_line(text).startswith("Excel fails netika")
+        # Redzams temats un rinda par Excel failu; pārējais (katra rinda, brīdinājumi) — sakļauts, lai skats kompakts
+        line = excel_line(text)
         return ui.div(ui.div(ui.strong(data.get("temats", "")), class_="summary-bad" if no_excel else None),
-                      summary_view(text),
+                      ui.div(line, class_="summary-box mt-2 " + ("summary-bad" if no_excel else "summary-good"))
+                      if line else None,
+                      ui.tags.details(ui.tags.summary("Detalizēts kopsavilkums", class_="mt-2"), summary_view(text)),
                       ui.p(email_text, class_="status-ok mt-2" if email == "nosūtīts" else "status-muted mt-2"))
 
     @render.ui

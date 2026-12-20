@@ -34,10 +34,7 @@ def pivot_card():
         _proxy("reload", "Pārlādēt", "btn-outline-secondary",
                "Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes"),  # smilšu pulkstenis — no oriģinālās pogas
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
-    note = ui.p("Katrs skripts nosaka, KĀ no bankas lapas tiek nolasītas likmes. Rinda redzama katrā rezultātu "
-                "tabulā, kurā skripta likmes nonāk. Lai mainītu, KURU lapu skrāpēt vai kurās tabulās likmes nonāk, "
-                "izmanto cilni „Banku produkti”.", class_="info-note")
-    return ui.card(note, toolbar, ui.div(ui.output_ui("pivot_table"), class_="excel-grid"))
+    return ui.card(toolbar, ui.div(ui.output_ui("pivot_table"), class_="excel-grid"))
 
 
 def pivot_server(input, ctx, overview, buttons_for, run_action, action_id: str) -> None:

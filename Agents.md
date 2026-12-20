@@ -247,7 +247,7 @@ Automātiskos e-pastus (palaidiena kopsavilkumu) VM sūta ar **SMTP**, izmantojo
 - Iestatījumi VM `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `EMAIL_TO` (vairāki saņēmēji, atdalīti ar komatu).
 - Tikai šifrēts savienojums ar autentifikāciju: ports **587** (STARTTLS) vai **465** (SSL). Portu 25 neizmanto: Google Cloud un Azure izejošo savienojumu uz to bloķē.
 - Izstrādē var lietot, piemēram, atsevišķu Gmail kontu ar lietotnes paroli (app password); ieviešanā — organizācijas SMTP serveri vai releju, kura adresi un piekļuvi iedod IT.
-- E-pasta kļūda neaptur palaidienu: kopsavilkums vienmēr tiek saglabāts failā `data/pedejais_kopsavilkums.json` un žurnālā, un lietotne to parāda saskarnē (4. sadaļas 9. funkcija).
+- E-pasta kļūda neaptur palaidienu: kopsavilkums vienmēr tiek saglabāts failā `data/pedejais_kopsavilkums.json` un žurnālā, un lietotne to parāda saskarnē (4. sadaļas 9. funkcija): cilnē „Skriptu iedarbināšana virtuālajā mašīnā (VM)” redzams temats, rinda par Excel failu un e-pasta statuss, bet detalizētais saturs (katra rinda, brīdinājumi) ir sakļauts zem „Detalizēts kopsavilkums”.
 - Ja organizācijas pasta serveris SMTP ar paroli neatļauj (piemēram, Microsoft 365, kur paroles autentifikācija SMTP tiek atslēgta), sūtīšanas veidu maina tikai modulī `runner/notify.py` (piem., Microsoft Graph API), nemainot pārējo kodu.
 
 ## Ārējā sistēma (žurnāls un Excel faili)
