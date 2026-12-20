@@ -33,6 +33,7 @@ class ManualApi:
     open_row: Callable[[int], bool]         # esoša saraksta rinda (indekss tabulā)
     from_form: Callable[[], bool]           # logs „Pievienot likmes manuāli” → jauna banka
     fill: Callable[[str, dict, float | None], str]  # MI aizpilda laukus; atgriež pārbaudes kļūdu vai ""
+    from_script: Callable[[dict, str | None], bool]  # no skripta labošanas (rinda no labošanas stāvokļa)
 
 
 def _fmt(value) -> str:
@@ -120,6 +121,24 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
             return False
         ui.modal_remove()
         return True
+
+    def from_script(ed: dict, choice: str | None) -> bool:
+        """Skripta labošanas logā „Ievadīt likmes manuāli”: tās pašas rindas likmes (labošana jau beigta).
+        Esošai rindai — kā rindas poga „Ievadīt likmes”; jaunai (vēl nav banku sarakstā) — jauna rinda."""
+        data = overview()
+        rows = script_edit.test_rows(ed["banks_df"], ed["name"])
+        if data is None or rows.empty:
+            ui.notification_show("Šim skriptam nav rindas, kurai ievadīt likmes", type="warning")
+            return False
+        picked = rows.loc[int(choice)] if choice and int(choice) in rows.index else rows.iloc[0]
+        key = manual_rates.row_key(picked)
+        for idx, r in data["table"].iterrows():
+            if manual_rates.row_key(r) == key:
+                return open_row(idx)
+        row = {c: "" if pd.isna(picked.get(c)) else str(picked.get(c, "")) for c in BANKS_COLUMNS}
+        return open_state({"row": row, "new_row": True, "terms": manual_rates.terms_for(row, data["sheets"]),
+                           "label": f"{ed['name']} ({row['produkts']}, {row['segments']})",
+                           "values": (row["nosaukums"], {}, None)})
 
     @reactive.effect
     @reactive.event(input.man_manual)
@@ -361,4 +380,4 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                 ui.notification_show(f"{label}: likmes saglabātas VM — tabulā statuss „Traucē robots”",
                                      type="message", duration=8)
 
-    return ManualApi(state, open_row, from_form, fill)
+    return ManualApi(state, open_row, from_form, fill, from_script)

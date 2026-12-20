@@ -386,6 +386,32 @@ def tab_server(input, output, session, ctx: Ctx):
                     class_="status-muted")
 
     api = skripti_labot.edit_server(input, session, ctx, current, editing, editor_id)
+
+    @reactive.effect
+    @reactive.event(input.to_manual)
+    def _ask_to_manual():  # skripta labošanas logā — pāreja uz manuālu likmju ievadi
+        ui.modal_show(ui.modal(
+            ui.p("Skripta izmaiņas netiks saglabātas, un tajā pašā logā atvērsies likmju manuāla ievade šai rindai. "
+                 "MI asistents paliek blakus — tam var iedot likmju tabulas ekrānšāviņu."),
+            title="Ievadīt likmes manuāli?", easy_close=True,
+            footer=ui.div(ui.modal_button("Atcelt"),
+                          ui.input_action_button("to_manual_ok", "Ievadīt likmes manuāli", class_="btn-warning"),
+                          class_="d-flex gap-2")))
+
+    @reactive.effect
+    @reactive.event(input.to_manual_ok)
+    def _to_manual():
+        ui.modal_remove()
+        ed = editing()
+        if not ed:
+            return
+        try:
+            choice = input.test_row()
+        except SilentException:
+            choice = None
+        api.stop()
+        current.set(None)
+        manual_api.from_script(ed, choice)
     site_test = skripti_mi.chat_server(input, session, ctx, api, current, editing, manual_api)
 
     @render.data_frame

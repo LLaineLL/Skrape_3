@@ -42,6 +42,7 @@ class EditApi:
     set_text: Callable[[str], Awaitable[None]]
     text: Callable[[], str]
     test: Callable[[], Awaitable[tuple]]
+    stop: Callable[[], None]                 # beidz labošanu bez saglabāšanas (noņem bloķēšanas atzīmes)
 
 
 def edit_buttons():
@@ -318,6 +319,9 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             ui.output_ui("mi_test_out"),
             ui.div(ui.input_task_button("run_test", "Testēt lietotnē", label_busy="Testē lietotnē…"),
                    ui.input_action_button("cancel_edit", "Atcelt izmaiņas", class_="btn-outline-secondary"),
+                   # Bieži tieši šeit kļūst skaidrs, ka bankas lapu skrāpēt nevar (robotu pārbaude)
+                   ui.input_action_button("to_manual", "Ievadīt likmes manuāli", class_="btn-outline-warning ms-auto",
+                                          title="Ja bankas lapā traucē robotu pārbaude un skriptu nevar uzrakstīt"),
                    class_="d-flex gap-2"),
             ui.output_ui("test_out"),
             class_="mt-3")
@@ -602,4 +606,4 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
             # Logs varēja būt aizvērts — tad rezultātu atver no jauna
             ui.modal_show(run_modal(name))
 
-    return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now)
+    return EditApi(open_existing, open_new, create_for_ai, set_text, editor_text, test_now, stop_editing)
