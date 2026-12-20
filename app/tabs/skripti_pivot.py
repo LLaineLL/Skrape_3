@@ -59,7 +59,7 @@ def pivot_server(input, ctx, overview, buttons_for, run_action, action_id: str) 
         df, refs = found
         actions = [buttons_for(n, idx, script, row_buttons=False, target=action_id)
                    for n, (idx, script) in enumerate(refs)]
-        table = excel_grid.table(df, key=TABLE_KEY, actions=actions, actions_last=True, merged=["Banka"],
+        table = excel_grid.table(df, key=TABLE_KEY, actions=actions, merged=["Banka"],
                                  colors={"Statuss": bank_rows.STATUS_COLORS},
                                  row_colors=[ROW_COLORS.get(s) for s in df["Statuss"]])
         return ui.div(quick_filter(df), table)
