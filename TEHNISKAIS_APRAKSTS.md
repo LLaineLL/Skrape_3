@@ -41,57 +41,49 @@ Galvenie principi:
 
 ```mermaid
 flowchart LR
-    U([Lietotājs<br/>pārlūkā])
+    U(["Lietotājs<br/>pārlūkā"])
+    CODE[("Programmas kods<br/>GitHub → GitLab")]
+    LLM["MI pakalpojums<br/>Claude / Open WebUI"]
+    BACKUP[("Rezerves repozitorijs<br/>GitHub → GitLab")]
+    EXT["Ārējā sistēma<br/>nākotnē"]
 
     subgraph POSIT["Posit Connect"]
+        direction TB
         APP["Shiny lietotne<br/>app/app.py"]
-        TEST["Skripta tests<br/>atsevišķā apakšprocesā<br/>(Playwright, 120 s)"]
+        TEST["Skripta tests<br/>apakšprocesā, 120 s"]
         APP --> TEST
     end
 
     subgraph VM["Linux VM (Google → Azure)"]
-        CRON["cron<br/>pirmdienās 06:00"]
-        CMD["likmes-cmd<br/>(vienīgā atļautā komanda)"]
+        direction TB
+        CMD["likmes-cmd<br/>(arī cron pirmdienās 06:00)"]
         RUN["runner/run_all.py"]
-        SCR["scrapers/<br/>banku skripti"]
-        CFG["config/<br/>banks.csv, excel_lapas.csv,<br/>manualas_likmes.csv, MI noteikumi"]
-        GIT[("vietējais Git<br/>scrapers/ + config/")]
+        SCR["scrapers/ + config/<br/>vietējais Git"]
         DB[("data/likmes.db<br/>SQLite")]
-        HIST["data/vesture/*.csv"]
-        OUT["output/likmes_*.xlsx"]
-        LOG["logs/"]
-        EXP["likmes-export<br/>(tikai lasīšana)"]
-        CRON --> CMD
+        FILES["data/vesture/<br/>output/, logs/"]
+        EXP["likmes-export<br/>tikai lasīšana"]
         CMD --> RUN
         RUN --> SCR
         RUN --> DB
-        RUN --> HIST
-        RUN --> OUT
-        RUN --> LOG
-        SCR -.- GIT
-        CFG -.- GIT
+        RUN --> FILES
+        EXP --> FILES
     end
 
-    BANKS[("Banku<br/>mājaslapas")]
-    UR[("Uzņēmumu reģistrs<br/>data.gov.lv API")]
-    LLM["MI pakalpojums<br/>Claude / Open WebUI"]
-    BACKUP[("Rezerves repozitorijs<br/>GitHub → GitLab")]
-    CODE[("Programmas kods<br/>GitHub → GitLab")]
-    SMTP["SMTP serveris<br/>→ e-pasts lietotājam"]
-    EXT["Ārējā sistēma<br/>(nākotnē)"]
+    subgraph NET["Internets"]
+        direction TB
+        BANKS[("Banku mājaslapas")]
+        UR[("Uzņēmumu reģistrs<br/>data.gov.lv")]
+        SMTP["SMTP → e-pasts"]
+    end
 
-    U <--> APP
-    APP <-->|"SSH / SFTP (paramiko)<br/>skripti, saraksts, rezultāti,<br/>palaišana, commit"| CMD
-    APP <-->|"tool calling (chatlas)"| LLM
-    APP -->|"git push (deploy key)"| BACKUP
-    CODE -->|"izvietošana"| APP
-    RUN --> BANKS
-    TEST --> BANKS
-    RUN --> UR
-    RUN --> SMTP
-    EXT -->|"SSH, forced command"| EXP
-    EXP --> LOG
-    EXP --> OUT
+    U --> POSIT
+    CODE -->|izvietošana| POSIT
+    POSIT <-->|rīku izsaukšana| LLM
+    POSIT -->|git push| BACKUP
+    POSIT <-->|SSH / SFTP| VM
+    POSIT -->|skripta tests| NET
+    VM -->|skrāpēšana, e-pasts| NET
+    EXT -->|SSH, tikai likmes-export| VM
 ```
 
 Svarīgākās saites:
