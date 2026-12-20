@@ -93,8 +93,20 @@ def is_running(vm) -> bool:
     return vm.run(["pgrep", "-f", "runner.run_all"], timeout=20).ok
 
 
-def log_tail(vm, lines: int = 12) -> str:
-    return vm.run(["tail", "-n", str(lines), LOG_FILE], timeout=20).out
+def log_size(vm) -> int:
+    """Žurnāla garums baitos (0, ja faila nav) — lai vēlāk rādītu tikai šīs skrāpēšanas rindas."""
+    result = vm.run(["stat", "-c", "%s", LOG_FILE], timeout=20)
+    return int(result.out.strip()) if result.ok and result.out.strip().isdigit() else 0
+
+
+def log_tail(vm, lines: int = 12, since: int | None = None) -> str:
+    """Žurnāla pēdējās rindas; ar since — tikai tās, kas pierakstītas pēc šī baita (šī skrāpēšana)."""
+    if since is None:
+        return vm.run(["tail", "-n", str(lines), LOG_FILE], timeout=20).out
+    if log_size(vm) < since:  # žurnāls pa to laiku pagriezts (logrotate) — viss jaunais fails ir šīs skrāpēšanas
+        since = 0
+    text = vm.run(["tail", "-c", f"+{since + 1}", LOG_FILE], timeout=20).out
+    return "\n".join(text.splitlines()[-lines:])
 
 
 def start_run(vm, regcode: str = "", script: str = "") -> bool:

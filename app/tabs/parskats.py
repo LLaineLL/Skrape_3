@@ -105,6 +105,7 @@ def tab_server(input, output, session, ctx: Ctx):
     started = [0.0]  # palaišanas laiks (time.monotonic)
     all_banks = [""]  # ja palaistas visas bankas — iepriekšējā kopsavilkuma laiks (lai atpazītu jauno)
     one_row: list[dict | None] = [None]  # ja palaista viena rinda — {"regcode", "script"}
+    log_start: list[int | None] = [None]  # žurnāla garums palaišanas brīdī (None — skrāpēšanu sāka cits, piem., cron)
 
     @reactive.calc
     def all_status():
@@ -141,6 +142,7 @@ def tab_server(input, output, session, ctx: Ctx):
             return
         if call(vm_data.is_running, ctx.vm) is False:
             running.set(False)
+            log_start[0] = None
             ctx.bump()
             if all_banks[0]:
                 show_result(all_banks[0])
@@ -195,6 +197,7 @@ def tab_server(input, output, session, ctx: Ctx):
             ui.notification_show("Skrāpēšana VM jau notiek — pagaidi, līdz tā beidzas", type="warning")
             return
         previous = "" if regcode else ((call(vm_data.summary, ctx.vm) or {}).get("laiks") or "-")
+        log_start[0] = call(vm_data.log_size, ctx.vm)  # logā — tikai šīs skrāpēšanas žurnāla rindas
         if call(vm_data.start_run, ctx.vm, regcode, script):
             started[0] = time.monotonic()
             all_banks[0] = previous
@@ -251,7 +254,8 @@ def tab_server(input, output, session, ctx: Ctx):
         if not running():
             return None
         reactive.invalidate_later(5)
-        return ui.div(call(vm_data.log_tail, ctx.vm) or "", class_="log-box")
+        text = call(vm_data.log_tail, ctx.vm, since=log_start[0])
+        return ui.div(text or "Skrāpēšana sākas…", class_="log-box")
 
     @render.ui
     def summary():
