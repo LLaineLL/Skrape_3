@@ -58,11 +58,49 @@ def flow():
         class_="flow")
 
 
+# Ceļš līdz rezultāta failam: (solis, paskaidrojums, bultas uz nākamo soli teksts, kad neizdodas — virsraksts, teksts)
+RESULT_STEPS = [
+    ("1. Skrāpēšana sākas", "VM pēc grafika (cron reizi nedēļā) vai ar pogu „Palaist visas bankas”", "sākta",
+     "Nesākas", "VM izslēgta vai grafiks nav iestatīts — nav ne faila, ne e-pasta"),
+    ("2. Likmes katram produktam", "skrāpē produktus, kas ir kādā rezultātu tabulā: skripts nolasa bankas lapu; "
+     "„Traucē robots” — ņem manuāli ievadītās likmes", "visiem izdevās",
+     "Kaut vienam produktam kļūda", "bankas lapa mainījusies, traucē robotu pārbaude, nav nevienas likmes vai tās "
+     "neatbilst formātam; manuālās likmes nav ievadītas no jauna kopš iepriekšējās visu banku skrāpēšanas"),
+    ("3. Rezultātu tabulas", "likmes saliek tabulās to secībā, ar to termiņu kolonnām; pēdējā — „Info”",
+     "tabulas pareizas", "Kļūda rezultātu tabulās", "rezultātu tabulu saraksts ir kļūdains vai viens skripts "
+     "vienā tabulā ir divreiz"),
+]
+
+
+def result_flow():
+    """Shēma: soļi līdz Excel failam; zem katra — kad tas neizdodas (tad Excel netiek veidots)."""
+    items = []
+    for n, (title, text, link, fail_title, fail_text) in enumerate(RESULT_STEPS):
+        col = 2 * n + 1
+        items += [_at(_box(title, text, "flow-step"), 1, col), _at(_arrow(link), 1, col + 1),
+                  _at(_arrow("neizdodas", down=True), 2, col),
+                  _at(_box(fail_title, fail_text, "flow-fail"), 3, col)]
+    last = 2 * len(RESULT_STEPS) + 1
+    items += [_at(_box("Rezultāta fails", "likmes_GGGG-MM-DD.xlsx; e-pastā „visas izdevās”; lejupielāde — „Faili”",
+                       "flow-ok"), 1, last),
+              _at(_arrow("tomēr ievēro", down=True), 2, last),
+              _at(_box("Brīdinājums", "termiņš, kuram rezultātu tabulā nav kolonnas, failā netiek iekļauts "
+                       "(paliek vēsturē); e-pastā ieteikums pievienot kolonnu", "flow-warn"), 3, last)]
+    return ui.div(
+        ui.div(*items, class_="flow result-flow"),
+        ui.div(ui.strong("Ja neizdevās: "), "Excel fails netiek veidots, bet veiksmīgo produktu likmes paliek vēsturē, "
+               "un lietotnē pieejams pēdējais veiksmīgais fails. E-pastā un cilnē „Skriptu iedarbināšana virtuālajā "
+               "mašīnā (VM)” redzams, kuram produktam kļūda → izlabo skriptu („Veikt izmaiņas” → „Skripti”, var ar MI) "
+               "vai ievadi likmes manuāli → spied „Palaist visas bankas” vēlreiz.", class_="flow-fix"))
+
+
 def tab_ui():
     return ui.card(
         ui.card_header("Banku likmes — sākums"),
         ui.div(*(ui.p(s, class_="mb-1") for s in INTRO), class_="intro-text"),
-        ui.h6("Kā sistēmas ir saistītas", class_="mt-3"),
+        ui.h6("Kā rodas rezultāta fails un kad tas netiek izveidots", class_="mt-3"),
+        result_flow(),
+        ui.h6("Kā sistēmas ir saistītas", class_="mt-4"),
         flow(),
         ui.p("Sāc ar izvēlni kreisajā pusē: „Veikt izmaiņas” — skripti, banku produkti un rezultātu tabulas; "
              "„Skriptu iedarbināšana virtuālajā mašīnā (VM)” — skrāpēšana un tās statuss; „Analītika” un „Faili” — "

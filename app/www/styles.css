@@ -274,3 +274,14 @@ body.app-ended #shiny-disconnected-overlay { display: none; }
 .flow-label { font-size: .72rem; color: #6c757d; text-transform: uppercase; letter-spacing: .03em; }
 .flow-down { min-width: 0; padding: .1rem 0; flex-direction: row; gap: .4rem; }
 .flow-side { border-style: dashed; background: #fff; }
+/* Ceļš līdz rezultāta failam: soļi, kad neizdodas (sarkans), rezultāts (zaļš), brīdinājums (dzeltens) */
+.result-flow .flow-box { width: 14rem; }
+.flow-step { background: #fff; }
+.flow-ok { border-color: #198754; background: #e9f5ee; }
+.flow-ok .flow-title { color: #146c43; }
+.flow-fail { border: 2px dashed #dc3545; background: #fcecee; }
+.flow-fail .flow-title { color: #b02a37; }
+.flow-warn { border: 2px dashed #e0a800; background: #fffaeb; }
+.flow-warn .flow-title { color: #8a6100; }
+.flow-fix { max-width: 66rem; margin-top: .6rem; padding: .5rem .8rem; border-left: 4px solid #dc3545;
+  background: #f8f9fa; font-size: .85rem; }
