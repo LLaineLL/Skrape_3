@@ -104,6 +104,7 @@ def tab_server(input, output, session, ctx: Ctx):
     running = reactive.Value(False)
     started = [0.0]  # palaišanas laiks (time.monotonic)
     all_banks = [""]  # ja palaistas visas bankas — iepriekšējā kopsavilkuma laiks (lai atpazītu jauno)
+    one_row: list[dict | None] = [None]  # ja palaista viena rinda — {"regcode", "script"}
 
     @reactive.calc
     def all_status():
@@ -144,6 +145,9 @@ def tab_server(input, output, session, ctx: Ctx):
             if all_banks[0]:
                 show_result(all_banks[0])
                 all_banks[0] = ""
+            elif one_row[0]:
+                show_row_result(one_row[0])
+                one_row[0] = None
             else:
                 ui.notification_show("Skrāpēšana VM pabeigta — statuss atjaunots", type="message")
 
@@ -165,6 +169,25 @@ def tab_server(input, output, session, ctx: Ctx):
         ui.modal_show(ui.modal(excel, body, title=title, easy_close=True, size="l",
                                footer=ui.modal_button("Labi")))
 
+    def show_row_result(run: dict) -> None:
+        """Logs pēc rindas „Palaist VM”: katras palaistās rindas statuss un kļūdas teksts."""
+        df = call(vm_data.latest_status, ctx.vm)
+        rows = (df[(df["regcode"] == run["regcode"]) & (df["skripts"] == run["script"])]
+                if df is not None and not df.empty else pd.DataFrame())
+        items = [ui.tags.li(ui.strong(f"{r['banka'] or r['regcode']} ({r['produkts']}, {r['segments']}): "),
+                            ui.span(r["statuss"], class_=status_class(r["statuss"])),
+                            ui.div(r["kļūda"], class_="error-box mt-1") if r["statuss"] == "kļūda" and r["kļūda"] else None)
+                 for _, r in rows.iterrows()]
+        failed = any(r["statuss"] == "kļūda" for _, r in rows.iterrows())
+        all_ok = not rows.empty and all(r["statuss"] == "izdevās" for _, r in rows.iterrows())
+        head = (ui.div(ui.strong("Skrāpēšana pabeigta ar kļūdu."), class_="error-box mb-2") if failed else
+                ui.p(ui.strong("Skrāpēšana pabeigta veiksmīgi."), class_="status-ok mb-2") if all_ok else
+                ui.p(ui.strong("Skrāpēšana pabeigta."), class_="mb-2"))
+        ui.modal_show(ui.modal(
+            head, ui.tags.ul(*items) if items else ui.p("Rindas statuss nav atrasts.", class_="status-muted"),
+            ui.p("Statuss tabulā ir atjaunots.", class_="status-muted small"),
+            title=f"Skrāpēšana VM — {run['script']}.py", easy_close=True, footer=ui.modal_button("Labi")))
+
     def start(regcode: str = "", script: str = "") -> None:
         if not ctx.vm:
             return
@@ -175,17 +198,19 @@ def tab_server(input, output, session, ctx: Ctx):
         if call(vm_data.start_run, ctx.vm, regcode, script):
             started[0] = time.monotonic()
             all_banks[0] = previous
+            one_row[0] = {"regcode": regcode, "script": script} if regcode else None
             running.set(True)
-            if regcode:
-                ui.notification_show("Skrāpēšana VM palaista", type="message")
-            else:  # visas bankas — gaita atsevišķā logā; beigās tajā vietā atveras rezultāts (show_result)
-                show_progress()
+            # gaita atsevišķā logā; beigās tajā vietā atveras rezultāts (show_result / show_row_result)
+            show_progress()
 
     def show_progress() -> None:
+        row = one_row[0]
+        title = f"Skrāpēšana VM — {row['script']}.py" if row else "Skrāpēšana VM"
         ui.modal_show(ui.modal(
-            rake("Notiek visu banku skrāpēšana…", "Logu var aizvērt — skrāpēšana turpināsies, un beigās atvērsies "
-                                                 "rezultāts. Žurnāla pēdējās rindas zemāk."),
-            ui.output_ui("run_log"), title="Skrāpēšana VM", size="l",
+            rake("Notiek skrāpēšana…" if row else "Notiek visu banku skrāpēšana…",
+                 "Logu var aizvērt — skrāpēšana turpināsies, un beigās atvērsies rezultāts. "
+                 "Žurnāla pēdējās rindas zemāk."),
+            ui.output_ui("run_log"), title=title, size="l",
             footer=ui.modal_button("Aizvērt (skrāpēšana turpināsies)")))
 
     @reactive.effect
@@ -212,10 +237,13 @@ def tab_server(input, output, session, ctx: Ctx):
             return ui.p("VM nav pieslēgta.", class_="status-muted")
         if not running():
             return ui.p("Šobrīd skrāpēšana nenotiek.", class_="status-muted")
-        if all_banks[0]:  # visu banku gaita ir logā (žurnāls vienlaikus var būt tikai vienā vietā)
-            return ui.div(ui.p(ui.strong("Notiek visu banku skrāpēšana…")),
+        # Gaita ir logā (žurnāls vienlaikus var būt tikai vienā vietā)
+        if all_banks[0] or one_row[0]:
+            text = (f"Notiek skrāpēšana ({one_row[0]['script']}.py)…" if one_row[0]
+                    else "Notiek visu banku skrāpēšana…")
+            return ui.div(ui.p(ui.strong(text)),
                           ui.input_action_button("show_run", "Rādīt skrāpēšanas gaitu", class_="btn-outline-primary btn-sm mb-2"))
-        # Animācija nepārzīmējas (citādi sāktos no jauna); žurnāls atjaunojas atsevišķi
+        # Skrāpēšanu sāka cits (piem., cron) — animācija nepārzīmējas (citādi sāktos no jauna); žurnāls atjaunojas atsevišķi
         return ui.div(rake("Notiek skrāpēšana…", "žurnāla pēdējās rindas zemāk"), ui.output_ui("run_log"))
 
     @render.ui
