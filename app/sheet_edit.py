@@ -47,8 +47,12 @@ def kind_problem(banks: pd.DataFrame, title: str, kind: str) -> str:
     other = other[other["produkts"] != kind] if not other.empty else other
     if other.empty:
         return ""
-    return (f"lapai „{title}” piesaistīti {len(other)} produkti ar veidu {other['produkts'].iloc[0]} — "
-            f"vispirms noņem lapu šiem produktiem sadaļā „Veikt izmaiņas” → „Banku produkti” → „Apskatīt/labot produktu”")
+    n = len(other)
+    count = f"piesaistīts {n} produkts" if n % 10 == 1 and n % 100 != 11 else f"piesaistīti {n} produkti"
+    whom = "šim produktam" if n == 1 else "šiem produktiem"
+    return (f"rezultātu tabulai „{title}” {count} ar produkta veidu "
+            f"{other['produkts'].iloc[0]} — vispirms noņem šo rezultātu tabulu {whom} sadaļā "
+            "„Veikt izmaiņas” → „Banku produkti” → „Apskatīt/labot produktu”")
 
 
 def _replace_in_banks(banks: pd.DataFrame, old: str, new: str | None) -> pd.DataFrame:

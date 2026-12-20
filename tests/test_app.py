@@ -216,7 +216,7 @@ def test_sheet_edit_rename_delete_and_kind():
     assert list(sheet_edit.rename_in_banks(banks, "Visi", "Kopā")["lapas"]) == ["Noguldījumi;Kopā", "Krājkonti"]
     assert list(sheet_edit.rename_in_banks(banks, "Visi", "Noguldījumi")["lapas"])[0] == "Noguldījumi"
     assert list(sheet_edit.remove_from_banks(banks, "Krājkonti")["lapas"]) == ["Noguldījumi;Visi", ""]
-    assert "noņem lapu" in sheet_edit.kind_problem(banks, "Visi", "krājkonts")
+    assert "noņem šo rezultātu tabulu" in sheet_edit.kind_problem(banks, "Visi", "krājkonts")
     assert sheet_edit.kind_problem(banks, "Visi", "noguldījums") == ""
     assert [s.title for s in sheet_edit.move(SHEETS, 2, -1)] == ["Noguldījumi", "Krājkonti", "Visi"]
     with pytest.raises(ValueError, match="Info"):
