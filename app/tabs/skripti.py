@@ -38,7 +38,8 @@ def tab_ui():
         ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm"),
         ui.input_action_button("new_manual", "+ Pievienot likmes manuāli", class_="btn-outline-warning btn-sm",
                                title="Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
-        ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm"),
+        ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm",
+                               title="Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes", **{"data-overlay": "Pārlādē datus no VM…"}),
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
     # Tabula pa visu platumu (filtri — kolonnu virsrakstos, kā Excel); skripta logs — dialog_ui
     table_card = ui.card(ui.output_ui("no_vm"), toolbar, ui.div(ui.output_ui("sheet_tabs"), class_="sheet-tabs"),
@@ -97,8 +98,7 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.calc
     def overview():
         """Saraksts ar statusu (VM DB) + skripti; ekrāna tabula un atsauces (rinda, skripts)."""
-        ctx.refresh()
-        input.reload()
+        ctx.refresh()  # „Pārlādēt” un katra saglabāšana VM to palielina — atjaunojas visas cilnes
         if not ctx.vm:
             return None
         found, names = call(vm_files.banks_table, ctx.vm), call(vm_files.bank_scripts, ctx.vm)
@@ -115,6 +115,12 @@ def tab_server(input, output, session, ctx: Ctx):
         return {"table": found[0], "checksum": found[1], "scripts": names, "sheets": sheets,
                 "sheets_error": sheets_error, "latest": bank_rows.latest_rates(rates), "locks": locks,
                 "manual": manual[0] if manual else {}, "manual_checksum": manual[1] if manual else None}
+
+    @reactive.effect
+    @reactive.event(input.reload)
+    def _reload():  # „Pārlādēt” (arī cilnē „Skriptu pārvaldība”) — visas „Veikt izmaiņas” cilnes no VM
+        ctx.bump()
+        ui.notification_show("Dati pārlādēti no VM", type="message", duration=3)
 
     # Cilnes (lapas) un sarkanās cilnes; pārzīmē tikai tad, ja tās mainās, lai izvēle nepazūd
     tab_state = reactive.Value(None)

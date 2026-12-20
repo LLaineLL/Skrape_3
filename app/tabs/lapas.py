@@ -27,7 +27,8 @@ def tab_ui():
         ui.output_ui("no_vm"),
         ui.p("Katra rezultātu tabula ir viena Excel faila lapa.", class_="info-note"),
         ui.div(ui.input_action_button("new_sheet", "+ Pievienot rezultātu tabulu", class_="btn-primary"),
-               ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary"),
+               ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary",
+                                      title="Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes", **{"data-overlay": "Pārlādē datus no VM…"}),
                class_="d-flex gap-2 mb-2"),
         ui.output_ui("load_error"),
         ui.output_ui("lock_banner"),
@@ -44,8 +45,7 @@ def tab_server(input, output, session, ctx: Ctx):
     @reactive.calc
     def data():
         """Lapu saraksts un banku saraksts ar kontrolsummām (abi vajadzīgi pārdēvēšanai un dzēšanai)."""
-        ctx.refresh()
-        input.reload()
+        ctx.refresh()  # „Pārlādēt” un katra saglabāšana VM to palielina — atjaunojas visas cilnes
         if not ctx.vm:
             return None
         banks = call(vm_files.read_banks_file, ctx.vm)
@@ -58,6 +58,12 @@ def tab_server(input, output, session, ctx: Ctx):
             sheets, sheets_sum, error = [], "", str(e)
         return {"sheets": sheets, "sum": sheets_sum, "error": error, "locks": call(vm_locks.list_locks, ctx.vm) or {},
                 "banks": script_edit.read_banks(banks[0]), "banks_text": banks}
+
+    @reactive.effect
+    @reactive.event(input.reload)
+    def _reload():  # „Pārlādēt” — arī cilnes „Skriptu pārvaldība” un „Skripti un banku saraksts”
+        ctx.bump()
+        ui.notification_show("Dati pārlādēti no VM", type="message", duration=3)
 
     # ---------- Tabula ar pogām rindā ----------
 
