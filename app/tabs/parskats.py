@@ -84,7 +84,10 @@ def tab_ui():
                  "„Skripti neietekmē rezultātu tabulas” var palaist ar roku sadaļā „Veikt izmaiņas” → „Banku produkti”.",
                  class_="status-muted small mt-2"),
         ),
-        ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary")),
+        ui.card(ui.card_header("Pēdējā skrāpēšanas notikuma kopsavilkums"), ui.output_ui("summary"),
+                # tas pats fails, kas cilnē „Faili” saraksta pirmais (Excel ir tikai pēc pilnīgi veiksmīgas skrāpēšanas)
+                ui.div(ui.download_button("download_excel", "Lejupielādēt pēdējo veiksmīgo Excel failu",
+                                          class_="btn-outline-primary"), class_="mt-2")),
         ui.card(
             ui.card_header("Skrāpēšanas skriptu pēdējais statuss"),
             ui.output_ui("no_vm"),
@@ -246,6 +249,20 @@ def tab_server(input, output, session, ctx: Ctx):
     @render.ui
     def no_vm():
         return need_vm(ctx)
+
+    def latest_excel() -> str:
+        files = call(vm_data.excel_files, ctx.vm) if ctx.vm else None
+        return files[0] if files else ""
+
+    @render.download_button(filename=lambda: latest_excel() or "likmes.xlsx")
+    def download_excel():
+        name = latest_excel()
+        if not name:
+            ui.notification_show("VM vēl nav neviena veiksmīgi izveidota Excel faila", type="warning")
+            return
+        data = call(ctx.vm.read_bytes, f"output/{name}")
+        if data:
+            yield data
 
     picked = reactive.Value(None)  # rinda, kurai zem tabulas redzama kļūda un palaišana (vm_data.ROW_KEY vērtības)
     pick_id, run_id = module.resolve_id("row_pick"), module.resolve_id("row_run")
