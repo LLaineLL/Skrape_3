@@ -181,13 +181,17 @@ def pivot_view(table: pd.DataFrame, scripts: list[str], latest: pd.DataFrame, sh
                variants: dict[str, str] | None = None):
     """„Skriptu pārvaldība”: Banka → Lapa (rezultātu tabula) → Paveids → Skripts, Statuss; rinda, kas ir vairākās
     lapās, redzama katrā; rindas bez lapas un skripti bez rindām — bankas beigās.
-    Paveids — skripta pašreizējais PAVEIDS (variants); ja nav zināms — no pēdējām likmēm vai rindas nosaukuma."""
+    Paveids — kā rezultātu tabulā: rindas „nosaukums”, ja tas ir (ja atšķiras no skripta PAVEIDS — tas iekavās),
+    citādi skripta pašreizējais PAVEIDS (variants) vai no pēdējām likmēm."""
     order, variants = {s.title: n for n, s in enumerate(sheets)}, variants or {}
     items = []
     for i, r in table.iterrows():
         bank = str(r["banka"] or r["regcode"])
-        variant = (variants.get(r["skripts"]) or last_variant(latest, r)
-                   or str(r.get("nosaukums", "") or "").strip())
+        script_variant = variants.get(r["skripts"]) or last_variant(latest, r)
+        name = str(r.get("nosaukums", "") or "").strip()
+        variant = name or script_variant
+        if name and script_variant and name != script_variant:
+            variant = f"{name} (skriptā PAVEIDS: {script_variant})"
         positions = parse_lapas(r["lapas"])
         for title in row_sheets(r, sheets) or [NO_SHEET]:
             pos = positions.get(title)

@@ -192,7 +192,7 @@ def test_pivot_view_groups_by_bank_and_sheet():
     assert list(df.columns) == bank_rows.PIVOT_COLUMNS
     assert df[["Banka", "Lapa", "Paveids", "Skripts"]].values.tolist() == [
         ["A", bank_rows.NO_SHEET, "", "a_noguldijums.py"],
-        ["B", "Noguldījumi", "Krājkase", "b_cits.py"],  # skripta PAVEIDS pirms rindas nosaukuma
+        ["B", "Noguldījumi", "Cits (skriptā PAVEIDS: Krājkase)", "b_cits.py"],  # rindas nosaukums — kā Excel
         ["B", "Noguldījumi", "", "b_noguldijums.py"],
         ["B", "Visi", "", "b_noguldijums.py"],
         ["B", bank_rows.NO_SHEET, "", "b_common.py"]]
