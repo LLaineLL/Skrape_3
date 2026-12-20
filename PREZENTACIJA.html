@@ -38,9 +38,16 @@
 
   /* Titulslaids */
   .title { background: linear-gradient(135deg, #1e3a8a, #1d4ed8 60%, #2563eb); color: #fff; justify-content: center; }
-  .title h1 { font-size: 76px; line-height: 1.1; margin: 0 0 24px; max-width: 1200px; }
-  .title p { font-size: 32px; margin: 0 0 12px; opacity: .9; }
-  .title .meta { margin-top: 60px; font-size: 24px; opacity: .75; }
+  .title h1 { font-size: 66px; line-height: 1.1; margin: 0 0 14px; }
+  .title p { font-size: 30px; margin: 0 0 12px; opacity: .9; }
+  .title .goal { font-size: 26px; line-height: 1.4; margin: 22px 0 30px; padding: 16px 24px; border-left: 6px solid #fde047; background: rgba(255,255,255,.1); border-radius: 0 12px 12px 0; max-width: 1300px; }
+  .title .goal b { color: #fde047; }
+  .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .pillar { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); border-radius: 16px; padding: 20px 24px; }
+  .pillar .pi { width: 48px; height: 48px; border-radius: 12px; background: #fff; color: var(--blue); font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .pillar h3 { margin: 0 0 8px; font-size: 25px; line-height: 1.25; }
+  .pillar p { font-size: 20px; line-height: 1.4; margin: 0; opacity: .85; }
+  .title .meta { margin-top: 34px; font-size: 22px; opacity: .75; }
   .title .foot { color: rgba(255,255,255,.6); border-color: rgba(255,255,255,.25); }
 
   /* Plūsma */
@@ -115,7 +122,15 @@
 <section class="slide title">
   <h1>Noguldījumu un krājkontu likmju skrāpētājs</h1>
   <p>Shiny lietotne + Linux virtuālā mašīna + MI asistents</p>
-  <p>Banku likmes katru nedēļu automātiski vienā Excel failā</p>
+  <div class="goal"><b>Mērķis:</b> katru nedēļu bez cilvēka darba iegūt banku noguldījumu un krājkontu likmes vienā Excel failā un ātri salabot skriptu, kad banka maina savu vietni</div>
+  <div class="pillars">
+    <div class="pillar"><div class="pi">⟳</div><h3>Automatizēta iknedēļas likmju iegūšana</h3>
+      <p>VM pirmdienās pati skrāpē visas bankas, saglabā vēsturi, izveido Excel failu un nosūta e-pastu</p></div>
+    <div class="pillar"><div class="pi">✎</div><h3>Ērta skrāpēšanas skriptu uzturēšana</h3>
+      <p>Salauztu skriptu labo ar MI vai ar roku pārlūkā; tests un apstiprinājums pirms nosūtīšanas uz VM</p></div>
+    <div class="pillar"><div class="pi">▦</div><h3>Rezultāti un analītika</h3>
+      <p>Statuss katrai bankai, Excel faili, izmaiņas pret iepriekšējo nedēļu un anomāliju meklēšana</p></div>
+  </div>
   <div class="meta">RTU kurss 2026 · noslēguma darbs · 2026. gada decembris</div>
   <div class="foot"><span>Likmju skrāpētājs</span><span class="num"></span></div>
 </section>
