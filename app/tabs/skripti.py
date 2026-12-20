@@ -1,6 +1,6 @@
 """Sadaļas „Veikt izmaiņas” cilne „Banku produkti”: viena tabula — banku saraksta rindas kopā ar skriptiem un statusu (14., 27.).
 
-Katrā tabulas rindā pogas: „Mainīt atrašanās vietu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un
+Katrā tabulas rindā pogas: „Apskatīt/labot produktu” / „Pievienot rindu” un „Dzēst” (logs, modulis rinda.py) un
 „Apskatīt/labot skriptu”,
 kas uznirstošā logā atver „Skripts” (saturs, labošana, tests — skripti_labot.py) un „Skripta vēsture”
 (Git vēsture, salīdzinājums, atjaunošana); blakus MI čats.
@@ -181,7 +181,7 @@ def tab_server(input, output, session, ctx: Ctx):
                        has_script: bool = True, row_buttons: bool = True, script_buttons: bool = True,
                        target: str = action_id):
         """Rindas pogas; nospiežot lietotnei (ievadē target) tiek nosūtīts „darbība:rindas nr. tabulā”.
-        row_buttons — rindas pogas (secība, atrašanās vieta, dzēšana); script_buttons — skripta pogas."""
+        row_buttons — rindas pogas (secība, produkta apskate/labošana, dzēšana); script_buttons — skripta pogas."""
         def button(action: str, label: str, cls: str, title: str = "", overlay: str = ""):
             js = f"Shiny.setInputValue({json.dumps(target)}, {json.dumps(f'{action}:{n}')}, {{priority: 'event'}})"
             return ui.tags.button(label, type="button", class_=f"btn btn-sm {cls} row-btn", onclick=js,
@@ -189,7 +189,7 @@ def tab_server(input, output, session, ctx: Ctx):
         saving = "Saglabā jauno secību VM…"  # smilšu pulkstenis, līdz tabula pārzīmēta (editor.js)
         move = [button("up", "▲", "btn-outline-secondary", "Pārvietot uz augšu (tāda secība būs arī Excel failā)", saving),
                 button("down", "▼", "btn-outline-secondary", "Pārvietot uz leju", saving)] if movable and idx is not None else []
-        parts = ([*move, button("edit", "Mainīt atrašanās vietu", "btn-outline-primary",
+        parts = ([*move, button("edit", "Apskatīt/labot produktu", "btn-outline-primary",
                                 "Produkta saite, segments, produkta veids, skripts un rezultātu tabulas"),
                   button("delete", "Dzēst", "btn-outline-danger")]
                  if idx is not None else
