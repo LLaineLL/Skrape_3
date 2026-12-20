@@ -1,8 +1,7 @@
 """Sadaļas „Veikt izmaiņas” cilnes „Skripti un banku saraksts” daļa „Likmes manuāli”: bankām, kuru lapā traucē robotu pārbaude.
 
-Poga „+ Pievienot likmes manuāli” atver logu ar tiem pašiem laukiem kā „Pievienot skriptu”
-(pogas „Ievadīt manuāli”, „Ievadīt ar MI”, „Ar MI testēt vietni”); esošai rindai — rindas poga
-„Ievadīt likmes” vai poga rindas logā. Likmes ievada lietotājs vai MI (no ekrānšāviņa); lietotājs tās
+Esošai rindai to atver rindas poga „Ievadīt likmes” vai poga rindas logā (pie manuālas ievades parasti
+nonāk pēc skripta testiem, tāpēc atsevišķas pogas „+ Pievienot likmes manuāli” virs tabulām nav). Likmes ievada lietotājs vai MI (no ekrānšāviņa); lietotājs tās
 apskata un nosūta uz VM ar commit (config/manualas_likmes.csv, jaunai bankai — arī banku saraksta rinda).
 Pēc tam VM šai rindai ieraksta likmes vēsturē, un rinda tabulā ir ar statusu „Traucē robots”.
 """
@@ -25,7 +24,7 @@ from runner.manual import MANUAL_FILE, manual_csv
 from scrapers.base import BANKS_COLUMNS, load_banks
 from scrapers.models import PRODUCT_DEPOSIT
 from .common import Ctx, call, show_backup
-from .skripti_labot import BANKS, new_script_modal
+from .skripti_labot import BANKS
 
 
 @dataclass
@@ -89,18 +88,6 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                            "old_lapas": str(row["lapas"]),
                            "label": f"{row['banka'] or row['regcode']} ({row['produkts']}, {row['segments']})",
                            "values": values})
-
-    @reactive.effect
-    @reactive.event(input.new_manual)
-    def _ask_new():
-        if editing():
-            ui.notification_show("Vispirms pabeidz vai atcel pašreizējo labošanu", type="warning")
-            return
-        data = overview()
-        if data is None:
-            return
-        form_sheets.set(data["sheets"])
-        ui.modal_show(new_script_modal(bank_rows.sheet_choices(data["sheets"]), data["sheets_error"], manual=True))
 
     def from_form() -> bool:
         """Logs → jaunas bankas rinda (uz VM vēl nenosūta). Kļūda — paziņojums un False."""

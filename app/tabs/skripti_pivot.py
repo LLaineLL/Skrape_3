@@ -31,8 +31,6 @@ def _proxy(target: str, label: str, cls: str, title: str = ""):
 def pivot_card():
     toolbar = ui.div(
         _proxy("new_script", "+ Pievienot skriptu", "btn-outline-primary"),
-        _proxy("new_manual", "+ Pievienot likmes manuāli", "btn-outline-warning",
-               "Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
         _proxy("reload", "Pārlādēt", "btn-outline-secondary",
                "Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes"),  # smilšu pulkstenis — no oriģinālās pogas
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")

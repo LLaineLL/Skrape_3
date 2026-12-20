@@ -36,8 +36,6 @@ INFO_GROUP = "Info — aizpildās automātiski pēc skriptu veiksmīgas iedarbin
 def tab_ui():
     toolbar = ui.div(
         ui.input_action_button("new_script", "+ Pievienot skriptu", class_="btn-outline-primary btn-sm"),
-        ui.input_action_button("new_manual", "+ Pievienot likmes manuāli", class_="btn-outline-warning btn-sm",
-                               title="Bankām, kuru lapā traucē robotu pārbaude („Vai esi robots?”)"),
         ui.input_action_button("reload", "Pārlādēt", class_="btn-outline-secondary btn-sm",
                                title="Nolasīt no VM no jauna visas „Veikt izmaiņas” cilnes", **{"data-overlay": "Pārlādē datus no VM…"}),
         class_="d-flex gap-2 align-items-center flex-wrap mb-2 toolbar")
