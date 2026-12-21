@@ -76,6 +76,7 @@ Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Go
 3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/` (izmaiņu vēsture), `data/` un `output/`, atjauno īpašniekus un tiesības. `.env` un `venv/` **nepārnes** — Azure VM tos veido no jauna.
 4. Azure VM aizpilda `.env` (SMTP). Posit vides mainīgajos nomaina `VM_HOST`, `VM_SSH_KEY`, `VM_HOST_KEY` (Azure VM servera atslēga) un rezerves kopijai `BACKUP_REPO_URL` (GitLab), `BACKUP_SSH_KEY` (jaunais GitLab deploy key).
 5. Pārbauda: skriptu un vēstures failu skaits sakrīt, palaidiens, e-pasts un rezerves kopijas push no Posit izdodas. Tikai tad Azure VM iestata cron grafiku. Google VM dzēš tikai ar lietotāja atļauju, un veco GitHub deploy key atsauc.
+6. Ja MCP serveris ir ieslēgts (25. funkcija): Azure VM — statiska IP adrese, `sudo bash vm/setup_mcp.sh <jaunais nosaukums>`, tīkla drošības grupā (NSG) ienākošais TCP 443; claude.ai savienotāju pievieno no jauna (jauna adrese); Google VM — `setup_mcp.sh --off` un ugunsmūra noteikumu `likmes-mcp-https` dzēš.
 
 ## Sadaļa „Veikt izmaiņas” saskarnē
 Šī ir lietotnes **pirmā** sadaļa. Tajā ir trīs cilnes vienā rindā, bultas formā (likmju ceļš: skripts nolasa likmes → banku produkts nosaka, kurās Excel lapās tās nonāk → rezultātu tabulas; šaurā ekrānā — parastas cilnes), katrai zem nosaukuma īss paskaidrojums ar treknu pirmo vārdu: **„Skripti”** — „**kā** likmes nolasa: apskatīt, labot, testēt” (sk. zemāk), **„Banku produkti”** — „**kurās** Excel lapās nonāk likmes” (agrāk „Skripti un banku saraksts”; aprakstīta šeit) un **„Rezultātu tabulas”** — „**Excel** faila lapas: veids, termiņi, secība” (agrāk „Rezultātu tabulu saraksts”; sk. „Excel lapas”). Kods: `app/tabs/izmainas.py` (cilnes), `app/tabs/skripti_pivot.py`, `app/tabs/skripti.py`, `app/tabs/lapas.py`. Posit vidē skripti tiek glabāti tikai lietotnes darba laikā. Lietotne tos nolasa no VM un rāda cilnē „Veikt izmaiņas” → „Banku produkti”.
@@ -331,7 +332,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
 31. Bankām, kuru lapā traucē robotu pārbaude, lietotājs var ievadīt likmes manuāli (ar roku vai MI nolasa no ekrānšāviņa), apskatīt un nosūtīt uz VM; produkts ir ar statusu „Traucē robots” (dzeltens), VM tā skriptu nepalaiž, Excel bez svaigi ievadītām likmēm netiek veidots; kad skripts atkal izdodas, produkts kļūst parasts (sk. „Likmes manuāli”).
 
 **MCP serveris (neobligāti)**
-25. MCP serveris VM (`mcp_server/server.py`) ar **tikai lasīšanas** rīkiem, kas izmanto tikai veiksmīgos Excel failus (`output/likmes_*.xlsx`): `list_results` (faili, rezultātu tabulas, kolonnas, bankas), `get_table`, `rate_history`, `compare_files`, `find_anomalies` (tie paši noteikumi kā lietotnē). To pieslēdz Claude pārlūkā (pielāgots savienotājs) vai Open WebUI. Rīkiem nav failu ceļu, komandu vai rakstīšanas. Ieslēdz ar `sudo bash vm/setup_mcp.sh <nosaukums>` (piem., `34-1-2-3.sslip.io`), izslēdz ar `--off`, žetonu maina ar `--new-token`. Adrese: `https://<nosaukums>/<žetons>/mcp`.
+25. MCP serveris VM (`mcp_server/server.py`) ar **tikai lasīšanas** rīkiem, kas izmanto tikai veiksmīgos Excel failus (`output/likmes_*.xlsx`): `list_results` (faili, rezultātu tabulas, kolonnas, bankas), `get_table`, `rate_history`, `compare_files`, `find_anomalies` (tie paši noteikumi kā lietotnē). To pieslēdz Claude pārlūkā (pielāgots savienotājs) vai Open WebUI. Rīkiem nav failu ceļu, komandu vai rakstīšanas. Ieslēdz ar `sudo bash vm/setup_mcp.sh <nosaukums>` (piem., `34-1-2-3.sslip.io`), izslēdz ar `--off`, žetonu maina ar `--new-token`. Adrese: `https://<nosaukums>/<žetons>/mcp`. VM ārējai IP adresei jābūt statiskai (nosaukums veidots no tās). **Stāvoklis:** uzstādīts izstrādes Google VM (2026-12-21) — ugunsmūra noteikums `likmes-mcp-https` (TCP 443) ar tīkla birku `likmes-mcp`, claude.ai savienotājs „Banku likmes”. Adrese ir slepena: to nerāda ekrānšāviņos un neraksta dokumentos vai Git.
 
 # 5. Ierobežojumi
 
@@ -370,7 +371,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
    4. skripta testēšana Posit vidē, labošana ar roku un jauns skripts — 17., 28., 29. funkcija;
    5. MI čats un skriptu labošanas plūsma ar Claude, divu lietotāju bloķēšana — 20.–24., 26. funkcija;
    6. pārcelšana uz ieviešanas vidi: Azure VM (sk. „VM pārcelšana no Google uz Azure”), Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli;
-   7. (neobligāti) MCP serveris tikai lasīšanai VM — 25. funkcija.
+   7. (neobligāti) MCP serveris tikai lasīšanai VM — 25. funkcija (izpildīts 2026-12-21, uzstādīts Google VM).
 
 ---
 
