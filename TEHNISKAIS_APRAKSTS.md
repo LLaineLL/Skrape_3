@@ -2,7 +2,7 @@
 
 **Versija:** 2026-12-21 (izstrādes posma beigas; MCP serveris uzstādīts VM)
 
-Šis dokuments apraksta, kā sistēma ir uzbūvēta, kur un kā tiek glabāti dati, kā lietotni palaist un izvietot, un kādi ir tās ierobežojumi. Sadaļas 1–4 ir pārskats. Sadaļas 5–6 ir detalizētas instrukcijas uzturētājam. Prasību pilns apraksts ir failā `AGENTS.md`, datu formāta noteikumi — `DATU_FORMATS.md`, terminu sinonīmi — `SINONIMI.md`.
+Šis dokuments apraksta, kā sistēma ir uzbūvēta, kur un kā tiek glabāti dati, kā lietotni palaist un izvietot, un kādi ir tās ierobežojumi. Sadaļas 1–4 ir pārskats. Uzstādīšanas un izvietošanas instrukcijas soli pa solim ir failā `README.md` (sadaļās 5–6 — kopsavilkums). Prasību pilns apraksts ir failā `AGENTS.md`, datu formāta noteikumi — `DATU_FORMATS.md`, terminu sinonīmi — `SINONIMI.md`.
 
 ---
 
@@ -264,150 +264,24 @@ Posit lietotājam (`posit`) caur `sudo` atļauts palaist tikai šo komandu (liet
 
 ## 5. Lietotnes palaišana lokāli (izstrāde)
 
-Vajadzīgs Python 3.12 un piekļuve VM (SSH atslēga un VM servera atslēga).
-
-```powershell
-# 1. Virtuālā vide un atkarības
-python -m venv .venv
-.venv\Scripts\Activate.ps1          # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium         # skripta testam lietotnē
-
-# 2. Iestatījumi
-copy .env.example .env              # aizpildi vērtības (sk. 6.4); .env netiek pievienots Git
-
-# 3. Parole: vai nu jaucējvērtība, vai paroles izslēgšana lokāli
-python app/auth.py                  # izdrukā APP_PASSWORD_HASH vērtību
-#   vai .env:  APP_PASSWORD_DISABLED=1   (tikai lokāli!)
-
-# 4. Palaišana
-shiny run app/app.py                # atver http://127.0.0.1:8000
-```
-
-**Testi un drošības pārbaude:**
-
-```powershell
-pytest                               # visi testi (VM tiek imitēta, tīkls nav vajadzīgs)
-$env:PYTHONUTF8=1; pip-audit -r requirements.txt
-```
-
-**Skrāpēšana lokāli bez VM** (piem., lai pārbaudītu skriptu):
-
-```powershell
-python -m runner.run_all --skripts citadele_krajkonts
-```
-
-Tad dati tiek ierakstīti lokālajās mapēs `data/` un `output/`, kas netiek pievienotas Git.
+Soli pa solim — [README.md 3. nodaļa](README.md#3-lokālā-palaišana-izstrādātāja-datorā): Python 3.12 virtuālā vide, `pip install -r requirements.txt`, `playwright install chromium`, `.env` no `.env.example`, parole (`python app/auth.py` vai lokāli `APP_PASSWORD_DISABLED=1`), `shiny run app/app.py`. Testi — `pytest` (VM tiek imitēta), drošības pārbaude — `pip-audit -r requirements.txt`. Viena skripta skrāpēšana bez VM — `python -m runner.run_all --skripts <skripts>` (dati lokālajās mapēs `data/` un `output/`).
 
 ---
 
 ## 6. Izvietošana
 
-### 6.1. Linux VM
+Pilnas instrukcijas ir **[README.md](README.md)** (tas ir galvenais avots; šeit — tikai kopsavilkums):
 
-Darbojas vienādi Google Cloud un Azure VM (Ubuntu 24.04 LTS).
+| Uzdevums | README nodaļa |
+|---|---|
+| Linux VM uzstādīšana (`vm/setup.sh --posit-key`), `.env`, pārbaudes skrāpēšana, cron | [4.2–4.3](README.md#42-azure-vm-izveide), [4.6](README.md#46-e-pasts-un-pārbaudes-skrāpēšana), [4.9](README.md#49-grafiks-un-vecās-vides-izslēgšana) |
+| Pāreja no izstrādes vides (Google VM, Posit Connect Cloud, Claude, GitHub) uz ieviešanas vidi (Azure VM, organizācijas Posit Connect, Open WebUI, GitLab), ieskaitot datu pārnešanu | [4. nodaļa](README.md#4-ceļš-a-pāreja-no-izstrādes-vides-uz-reālo-vidi) |
+| Jauna uzstādīšana no nulles, VM atjaunošana no rezerves repozitorija | [5. nodaļa](README.md#5-ceļš-b-jauna-uzstādīšana-no-nulles) |
+| Ārējās sistēmas lietotājs (`setup.sh --export-user`) | [7. nodaļa](README.md#7-ārējās-sistēmas-lietotājs-neobligāti) |
+| Vides mainīgie (Posit Connect / lokālais `.env`, VM `.env`) | [8. nodaļa](README.md#8-vides-mainīgie) |
+| VM koda atjaunināšana, žurnāli, atslēgu maiņa | [9. nodaļa](README.md#9-uzturēšana) |
 
-1. **Izveido VM** mākoņa konsolē. Ugunsmūrī no interneta atver tikai SSH portu 22. Izstrādē tas ir atvērts visiem (izstrādātāja IP adrese mainās), ieviešanā — tikai Posit Connect servera adresei.
-2. **Izveido atslēgu pāri Posit savienojumam** (savā datorā): `ssh-keygen -t ed25519 -f likmes_posit -C posit`.
-3. **Nokopē programmas kodu uz VM**, piem., `git archive --prefix=likmes-src/ -o likmes-src.tar.gz HEAD`, nosūti un atarhivē.
-4. **Palaid uzstādīšanu:**
-   ```bash
-   sudo bash likmes-src/vm/setup.sh --posit-key "$(cat likmes_posit.pub)"
-   ```
-   Skripts iestata laika joslu `Europe/Riga`, uzstāda pakotnes, izveido lietotājus `likmes` un `posit` un grupu `likmes-edit`, mapes un tiesības, `venv` ar Playwright un Chromium, vietējo Git, `likmes-cmd`, `likmes-export`, `sudo` noteikumu, logrotate un izslēdz paroles pieteikšanos. Skriptu var palaist atkārtoti: tas atjaunina kopīgos moduļus, bet nepārraksta VM esošos banku skriptus, `config/` failus un `.env`.
-5. **Aizpildi SMTP iestatījumus:** `sudo -u likmes nano /opt/likmes/.env` (sk. 6.4).
-6. **Pārbaudes skrāpēšana:** `sudo -u likmes /usr/local/bin/likmes-cmd run`.
-7. **Grafiks** (iestata ar roku):
-   ```bash
-   sudo crontab -u likmes -e
-   # pirmdienās 06:00 pēc Rīgas laika:
-   0 6 * * 1 /usr/local/bin/likmes-cmd run >>/opt/likmes/logs/cron.log 2>&1
-   ```
-   > Google VM grafiks 2026-12-20 vēl **nav iestatīts**: visi līdzšinējie Excel faili ir izveidoti ar pogu „Palaist visas bankas”.
-8. **VM servera atslēga** lietotnes mainīgajam `VM_HOST_KEY`: `cat /etc/ssh/ssh_host_ed25519_key.pub`.
-9. **(Neobligāti) Ārējās sistēmas lietotājs:**
-   ```bash
-   sudo bash likmes-src/vm/setup.sh --export-user <vārds> "ssh-ed25519 AAAA… arejais"
-   ```
-   Šis lietotājs var izpildīt tikai `likmes-export pedejais [N]` un `likmes-export excel likmes_GGGG-MM-DD.xlsx`.
-10. **(Neobligāti) MCP serveris** Claude pārlūkā: `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` un ugunsmūrī TCP 443 (sk. 8. sadaļu; izstrādes Google VM jau uzstādīts).
-
-**VM koda atjaunināšana vēlāk:** kopīgos moduļus (`base.py`, `models.py`, `runner/`) nosūta lietotnes poga „Atjaunināt VM kodu” (cilnē „Mainīt iestatījumus”). Komandas `likmes-cmd` un `likmes-export` atjaunina tikai `setup.sh` (3.–4. solis ar jaunāko kodu).
-
-### 6.2. Lietotne: pašreizējā vide (Posit Connect Cloud no GitHub)
-
-1. Programmas kods ir GitHub repozitorijā. Posit Connect Cloud ir piekļuve tikai šim repozitorijam.
-2. Posit Connect Cloud izveido jaunu saturu no GitHub: ieejas punkts `app/app.py`, Python **3.12**. Atkarības tiek instalētas no `requirements.txt`.
-3. Sadaļā **Variables** ievada visus 6.4 tabulas Posit mainīgos. Slepenās vērtības atzīmē kā *secret*. SSH atslēgas (`VM_SSH_KEY`, `BACKUP_SSH_KEY`) var ievadīt kā tekstu vai base64.
-4. Ieslēgta automātiskā publicēšana pēc katra `git push` uz `main`.
-5. Chromium skripta testam tiek lejupielādēts automātiski pirmajā testā. Posit failu sistēma ir pagaidu, tāpēc pēc pārstartēšanas tas notiek atkārtoti.
-6. **Rezerves repozitorijs:** atsevišķs privāts GitHub repozitorijs, kuram pievienots *deploy key* ar rakstīšanas tiesībām. Tā privātā atslēga ir `BACKUP_SSH_KEY`, adrese (`git@github.com:…`) — `BACKUP_REPO_URL`.
-
-### 6.3. Ieviešanas vide (organizācijas Posit Connect, Open WebUI, GitLab, Azure)
-
-Pāreja notiek, mainot tikai iestatījumus, nevis kodu.
-
-**Programmas kods un lietotne:**
-
-1. Programmas repozitoriju pārnes uz GitLab (privāts).
-2. Izvietošana organizācijas Posit Connect, piem., ar GitLab CI:
-   ```bash
-   pip install rsconnect-python
-   rsconnect deploy shiny . --entrypoint app/app.py --server "$CONNECT_SERVER" --api-key "$CONNECT_API_KEY"
-   ```
-   Pirms izvietošanas — `pytest` un `pip-audit -r requirements.txt`.
-3. Ja organizācijas Posit Connect lietotājus autentificē pats, lietotāja vārds tiek ņemts no pieteikšanās. Paroli var atstāt vai izslēgt ar `APP_PASSWORD_DISABLED=1`.
-
-**MI asistents (Open WebUI):**
-
-```
-LLM_PROVIDER=openwebui
-LLM_URL=https://<open-webui-adrese>
-LLM_API_KEY=<Open WebUI API atslēga>
-LLM_MODEL=<modelis, kas atbalsta rīku izsaukšanu un attēlus>
-```
-
-Pēc pārejas MI plūsmas jāpārbauda ar izvēlēto modeli: labošana ar MI, „Ievadīt ar MI” no ekrānšāviņa, analītika un anomālijas.
-
-**Rezerves repozitorijs:** jauns privāts GitLab repozitorijs ar *deploy key* (rakstīšanas tiesības). Posit mainīgajos nomaina `BACKUP_REPO_URL` un `BACKUP_SSH_KEY`.
-
-**VM pārcelšana no Google uz Azure.** Galvenā skriptu, `config/` failu un vēstures kopija ir Google VM, nevis programmas repozitorijā, tāpēc ar `setup.sh` vien nepietiek:
-
-1. Azure VM palaiž to pašu `vm/setup.sh` (6.1. sadaļa), bet cron grafiku vēl neiestata.
-2. Google VM izņem cron rindu un pārliecinās, ka nenotiek skrāpēšana un neviens nelabo skriptus.
-3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/`, `data/` un `output/`, atjauno īpašniekus un tiesības. `.env` un `venv/` nepārnes.
-4. Azure VM aizpilda `.env` (SMTP). Posit mainīgajos nomaina `VM_HOST`, `VM_SSH_KEY`, `VM_HOST_KEY`, `BACKUP_REPO_URL`, `BACKUP_SSH_KEY`.
-5. Pārbauda, ka skriptu un vēstures failu skaits sakrīt un ka skrāpēšana, e-pasts un rezerves kopijas push izdodas. Tikai tad Azure VM iestata cron. Google VM dzēš tikai ar lietotāja atļauju, un veco GitHub deploy key atsauc.
-
-### 6.4. Vides mainīgie
-
-**Posit Connect (vai lokālais `.env`):**
-
-| Mainīgais | Slepens | Nozīme |
-|---|---|---|
-| `APP_PASSWORD_HASH` | jā | paroles jaucējvērtība (`python app/auth.py`); bez tās lietotni lietot nevar |
-| `APP_PASSWORD_DISABLED` | — | `1` — paroli neprasa (tikai lokāli vai serverī ar Posit pieteikšanos) |
-| `VM_HOST` | — | VM IP adrese vai DNS nosaukums |
-| `VM_USER` | — | `posit` |
-| `VM_APP_DIR` | — | `/opt/likmes` |
-| `VM_SSH_KEY` | jā | Posit lietotāja privātā atslēga (lokāli — ceļš uz failu; Posit — teksts vai base64) |
-| `VM_HOST_KEY` | — | VM servera publiskā atslēga (`ssh-ed25519 AAAA…`); obligāta |
-| `BACKUP_REPO_URL` | — | rezerves repozitorija SSH adrese |
-| `BACKUP_SSH_KEY` | jā | rezerves repozitorija deploy key privātā atslēga |
-| `LLM_PROVIDER` | — | `anthropic` (izstrāde) vai `openwebui` (ieviešana) |
-| `LLM_API_KEY` | jā | MI pakalpojuma API atslēga |
-| `LLM_MODEL` | — | modelis (Claude — neobligāts; Open WebUI — obligāts) |
-| `LLM_URL` | — | tikai Open WebUI: tā adrese |
-
-**VM `/opt/likmes/.env`:**
-
-| Mainīgais | Slepens | Nozīme |
-|---|---|---|
-| `SMTP_HOST` | — | SMTP serveris; tukšs — e-pasts netiek sūtīts (kopsavilkums paliek žurnālā un lietotnē) |
-| `SMTP_PORT` | — | `587` (STARTTLS) vai `465` (SSL); ports 25 netiek lietots |
-| `SMTP_USER`, `SMTP_PASSWORD` | jā (parole) | SMTP pieteikšanās (Gmail — lietotnes parole) |
-| `SMTP_FROM` | — | sūtītāja adrese |
-| `EMAIL_TO` | — | saņēmēji, atdalīti ar komatu |
+Galvenie principi: `setup.sh` var palaist atkārtoti — tas atjaunina kopīgos moduļus (`base.py`, `models.py`, `runner/`), `likmes-cmd` un `likmes-export`, bet nepārraksta VM esošos banku skriptus, `config/` failus un `.env`. Kopīgos moduļus nosūta arī lietotnes poga „Atjaunināt VM kodu”. Izstrādes vidē lietotne Posit Connect Cloud tiek publicēta automātiski pēc katra `git push` uz GitHub `main`.
 
 ---
 
@@ -485,15 +359,7 @@ Claude pārlūkā ──(Anthropic serveri)──► https://<nosaukums>/<žeton
 | `compare_files` | `date`, `previous` (tukši — jaunākais pret iepriekšējo) | mainījušās likmes visās tabulās (bija → tagad) |
 | `find_anomalies` | — | anomālijas pēc tiem pašiem noteikumiem kā lietotnē |
 
-**Ieslēgšana VM** (pēc `setup.sh` ar kodu, kurā ir `mcp`):
-
-0. VM ārējo IP adresi padara statisku (Google: VPC network → IP addresses → Promote to static IP address), citādi pēc VM pārstartēšanas adrese un līdz ar to savienotāja adrese var mainīties. IP adresi uzzina ar `curl -s https://api.ipify.org`.
-1. `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` — nosaukums, piem., `34-1-2-3.sslip.io` (VM publiskā IP adrese ar defisēm; bezmaksas, domens nav jāpērk; ieviešanā var būt organizācijas domens). Skripts izveido lietotāju `likmes-mcp`, nokopē kodu, izveido žetonu un `/etc/likmes-mcp.env`, systemd servisu `likmes-mcp` un uzstāda Caddy.
-2. Mākoņa ugunsmūrī atver **TCP 443** (Google: firewall rule ar tīkla birku, Azure: NSG noteikums). Skripts beigās parāda komandas.
-3. Pārbaude: `curl -s -o /dev/null -w '%{http_code}\n' https://<nosaukums>/` → `404`. Atbilde `000` nozīmē, ka savienojums neizveidojās: ports 443 vēl nav atvērts (VM nav birkas) vai Caddy vēl nav ieguvis sertifikātu — `sudo systemctl restart caddy` un `sudo journalctl -u caddy -n 25` (jābūt „certificate obtained successfully”).
-4. Claude pārlūkā: Settings → Plugins → „Find and add more plugins” → „Add custom connector”, adrese `https://<nosaukums>/<žetons>/mcp`; nosaukumu („Banku likmes”) un pieteikšanās veidu („No sign-in”) Claude nosaka pats. Adresi var parādīt atkārtoti: `sudo bash -c '. /etc/likmes-mcp.env; echo "https://$MCP_HOST/$MCP_TOKEN/mcp"'` (adrese ir slepena — to nerāda ekrānšāviņos). Pielāgotu savienotāju pieejamība atkarīga no Claude plāna.
-
-Ja nosaukums ievadīts nepareizi, `setup_mcp.sh` palaiž vēlreiz ar pareizo: nosaukums tiek pārrakstīts, žetons paliek. Citas komandas: `setup_mcp.sh --new-token` (jauna adrese; arī tad, ja adrese nonākusi svešās rokās), `setup_mcp.sh --off` (izslēgt; pēc tam aizver portu 443). Atkārtots `setup.sh` atjaunina MCP koda kopiju, ja MCP ir ieslēgts. Žurnāls: `journalctl -u likmes-mcp`.
+**Ieslēgšana, izslēgšana un pārcelšana uz Azure** — soli pa solim [README.md 6. nodaļā](README.md#6-mcp-serveris-neobligāti). Īsumā: statiska VM IP adrese → `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` (piem., `<IP ar defisēm>.sslip.io`; izveido lietotāju `likmes-mcp`, žetonu `/etc/likmes-mcp.env`, systemd servisu `likmes-mcp` un Caddy) → mākoņa ugunsmūrī TCP 443 → pārbaude `curl` (bez žetona `404`) → savienotājs claude.ai. Atkārtota palaišana ar citu nosaukumu nosaukumu pārraksta, žetons paliek; `--new-token` — jauna adrese; `--off` — izslēgt (pēc tam ports 443 jāaizver). Atkārtots `setup.sh` atjaunina MCP koda kopiju, ja MCP ir ieslēgts. Žurnāls: `journalctl -u likmes-mcp`.
 
 **Drošība un ierobežojumi.**
 

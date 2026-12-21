@@ -284,6 +284,7 @@ mcp_server/              # server.py — MCP serveris VM (tikai lasīšana, Exce
 app/                     # Shiny lietotne: app.py, tools.py (MI rīki), chat.py, script_test.py
 sync/                    # vm.py (SSH/SFTP saziņa ar VM)
 requirements.txt
+README.md                # uzstādīšana soli pa solim, pāreja uz ieviešanas vidi
 ```
 VM struktūra (`VM_APP_DIR`, piem., `/opt/likmes/`): `scrapers/`, `config/` (vietējais Git), `runner/`, `data/likmes.db` (banku saraksts + statuss, Excel lapas, bloķēšanas atzīmes), `data/vesture/`, `data/pedeja_visu_banku_skrapesana.txt`, `data/registry_cache.json`, `output/`, `logs/`, `.env`, `venv/`; ja MCP ieslēgts — `mcp_server/` (pieder root) un `/etc/likmes-mcp.env`.
 
