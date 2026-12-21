@@ -1,6 +1,6 @@
 # Uzvedņu žurnāls — banku likmju skrāpētājs
 
-**Sagatavots:** 2026-12-20; papildināts 2026-12-21 (prezentācija, MCP serveris)
+**Sagatavots:** 2026-12-20; papildināts 2026-12-21 (prezentācija, MCP serveris, lietotāja ceļvedis lietotnē, `README.md`)
 
 Žurnālā apkopots, kā projekts tapa sadarbībā ar MI asistentu (Claude Code): kuras uzvednes bija būtiskākās, kādas lielākās kļūdas pieļāva MI un ko no tā var mācīties. Uzvedņu citāti ir saīsināti un ar izlabotām pārrakstīšanās kļūdām. Privātā informācija (IP adreses, servera ID, ceļi datorā, vārdi) ir izņemta.
 
@@ -33,6 +33,7 @@
 | Git commit | 97 |
 | Intensīvākās dienas | 2026-12-16 (108 uzvednes, 17 commit) un 2026-12-20 (109 uzvednes, 43 commit) |
 | Papildinājums 2026-12-21 (tā pati 19. saruna) | ~40 uzvednes, 14 commit (kopā ~111): prezentācija, MCP serveris, uzstādīšana VM |
+| Papildinājums 2026-12-21 vakarā (nākamā saruna) | 10 uzvednes, 4 commit (`1b7f8ba` … šis papildinājums): ceļvedis lietotnē, `README.md`, prezentācijas slaids |
 
 Uzvednes pa dienām (Rīgas laiks): 11-20 — 12, 11-23 — 20, 11-25 — 9, 11-27 — 3, 11-30 — 2, 12-02 — 2, 12-04 — 11, 12-05 — 16, 12-07 — 11, 12-08 — 20, 12-09 — 40, 12-10 — 14, 12-11 — 3, 12-14 — 2, 12-16 — 108, 12-17 — 5, 12-18 — 14, 12-19 — 7, 12-20 — 109.
 
@@ -60,8 +61,10 @@ Posmi atbilst `AGENTS.md` 6. sadaļai.
 | 12-20 | **Dokumentācija** | „izstrādi beidzam un izveidojam visu nepieciešamo dokumentāciju” | `94ec24b` … `55ecd9e` |
 | 12-21 | **Prezentācija** (10 slaidi, HTML) | „prezentāciju HTML failā, kurā ir 6 līdz 12 slaidi” | `93889a1` … `11663c7` |
 | 12-21 | **7. MCP serveris** VM (tikai lasīšana) un uzstādīšana Google VM | „vai varam izveidot vienkāršu MCP serveri … lai Claude pārlūkā lietotājs var … iegūt analītiku par likmju izmaiņām?” | `fe9cfb5`, dokumentācija `4e277d9` … `466a326` |
+| 12-21 | **Lietotāja ceļvedis lietotnē** (`LIETOTAJA_PAMACIBA.md` logā „Sākumā”, tikai pēc paroles) | „Lietotāja pamācību pievieno lietotnē lapā Sākums … zem pogas Atvērt lietotāja ceļvedi” | `1b7f8ba` |
+| 12-21 | **`README.md`** — uzstādīšana soli pa solim un pāreja uz ieviešanas vidi; prezentācijā jauns slaids | „Izveido priekš repozitorija README.md ar palaišanas norādēm, kā pāriet no izstrādes vides uz reālo vidi” | `9a148ef`, `e8e9cee` |
 
-6. posms (pārcelšana uz Azure, organizācijas Posit Connect, Open WebUI, GitLab) nav veikts.
+6. posms (pārcelšana uz Azure, organizācijas Posit Connect, Open WebUI, GitLab) nav veikts, bet tā instrukcija soli pa solim ir `README.md` 4. nodaļā.
 
 ---
 
@@ -199,6 +202,17 @@ Lēmums: „Der viena parole, pēc kārtas drīkst trīs nepareizas paroles ieva
 
 **Kāpēc būtiska:** Uzvedņu virkne vispirms noskaidroja iespējas („vai varam”, „noskaidro”) un tikai tad deva uzdevumu. Posit Connect Cloud MCP serverus neatbalsta, tāpēc lietotāja apzināti izvēlējās VM un pieprasīja drošības izņēmumu (ports 443) dokumentēt ar pamatojumu. Atšķirībā no 8. uzvednes (2026-12-10) MCP te nav lietotnes analītikai, bet ārējam MI klientam, tāpēc tā laika lēmums paliek spēkā. **Rezultāts:** `fe9cfb5` (`mcp_server/server.py`, `vm/setup_mcp.sh`, 5 tikai lasīšanas rīki, Caddy + slepens žetons), pēc tam uzstādīšana Google VM soli pa solim ar ekrānšāviņiem un savienotājs „Banku likmes” claude.ai.
 
+**23. Lietotāja ceļvedis lietotnē — tikai pēc paroles** — 2026-12-21
+> „Lietotāja pamācību pievieno lietotnē lapā Sākums, tā atrodas zem pogas Atvērt lietotāja ceļvedi.”
+> „Ceļvedi rādi tikai pēc paroles ievadīšanas.”
+
+**Kāpēc būtiska:** Pirmajā versijā ceļvedis bija lapas HTML jau pirms paroles. MI pats norādīja, ka Posit Connect Cloud lapa ir publiska un tekstu var redzēt bez paroles, un piedāvāja to mainīt; lēmumu pieņēma lietotāja. Otrā uzvedne ir īsa, bet precīza: tā nosaka noteikumu, nevis risinājumu. **Rezultāts:** `1b7f8ba` — saturu serveris sūta tikai pēc pareizas paroles; pārbaudīts pārlūkā ar Playwright (bez paroles teksta lapā nav).
+
+**24. Uzstādīšanas instrukcija ieviešanas videi** — 2026-12-21
+> „Lietotnes izstrādi beidzam un tagad izmaiņas veicam tikai dokumentācijām. Izveido priekš repozitorija README.md ar palaišanas norādēm, kā pāriet no izstrādes vides uz reālo vidi. Aprakstam jābūt skaidram, lai lasot aprakstu soli pa solim var veikt lietotnes uzstādīšanu.”
+
+**Kāpēc būtiska:** Uzvedne nosauc lasītāju („soli pa solim var veikt uzstādīšanu”) un robežu („izmaiņas tikai dokumentācijām”). Darbs notika plāna režīmā: MI vispirms izpētīja esošo dokumentāciju un uzdeva trīs jautājumus ar ieteicamo variantu — kurus ceļus aprakstīt (pāreja un uzstādīšana no nulles), cik sīki (soli pa solim konsolēs) un ko darīt ar dublēšanos (`README.md` — galvenais avots, `TEHNISKAIS_APRAKSTS.md` — kopsavilkums ar saitēm). **Rezultāts:** `9a148ef` (`README.md` ar 10 nodaļām: ceļš A — 9 soļi no Google VM uz Azure, ceļš B, MCP, vides mainīgie, problēmas); pēc tam ar uzvedni „atjauno arī prezentāciju ar README informāciju” — slaids „Uzstādīšana un pāreja” (`e8e9cee`).
+
 ---
 
 ## 4. MI lielākās kļūdas
@@ -283,6 +297,13 @@ Vairākas kļūdas atklāja lietotāja, nevis testi:
 - **Slepenā adrese ekrānšāviņā:** MI brīdināja nerādīt adresi termināļa izvadē, bet nepabrīdināja, ka claude.ai logā „Add custom connector” tā redzama pilnībā. Ekrānšāviņš nonāca sarunā, tāpēc žetons tika nomainīts (`setup_mcp.sh --new-token`) pirms savienotāja pievienošanas.
 - **Mācība:** instrukcijās dot komandas, kurās nekas nav jāaizstāj ar roku; brīdināt par slepeniem datiem katrā solī, kurā tie parādās uz ekrāna, nevis tikai pirmajā.
 
+### 4.13. Ceļvedis, README un prezentācija (2026-12-21 vakarā)
+- **Ceļvedis publiskajā lapā:** pirmajā versijā pamācības teksts bija lapas HTML pirms paroles. MI to pateica pats, nododot darbu; labots pēc lietotājas lēmuma (sk. 23. uzvedni).
+- **Neskaidra uzvedne „t”:** MI neminēja (piem., „turpini” vai „taisi commit”), bet pajautāja, ko tā nozīmē, kā prasa `AGENTS.md`. Atbilde — „jā, izveido commit”.
+- **Slaids neietilpa:** jaunā slaida kartīte sākumā iesniedzās kājenē. To atklāja MI pats, pārbaudot slaidus ekrānšāviņos pirms nodošanas; teksts saīsināts.
+- **Nepārbaudāmas instrukcijas:** `README.md` daļas (GitLab CI ar `rsconnect`, Azure portāla lauku nosaukumi) nevarēja izmēģināt, jo ieviešanas vides vēl nav. MI to pateica atklāti un README iekļāva rezerves variantu (`--entrypoint app.app:app`).
+- **Mācība:** pārbaude pirms nodošanas (pārlūks, ekrānšāviņi, saišu pārbaude) noķer kļūdas, ko lietotāja citādi atrastu pati; ko nevar pārbaudīt — jāpasaka skaidri.
+
 ---
 
 ## 5. Secinājumi un ieteikumi uzvednēm
@@ -295,6 +316,7 @@ Vairākas kļūdas atklāja lietotāja, nevis testi:
 5. **„Paskaidro, kāpēc…” pirms labojuma.** Tā tika atklāti īstie cēloņi (4.2, 4.3), nevis tikai simptomi.
 6. **Lietotāja scenārijs.** Uzvednes, kas apraksta darbību secību („izveidoju…, nosūtīju…, palaidu…, laboju…, rezultātā…”), ļāva kļūdu atkārtot un atrast.
 7. **Kopsavilkums jaunai sarunai.** Garā projektā tas aizvieto atkārtotu konteksta skaidrošanu.
+8. **Plāna režīms lielam dokumentam.** `README.md` tapa pēc plāna un trim jautājumiem ar ieteicamo variantu, tāpēc tas bija jāapstiprina tikai vienreiz, bez pārrakstīšanas.
 
 ### Ko varēja darīt labāk
 1. **~100 uzvednes bija tikai „commit” / „push”.** To var aizstāt ar pastāvīgu norādi `AGENTS.md`, piem., „pēc katras pārbaudītas izmaiņas izveido commit; push — tikai pēc lūguma”.
