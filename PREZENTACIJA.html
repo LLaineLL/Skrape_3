@@ -378,7 +378,7 @@
   <div style="font-size:22px; font-weight:600; color:var(--blue); margin-bottom:8px">Ceļš A: no izstrādes vides uz reālo vidi</div>
   <div class="flow" style="margin:0 0 12px">
     <div class="step">1. GitLab<small>kods + rezerves repozitorijs ar deploy key</small></div><div class="arrow">→</div>
-    <div class="step">2. Azure VM<small>Ubuntu 24.04; ports 22 tikai Posit IP</small></div><div class="arrow">→</div>
+    <div class="step">2. Azure VM<small>Ubuntu 24.04; <b>statiska IP</b>; ports 22 tikai Posit IP</small></div><div class="arrow">→</div>
     <div class="step"><span>3. <code>setup.sh</code></span><small>lietotāji, venv, Chromium, Git; cron vēl ne</small></div><div class="arrow">→</div>
     <div class="step r">4. Google VM aptur<small>izņem cron; neviens nelabo</small></div>
   </div>
@@ -393,6 +393,7 @@
       <h3>Ceļš B: no nulles</h3>
       <ul style="font-size:22px">
         <li>Soļi bez 4.–5.: <code>setup.sh</code> ieliek sākotnējos skriptus</li>
+        <li>Abos ceļos statiska IP — citādi pēc VM restarta lietotne to nesasniedz</li>
         <li>Pēc avārijas — skripti no rezerves repozitorija</li>
         <li>Neobligāti: MCP serveris, ārējā sistēma</li>
       </ul>
@@ -403,7 +404,7 @@
         <li><code>VM_HOST</code>, <code>VM_SSH_KEY</code>, <code>VM_HOST_KEY</code> — Azure VM</li>
         <li><code>BACKUP_REPO_URL</code>, <code>BACKUP_SSH_KEY</code> — GitLab</li>
         <li><code>LLM_PROVIDER=openwebui</code>, <code>LLM_URL</code>, <code>LLM_MODEL</code>, <code>LLM_API_KEY</code></li>
-        <li>VM <code>.env</code>: organizācijas SMTP</li>
+        <li>VM <code>.env</code>: organizācijas SMTP, saņēmēji <code>EMAIL_TO</code> (maina tikai VM)</li>
       </ul>
     </div>
   </div>
