@@ -73,7 +73,7 @@ Pogu, cilņu un ziņojumu nosaukumi šeit ir rakstīti tieši tāpat kā lietotn
 
 Izvēlne atrodas lapas kreisajā pusē:
 
-- **Sākums** — ko lietotne dara un kā rodas rezultāta fails.
+- **Sākums** — ko lietotne dara un kā rodas rezultāta fails. Ar pogu **„Atvērt lietotāja ceļvedi”** atveras šī pamācība.
 - **Darbības:**
   - **Veikt izmaiņas** — cilnes **„Skripti”**, **„Banku produkti”**, **„Rezultātu tabulas”**;
   - **Skriptu iedarbināšana virtuālajā mašīnā (VM)** — statuss, kopsavilkums, palaišana;

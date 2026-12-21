@@ -114,6 +114,7 @@ app_ui = ui.page_fluid(
     head,
     ui.div(ui.h4("Banku likmes", class_="m-0"), ui.output_ui("user_badge"), class_="app-topbar"),
     ui.navset_pill_list(*menu_items(), id="nav", widths=(2, 10), well=False),
+    sakums.guide_modal(),  # lietotāja ceļvedis (poga „Sākumā”); lapas līmenī, lai logu neaizsedz fons
     # Vārda (un paroles) logs jau lapas HTML: redzams uzreiz. Serveris to aizver (Posit vārds bez paroles)
     # vai ieslēdz laukus (name_ready); cilnes ar VM un MI darbojas tikai pēc pareizas paroles.
     ui.div(name_modal(start=True), id="shiny-modal-wrapper", class_="name-start"),
@@ -180,6 +181,12 @@ def server(input, output, session):
             vm_code.update(ctx)
         finally:  # smilšu pulkstenis jāaizver arī kļūdas gadījumā
             await session.send_custom_message("busy_done", {})
+
+    @output(suspend_when_hidden=False)  # logs ir paslēpts; saturs jābūt gatavam, kad to atver
+    @render.ui
+    def guide_body():
+        """Lietotāja ceļvedis — tikai pēc pareizas paroles (lapas HTML bez paroles to nesatur)."""
+        return ui.HTML(sakums.guide_html()) if started() else None
 
     error_text = reactive.Value("")  # kļūda vārda logā (logs netiek atvērts no jauna)
 
