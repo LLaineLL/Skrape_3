@@ -2,7 +2,7 @@
 
 **Versija:** 2026-12-21
 
-Šī pamācība ir domāta lietotnes lietotājiem. Programmēt nav jāprot. Katrā nodaļā ir viens uzdevums, kas aprakstīts soli pa solim. Nodaļā [10. Ko darīt, ja…](#10-ko-darīt-ja) ir apkopots, kā rīkoties, ja kaut kas neizdodas. Tehniskās lietas (uzstādīšana, serveri, iestatījumi) ir aprakstītas failā `TEHNISKAIS_APRAKSTS.md`.
+Šī pamācība ir domāta lietotnes lietotājiem. Programmēt nav jāprot. Katrā nodaļā ir viens uzdevums, kas aprakstīts soli pa solim. Nodaļā [10. Ko darīt, ja…](#10-ko-darīt-ja) ir apkopots, kā rīkoties, ja kaut kas neizdodas. Šo pamācību var atvērt arī pašā lietotnē: sadaļā **„Sākums”** spied **„Atvērt lietotāja ceļvedi”**. Lietotnes uzstādīšana un pāreja uz citu serveri ir aprakstīta failā `README.md`, pārējās tehniskās lietas (uzbūve, serveri, iestatījumi) — failā `TEHNISKAIS_APRAKSTS.md`.
 
 Pogu, cilņu un ziņojumu nosaukumi šeit ir rakstīti tieši tāpat kā lietotnē, piemēram, **„Palaist visas bankas”**.
 
@@ -65,7 +65,7 @@ Pogu, cilņu un ziņojumu nosaukumi šeit ir rakstīti tieši tāpat kā lietotn
 2. Atveras logs **„Ievadi savu vārdu”**. Kamēr redzams „Savienojas ar lietotni…”, pagaidi, līdz lauki kļūst aktīvi.
 3. Laukā **„Tavs vārds”** ieraksti savu vārdu. Pārlūks piedāvā iepriekš ievadīto vārdu izvēlnē zem lauka. Vārds tiks saglabāts pie katras tavas izmaiņas, tāpēc otrs lietotājs redzēs, kas to izdarīja.
 4. Laukā **„Parole”** ievadi lietotnes paroli un spied **„Turpināt”**.
-5. Kamēr ielādējas dati no VM, redzams smilšu pulkstenis. Pēc tam atveras sadaļa **„Sākums”** ar īsu aprakstu un shēmām.
+5. Kamēr ielādējas dati no VM, redzams smilšu pulkstenis. Pēc tam atveras sadaļa **„Sākums”** ar īsu aprakstu, pogu **„Atvērt lietotāja ceļvedi”** un shēmām.
 
 > Pēc **3 nepareizām parolēm pēc kārtas** paroli **stundu** nevar ievadīt neviens. Logā redzams laiks: „Paroli varēs ievadīt pēc HH:MM”.
 
@@ -73,7 +73,7 @@ Pogu, cilņu un ziņojumu nosaukumi šeit ir rakstīti tieši tāpat kā lietotn
 
 Izvēlne atrodas lapas kreisajā pusē:
 
-- **Sākums** — ko lietotne dara un kā rodas rezultāta fails. Ar pogu **„Atvērt lietotāja ceļvedi”** atveras šī pamācība.
+- **Sākums** — ko lietotne dara un kā rodas rezultāta fails. Ar pogu **„Atvērt lietotāja ceļvedi”** atveras šī pamācība (redzama tikai pēc paroles ievadīšanas). Ar satura rādītāja saitēm var pāriet uz vajadzīgo nodaļu; logu aizver ar **„Aizvērt”** vai **×**.
 - **Darbības:**
   - **Veikt izmaiņas** — cilnes **„Skripti”**, **„Banku produkti”**, **„Rezultātu tabulas”**;
   - **Skriptu iedarbināšana virtuālajā mašīnā (VM)** — statuss, kopsavilkums, palaišana;
@@ -453,4 +453,4 @@ Ziņo uzturētājam, ja:
 - „Atjaunināt VM kodu” neizdodas vai poga nav redzama, bet paziņojums par vecu versiju paliek;
 - vajag Claude savienotāja adresi, tā nedarbojas vai nonākusi svešās rokās.
 
-Ziņojumā norādi, ko darīji, kādu tekstu redzēji (vislabāk ar ekrānšāviņu) un kad tas notika. Tehniskā informācija uzturētājam ir failā `TEHNISKAIS_APRAKSTS.md`.
+Ziņojumā norādi, ko darīji, kādu tekstu redzēji (vislabāk ar ekrānšāviņu) un kad tas notika. Tehniskā informācija uzturētājam ir failos `README.md` (uzstādīšana) un `TEHNISKAIS_APRAKSTS.md`.
