@@ -345,12 +345,12 @@
   </div>
   <div class="why" style="margin-top:16px">
     <div class="card" style="padding:12px 22px">
-      <h3 style="font-size:23px; margin-bottom:6px">Kāpēc MCP serveris nav izveidots</h3>
-      <p class="tn" style="margin:0; color:var(--ink)">Lietotne pati izsauc MI un izpilda rīkus — starpslānis nav vajadzīgs; VM paliek bez MI, ar atvērtu tikai SSH</p>
+      <h3 style="font-size:23px; margin-bottom:6px">Lietotnes čatiem MCP nav vajadzīgs</h3>
+      <p class="tn" style="margin:0; color:var(--ink)">Lietotne pati izsauc MI un izpilda rīkus — starpslānis nav vajadzīgs; VM paliek bez MI</p>
     </div>
-    <div class="card" style="padding:12px 22px">
-      <h3 style="font-size:23px; margin-bottom:6px">Nākotnē (neobligāti)</h3>
-      <p class="tn" style="margin:0; color:var(--ink)">Tās pašas <code>app/tools.py</code> funkcijas caur MCP, tikai lasīšanai, jebkuram MCP klientam (Open WebUI, Claude)</p>
+    <div class="card green" style="padding:12px 22px">
+      <h3 style="font-size:23px; margin-bottom:6px">MCP serveris VM — likmes Claude pārlūkā</h3>
+      <p class="tn" style="margin:0; color:var(--ink)">Tikai lasīšana, tikai veiksmīgie Excel faili: <code>list_results</code>, <code>get_table</code>, <code>rate_history</code>, <code>compare_files</code>, <code>find_anomalies</code>. HTTPS (443) + slepens žetons adresē</p>
     </div>
   </div>
   <div class="foot"><span>Likmju skrāpētājs</span><span class="num"></span></div>
@@ -376,7 +376,7 @@
   <h2>Rezultāti un ierobežojumi</h2>
   <p class="lead" style="margin-bottom:24px">Izstrādāts sadarbībā ar MI (Claude Code) mēneša laikā</p>
   <div class="stats">
-    <div class="stat"><div class="n">5 / 7</div><div class="t">izstrādes posmi pabeigti</div></div>
+    <div class="stat"><div class="n">6 / 7</div><div class="t">izstrādes posmi pabeigti</div></div>
     <div class="stat"><div class="n">~100</div><div class="t">git commit</div></div>
     <div class="stat"><div class="n">19</div><div class="t">sarunas ar MI</div></div>
     <div class="stat"><div class="n">~400</div><div class="t">uzvednes</div></div>
@@ -389,6 +389,7 @@
         <li>Lietotne Posit Connect Cloud ar paroli</li>
         <li>Labošana ar MI, tests, Git vēsture, rezerves kopija</li>
         <li>Manuālās likmes, analītika un anomālijas</li>
+        <li>MCP serveris: likmju analīze Claude pārlūkā</li>
       </ul>
     </div>
     <div class="card">
@@ -396,7 +397,7 @@
       <ul>
         <li>Robotu aizsardzību neapiet — likmes ievada manuāli</li>
         <li>Viena VM: rezultātu kopiju veidos atsevišķs process</li>
-        <li>Vēl nav: cron grafiks, Azure / Open WebUI / GitLab, MCP</li>
+        <li>Vēl nav: cron grafiks, Azure / Open WebUI / GitLab</li>
         <li>Mazāks modelis var strādāt sliktāk nekā Claude</li>
       </ul>
     </div>
@@ -424,7 +425,6 @@
         <li>Pārcelt uz Azure VM, organizācijas Posit Connect, GitLab</li>
         <li>Pārbaudīt ar Open WebUI modeli</li>
         <li>Rezultātu kopēšana uz lokālo vidi</li>
-        <li>MCP serveris tikai lasīšanai</li>
       </ul>
     </div>
   </div>
