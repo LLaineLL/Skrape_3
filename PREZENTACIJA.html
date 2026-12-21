@@ -371,7 +371,46 @@
   <div class="foot"><span>Likmju skrāpētājs</span><span class="num"></span></div>
 </section>
 
-<!-- 9. Rezultāti un ierobežojumi -->
+<!-- 9. Uzstādīšana un pāreja uz ieviešanas vidi -->
+<section class="slide">
+  <h2>Uzstādīšana un pāreja</h2>
+  <p class="lead" style="margin-bottom:20px"><code>README.md</code> — soli pa solim; kods nemainās, mainās iestatījumi, un dati tiek pārnesti</p>
+  <div style="font-size:22px; font-weight:600; color:var(--blue); margin-bottom:8px">Ceļš A: no izstrādes vides uz reālo vidi</div>
+  <div class="flow" style="margin:0 0 12px">
+    <div class="step">1. GitLab<small>kods + rezerves repozitorijs ar deploy key</small></div><div class="arrow">→</div>
+    <div class="step">2. Azure VM<small>Ubuntu 24.04; ports 22 tikai Posit IP</small></div><div class="arrow">→</div>
+    <div class="step"><span>3. <code>setup.sh</code></span><small>lietotāji, venv, Chromium, Git; cron vēl ne</small></div><div class="arrow">→</div>
+    <div class="step r">4. Google VM aptur<small>izņem cron; neviens nelabo</small></div>
+  </div>
+  <div class="flow" style="margin:0 0 22px">
+    <div class="step">5. Datu pārnešana<small>skripti, Git vēsture, datubāze, vēsture, Excel faili</small></div><div class="arrow">→</div>
+    <div class="step">6. Posit Connect<small>publicēšana no GitLab CI; mainīgie; Open WebUI</small></div><div class="arrow">→</div>
+    <div class="step y">7. Pārbaude<small>saraksts jā/nē: tests, commit, Excel, e-pasts, MI</small></div><div class="arrow">→</div>
+    <div class="step g">8. Azure cron<small>vecā vide izslēgta, atslēgas atsauktas</small></div>
+  </div>
+  <div class="cols" style="flex:none; grid-template-columns: 1fr 1.25fr; gap:28px">
+    <div class="card">
+      <h3>Ceļš B: no nulles</h3>
+      <ul style="font-size:22px">
+        <li>Soļi bez 4.–5.: <code>setup.sh</code> ieliek sākotnējos skriptus</li>
+        <li>Pēc avārijas — skripti no rezerves repozitorija</li>
+        <li>Neobligāti: MCP serveris, ārējā sistēma</li>
+      </ul>
+    </div>
+    <div class="card blue">
+      <h3>Kas mainās — tikai vides mainīgie</h3>
+      <ul style="font-size:22px">
+        <li><code>VM_HOST</code>, <code>VM_SSH_KEY</code>, <code>VM_HOST_KEY</code> — Azure VM</li>
+        <li><code>BACKUP_REPO_URL</code>, <code>BACKUP_SSH_KEY</code> — GitLab</li>
+        <li><code>LLM_PROVIDER=openwebui</code>, <code>LLM_URL</code>, <code>LLM_MODEL</code>, <code>LLM_API_KEY</code></li>
+        <li>VM <code>.env</code>: organizācijas SMTP</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Likmju skrāpētājs</span><span class="num"></span></div>
+</section>
+
+<!-- 10. Rezultāti un ierobežojumi -->
 <section class="slide">
   <h2>Rezultāti un ierobežojumi</h2>
   <p class="lead" style="margin-bottom:24px">Izstrādāts sadarbībā ar MI (Claude Code) mēneša laikā</p>
@@ -390,6 +429,7 @@
         <li>Labošana ar MI, tests, Git vēsture, rezerves kopija</li>
         <li>Manuālās likmes, analītika un anomālijas</li>
         <li>MCP serveris: likmju analīze Claude pārlūkā</li>
+        <li>Dokumentācija: <code>README.md</code>, ceļvedis lietotnē</li>
       </ul>
     </div>
     <div class="card">
@@ -405,7 +445,7 @@
   <div class="foot"><span>Likmju skrāpētājs</span><span class="num"></span></div>
 </section>
 
-<!-- 10. Secinājumi -->
+<!-- 11. Secinājumi -->
 <section class="slide">
   <h2>Secinājumi</h2>
   <p class="lead">Ko iemācījos, veidojot sistēmu kopā ar MI</p>
@@ -422,8 +462,8 @@
       <h3>Nākamie soļi</h3>
       <ul>
         <li>Iestatīt nedēļas cron grafiku</li>
-        <li>Pārcelt uz Azure VM, organizācijas Posit Connect, GitLab</li>
-        <li>Pārbaudīt ar Open WebUI modeli</li>
+        <li>Pārcelt uz Azure VM, organizācijas Posit Connect, GitLab — pēc <code>README.md</code> ceļa A</li>
+        <li>Pārbaudīt ar Open WebUI modeli (README 4.8)</li>
         <li>Rezultātu kopēšana uz lokālo vidi</li>
       </ul>
     </div>
