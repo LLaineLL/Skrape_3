@@ -1,6 +1,6 @@
 # Tehniskais apraksts — banku likmju skrāpētājs
 
-**Versija:** 2026-12-20 (izstrādes posma beigas)
+**Versija:** 2026-12-21 (izstrādes posma beigas; MCP serveris uzstādīts VM)
 
 Šis dokuments apraksta, kā sistēma ir uzbūvēta, kur un kā tiek glabāti dati, kā lietotni palaist un izvietot, un kādi ir tās ierobežojumi. Sadaļas 1–4 ir pārskats. Sadaļas 5–6 ir detalizētas instrukcijas uzturētājam. Prasību pilns apraksts ir failā `AGENTS.md`, datu formāta noteikumi — `DATU_FORMATS.md`, terminu sinonīmi — `SINONIMI.md`.
 
@@ -330,7 +330,7 @@ Darbojas vienādi Google Cloud un Azure VM (Ubuntu 24.04 LTS).
    sudo bash likmes-src/vm/setup.sh --export-user <vārds> "ssh-ed25519 AAAA… arejais"
    ```
    Šis lietotājs var izpildīt tikai `likmes-export pedejais [N]` un `likmes-export excel likmes_GGGG-MM-DD.xlsx`.
-10. **(Neobligāti) MCP serveris** Claude pārlūkā: `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` un ugunsmūrī TCP 443 (sk. 8. sadaļu).
+10. **(Neobligāti) MCP serveris** Claude pārlūkā: `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` un ugunsmūrī TCP 443 (sk. 8. sadaļu; izstrādes Google VM jau uzstādīts).
 
 **VM koda atjaunināšana vēlāk:** kopīgos moduļus (`base.py`, `models.py`, `runner/`) nosūta lietotnes poga „Atjaunināt VM kodu” (cilnē „Mainīt iestatījumus”). Komandas `likmes-cmd` un `likmes-export` atjaunina tikai `setup.sh` (3.–4. solis ar jaunāko kodu).
 
@@ -439,7 +439,7 @@ Pēc pārejas MI plūsmas jāpārbauda ar izvēlēto modeli: labošana ar MI, �
 - **Zināma ievainojamība.** Pakotnei `orjson` 3.13.0 ir zināmas ievainojamības (PYSEC-2026-4403…4406). Labotas versijas vēl nav, un to prasa `shiny` un `chatlas`. Kad iznāk labota versija, jāatjaunina `requirements.txt`.
 - **Python 3.12+** ir obligāts (fiksētās pakotņu versijas neatbalsta 3.11).
 
-**Neizpildītais (2026-12-20)**
+**Neizpildītais (2026-12-21)**
 
 - 6. posms — pārcelšana uz Azure VM, organizācijas Posit Connect, Open WebUI un GitLab — vēl nav veikts.
 - Google VM nav iestatīts nedēļas cron grafiks.
@@ -452,6 +452,13 @@ Pēc pārejas MI plūsmas jāpārbauda ar izvēlēto modeli: labošana ar MI, �
 MCP serveris ļauj likmju izmaiņas analizēt **Claude pārlūkā** (vai citā MCP klientā, piem., Open WebUI): lietotājs pievieno savienotāju un čatā jautā, piem., „Kā mainījušās 12 mēnešu noguldījumu likmes pēdējos 2 mēnešos?”. Serveris ir neobligāts, un to ieslēdz apzināti.
 
 **Kāpēc VM, nevis Posit Connect.** Posit Connect Cloud (izstrādes vide) atbalsta tikai Shiny, Streamlit, Bokeh, Dash, Quarto un Jupyter, nevis API vai MCP serverus. Organizācijas Posit Connect MCP serverus atbalsta, bet izstrādes laikā tā nav. Tāpēc serveris darbojas VM, kur Excel faili jau atrodas: tos lasa tieši no `output/`, bez SSH.
+
+**Stāvoklis (2026-12-21).** MCP serveris ir uzstādīts un darbojas izstrādes **Google VM**:
+
+- VM ārējā IP adrese ir statiska; nosaukums — `<IP ar defisēm>.sslip.io`;
+- Caddy ir ieguvis Let's Encrypt sertifikātu; pārbaude bez žetona atgriež `404`;
+- Google ugunsmūrī izveidots noteikums `likmes-mcp-https` (ienākošs, TCP 443, avots `0.0.0.0/0`, tīkla birka `likmes-mcp`), un VM pievienota birka `likmes-mcp`;
+- claude.ai pievienots pielāgots savienotājs „Banku likmes” (pieteikšanās veids — „No sign-in”); žetons pēc uzstādīšanas vienreiz nomainīts (`--new-token`).
 
 **Uzbūve.**
 
@@ -480,12 +487,13 @@ Claude pārlūkā ──(Anthropic serveri)──► https://<nosaukums>/<žeton
 
 **Ieslēgšana VM** (pēc `setup.sh` ar kodu, kurā ir `mcp`):
 
+0. VM ārējo IP adresi padara statisku (Google: VPC network → IP addresses → Promote to static IP address), citādi pēc VM pārstartēšanas adrese un līdz ar to savienotāja adrese var mainīties. IP adresi uzzina ar `curl -s https://api.ipify.org`.
 1. `sudo bash likmes-src/vm/setup_mcp.sh <nosaukums>` — nosaukums, piem., `34-1-2-3.sslip.io` (VM publiskā IP adrese ar defisēm; bezmaksas, domens nav jāpērk; ieviešanā var būt organizācijas domens). Skripts izveido lietotāju `likmes-mcp`, nokopē kodu, izveido žetonu un `/etc/likmes-mcp.env`, systemd servisu `likmes-mcp` un uzstāda Caddy.
 2. Mākoņa ugunsmūrī atver **TCP 443** (Google: firewall rule ar tīkla birku, Azure: NSG noteikums). Skripts beigās parāda komandas.
-3. Pārbaude: `curl -s -o /dev/null -w '%{http_code}\n' https://<nosaukums>/` → `404`.
-4. Claude pārlūkā: Iestatījumi → Savienotāji → pielāgots savienotājs ar adresi `https://<nosaukums>/<žetons>/mcp` (skripts to parāda). Pielāgotu savienotāju pieejamība atkarīga no Claude plāna.
+3. Pārbaude: `curl -s -o /dev/null -w '%{http_code}\n' https://<nosaukums>/` → `404`. Atbilde `000` nozīmē, ka savienojums neizveidojās: ports 443 vēl nav atvērts (VM nav birkas) vai Caddy vēl nav ieguvis sertifikātu — `sudo systemctl restart caddy` un `sudo journalctl -u caddy -n 25` (jābūt „certificate obtained successfully”).
+4. Claude pārlūkā: Settings → Plugins → „Find and add more plugins” → „Add custom connector”, adrese `https://<nosaukums>/<žetons>/mcp`; nosaukumu („Banku likmes”) un pieteikšanās veidu („No sign-in”) Claude nosaka pats. Adresi var parādīt atkārtoti: `sudo bash -c '. /etc/likmes-mcp.env; echo "https://$MCP_HOST/$MCP_TOKEN/mcp"'` (adrese ir slepena — to nerāda ekrānšāviņos). Pielāgotu savienotāju pieejamība atkarīga no Claude plāna.
 
-Citas komandas: `setup_mcp.sh --new-token` (jauna adrese), `setup_mcp.sh --off` (izslēgt; pēc tam aizver portu 443). Atkārtots `setup.sh` atjaunina MCP koda kopiju, ja MCP ir ieslēgts. Žurnāls: `journalctl -u likmes-mcp`.
+Ja nosaukums ievadīts nepareizi, `setup_mcp.sh` palaiž vēlreiz ar pareizo: nosaukums tiek pārrakstīts, žetons paliek. Citas komandas: `setup_mcp.sh --new-token` (jauna adrese; arī tad, ja adrese nonākusi svešās rokās), `setup_mcp.sh --off` (izslēgt; pēc tam aizver portu 443). Atkārtots `setup.sh` atjaunina MCP koda kopiju, ja MCP ir ieslēgts. Žurnāls: `journalctl -u likmes-mcp`.
 
 **Drošība un ierobežojumi.**
 
