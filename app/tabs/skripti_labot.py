@@ -385,13 +385,15 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
                    for i, r in rows.iterrows()}
         return ui.div(
             ui.div(ui.input_select("view_test_row", "Testa produkts", choices=choices, width="100%"),
-                   ui.input_task_button("view_test", "Testēt lietotnē", label_busy="Testē lietotnē…",
-                                        class_="btn-outline-primary btn-sm mb-3"),
+                   # tāda pati poga kā labošanas 1. solī (zila)
+                   ui.div(ui.input_task_button("view_test", "Testēt lietotnē", label_busy="Testē lietotnē…"),
+                          class_="mb-3 text-nowrap"),
                    class_="d-flex gap-2 align-items-end"),
             ui.p("Tests palaiž VM esošo skripta versiju lietotnē (atsevišķā procesā) — nekas netiek saglabāts ne "
                  "VM, ne vēsturē.", class_="status-muted small mb-1"),
             ui.output_ui("view_test_out"), class_="mt-2")
 
+    @ui.bind_task_button(button_id="view_test")  # poga paliek „Testē lietotnē…”, kamēr tests notiek
     @reactive.extended_task
     async def view_task(rel, files, script, entry):
         try:
@@ -423,7 +425,11 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
     @render.ui
     def view_test_out():
         t = view_result()
-        if not t or t["rel"] != current() or view_task.status() == "running":
+        if view_task.status() == "running":  # tests notiek fonā — lai redzams, ka kaut kas notiek
+            return ui.div(ui.span("⏳", class_="hourglass me-2"), ui.strong("Tests lietotnē notiek… "),
+                          "Parasti tas aizņem līdz minūtei; pirmajā reizē pēc lietotnes palaišanas Chromium "
+                          "lejupielāde var aizņemt vēl dažas minūtes.", class_="preview-box my-2")
+        if not t or t["rel"] != current():
             return None
         view = result_view(t, "Tests lietotnē", "view_test_rates")
         data = overview()
