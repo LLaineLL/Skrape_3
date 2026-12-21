@@ -6,6 +6,12 @@ Saistītie faili (jāievēro vienmēr):
 - `SINONIMI.md` — terminu sinonīmi, kas jāņem vērā, atpazīstot likmju nosaukumus.
 - `DATU_FORMATS.md` — likmju datu formāta noteikumi (klienta segmenti, produkti, termiņi mēnešos, summas); jāievēro visos skrāpēšanas rezultātos.
 
+Projekta dokumentācija (kad mainās saskarne, uzstādīšana vai uzbūve, jāatjauno attiecīgais dokuments):
+- `README.md` — uzstādīšana soli pa solim: lokālā palaišana, pāreja no izstrādes vides uz ieviešanas vidi, jauna uzstādīšana, vides mainīgie; uzstādīšanas instrukciju galvenais avots.
+- `LIETOTAJA_PAMACIBA.md` — lietotāja pamācība; tā pati redzama lietotnē („Sākums” → „Atvērt lietotāja ceļvedi”), tāpēc saskarnes izmaiņām jāatjauno arī tā.
+- `TEHNISKAIS_APRAKSTS.md` — uzbūve, datubāze, drošība, ierobežojumi, MCP serveris (uzstādīšanai — kopsavilkums ar saitēm uz `README.md`).
+- `PREZENTACIJA.html` — projekta prezentācija; `Uzvednes.md` — uzvedņu žurnāls.
+
 ---
 
 # 1. Loma
@@ -70,7 +76,7 @@ VM kodu saņem **tikai no Posit lietotnes caur SSH/SFTP**, nevis no Git:
 - **Rezerves kopija:** to veido **Posit lietotne, nevis VM**. Pēc katra veiksmīga commit VM lietotne pagaidu mapē klonē atsevišķu privātu rezerves repozitoriju (izstrādē GitHub, ieviešanā GitLab), ieliek tajā pašreizējo VM `scrapers/` un `config/` saturu (pilnu kopiju, nevis tikai izmaiņu), izveido commit ar to pašu autoru un aprakstu un izpilda `git push`. Tādēļ rezerves kopija vienmēr sakrīt ar VM. Iestatījumi ir Posit vides mainīgajos: `BACKUP_REPO_URL`, `BACKUP_SSH_KEY` (deploy key privātā atslēga). Ja push neizdodas, labojums VM paliek spēkā, kļūda tiek parādīta saskarnē, un nākamā nosūtīšana (vai poga „Nosūtīt rezerves kopiju”) nosūta visu kopā. Posit failu sistēmā rezerves kopija netiek glabāta (tā ir pagaidu). **VM rezerves repozitoriju neizmanto vispār** (nav ne push, ne `git pull`); to izmanto tikai VM atjaunošanai pēc avārijas.
 
 ## VM pārcelšana no Google uz Azure (6. posms)
-Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Google VM**, nevis programmas repozitorijā, tāpēc ar `setup.sh` vien nepietiek:
+Galvenā skriptu, `config/` failu un vēstures kopija izstrādes beigās ir **Google VM**, nevis programmas repozitorijā, tāpēc ar `setup.sh` vien nepietiek (soli pa solim ar komandām — `README.md` 4. nodaļa):
 1. Azure VM palaiž to pašu `vm/setup.sh`; cron grafiku vēl neiestata.
 2. Google VM izņem cron grafika rindu un pārliecinās, ka nenotiek palaidiens un neviens nelabo skriptus; vienlaikus skrāpē tikai viena VM.
 3. No Google VM uz Azure VM pārnes `scrapers/`, `config/`, `.git/` (izmaiņu vēsture), `data/` un `output/`, atjauno īpašniekus un tiesības. `.env` un `venv/` **nepārnes** — Azure VM tos veido no jauna.
@@ -371,7 +377,7 @@ Numurēts, pārbaudāms funkciju saraksts (katru punktu var pārbaudīt ar „j�
    3. Shiny lietotne un saziņa ar VM, skriptu apskate un vēsture, rezerves kopijas push no Posit — 11.–16., 18., 19., 27., 30. funkcija;
    4. skripta testēšana Posit vidē, labošana ar roku un jauns skripts — 17., 28., 29. funkcija;
    5. MI čats un skriptu labošanas plūsma ar Claude, divu lietotāju bloķēšana — 20.–24., 26. funkcija;
-   6. pārcelšana uz ieviešanas vidi: Azure VM (sk. „VM pārcelšana no Google uz Azure”), Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli;
+   6. pārcelšana uz ieviešanas vidi: Azure VM (sk. „VM pārcelšana no Google uz Azure”), Posit Connect, Open WebUI, GitLab (programmas kods un rezerves repozitorijs); pārbaude ar Open WebUI modeli (vēl nav izpildīts; instrukcija — `README.md` 4. nodaļa, jauna uzstādīšana — 5. nodaļa);
    7. (neobligāti) MCP serveris tikai lasīšanai VM — 25. funkcija (izpildīts 2026-12-21, uzstādīts Google VM).
 
 ---
