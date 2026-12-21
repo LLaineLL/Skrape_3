@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup, Comment
 import analytics
 import anomalies
 import excel_data
+import script_test
 import vm_data
 import vm_files
 from scrapers.base import make_session, render_page
@@ -85,6 +86,9 @@ def fetch_page(url: str, browser: bool = False) -> str:
     if not url.startswith(("http://", "https://")):
         raise ValueError("Saitei jāsākas ar http:// vai https://")
     if browser:
+        error = script_test.ensure_chromium()  # tāpat kā testā: Chromium lejupielādē, ja tā vēl nav
+        if error:
+            raise ValueError(error)
         html = render_page(url)
     else:
         with make_session() as session:

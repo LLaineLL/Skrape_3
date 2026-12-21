@@ -9,6 +9,7 @@ from typing import Callable
 
 from chatlas import content_image_url
 from shiny import reactive, render, ui
+from shiny.types import SilentException
 
 import bank_rows
 import llm
@@ -81,7 +82,7 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
                                  "„Ievadīt manuāli”", type="warning", duration=10)
 
         @reactive.effect
-        @reactive.event(input.create_new_ai, input.man_ai, input.man_site)
+        @reactive.event(input.create_new_ai, input.man_ai, input.man_site, input.man_script_ai)
         def _no_llm_create():
             no_llm_notice()
 
@@ -307,6 +308,39 @@ def chat_server(input, session, ctx: Ctx, api: EditApi, current: reactive.Value,
     def _site_test():
         if manual.from_form():
             site_test()
+
+    @reactive.effect
+    @reactive.event(input.man_script_ai)
+    async def _script_from_manual():
+        """Manuālās ievades logā „Izveidot skriptu ar MI”: skripts uzreiz atveras labošanai (manuālā ievade
+        aizveras), un MI lūdz to uzrakstīt un notestēt — varbūt lapa tomēr atveras skriptam."""
+        st = manual.state()
+        if st is None:
+            return
+        row = st["row"]
+        try:
+            variant = input.man_variant().strip()
+        except SilentException:
+            variant = ""
+        variant = variant or st["values"][0]
+        try:
+            if st["new_row"]:  # jauna banka — skripts kopā ar produktu (ar izvēlētajām rezultātu tabulām)
+                bank = (st.get("form") or {}).get("bank") or row["skripts"].rsplit("_", 1)[0]
+                name = api.open_new(bank, row["produkts"], dict(row), origin="new_mi", paveids=variant)
+            else:
+                name = row["skripts"]
+                api.open_existing(f"scrapers/{name}.py", origin="mi")
+        except Exception as e:  # aizņemts, nav vārda vai VM kļūda — paziņojums, nevis lietotnes kļūda
+            ui.notification_show(str(e), type="warning", duration=10)
+            return
+        await follow_topic(name)
+        chat.update_user_input(value=(
+            f"Lūdzu, uzraksti skrāpēšanas skriptu {name}.py (tas jau atvērts redaktorā labošanai) produktam "
+            f"{st['label']}: segments {row['segments']}, saite {row['url']}, paveids (PAVEIDS) „{variant}”. "
+            "Līdz šim likmes ievadītas manuāli, jo lapā traucēja robotu pārbaude. Atver lapu ar fetch_page (ja "
+            "atteic vai likmju nav — browser=true); ja skripts jau ir, vispirms read_script. Uzraksti pilnu skriptu "
+            f"ar write_script(name=\"{name}\") un notestē ar test_script. Ja arī ar pārlūku lapu atvērt nevar, "
+            "pasaki to — tad likmes ievadīšu manuāli (skripta logā „Ievadīt likmes manuāli”)."), submit=True)
 
     @reactive.effect
     @reactive.event(input.create_new_ai)

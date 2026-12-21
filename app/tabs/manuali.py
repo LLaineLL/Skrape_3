@@ -252,7 +252,8 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                  " un ieraksti EUR likmes tabulā (procentos, piem., 2,75) vai iekopē tās kā Excel (Ctrl+V): "
                  "vairākas šūnas pēc kārtas, divas kolonnas „termiņš | likme” vai rindu ar termiņu virsrakstiem. "
                  "Vari arī iedot MI asistentam (pa labi) likmju tabulas ekrānšāviņu (poga „+” vai Ctrl+V čata "
-                 "laukā) — tas aizpildīs tabulu.", class_="info-note"),
+                 "laukā) — tas aizpildīs tabulu. Ja gribi pamēģināt, vai lapu tomēr var skrāpēt, spied "
+                 "„Izveidot skriptu ar MI”.", class_="info-note"),
             ui.p(f"Jauna banka: uz VM tiks nosūtīts arī banku produkts (skripts {row['skripts']}.py — to var "
                  "uzrakstīt vēlāk, kad lapa vairs netraucēs).", class_="status-muted") if st["new_row"] else None,
             place,
@@ -267,6 +268,12 @@ def manual_server(input, ctx: Ctx, overview: Callable, editing: reactive.Value) 
                                           **{"data-busy": "Nosūta uz VM…"}),
                    ui.input_action_button("man_cancel", "Atcelt", class_="btn-outline-secondary",
                                           **{"data-overlay": "Atceļ…"}),
+                   # Varbūt lapa tomēr atveras skriptam (piem., ar Chromium) — MI mēģina uzrakstīt skriptu
+                   ui.input_action_button("man_script_ai", "Izveidot skriptu ar MI", class_="btn-outline-primary",
+                                          **{"data-overlay": "Atver skriptu MI asistentam…"},
+                                          title="MI mēģina uzrakstīt un notestēt skrāpēšanas skriptu šim produktam; "
+                                                "šeit ievadītās likmes netiks saglabātas. Ja skripts neizdosies, "
+                                                "skripta logā spied „Ievadīt likmes manuāli”."),
                    # jaunai rindai — atpakaļ uz logu „Pievienot skriptu” ar ievadītajiem datiem (piem., cits segments)
                    ui.input_action_button("man_back", "Atpakaļ uz formu", class_="btn-outline-secondary ms-auto",
                                           title="Labot bankas, segmenta, saites u.c. datus; ievadītās likmes netiks saglabātas")

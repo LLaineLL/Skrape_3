@@ -321,6 +321,12 @@ Ko darīt:
 
 Ja vēlāk bankas lapu atkal var nolasīt, izlabo vai uzraksti skriptu (5. nodaļa) un nosūti to ar „Apstiprināt un nosūtīt uz VM”. Manuālās likmes tiek izņemtas automātiski, un pēc nākamās skrāpēšanas produkts ir parasts.
 
+Lai pamēģinātu, vai skriptu tomēr var uzrakstīt (piem., lapa atveras ar pārlūku Chromium), logā **„Likmes manuāli”** spied **„Izveidot skriptu ar MI”**:
+1. Manuālā ievade aizveras (šeit ievadītās likmes netiek saglabātas), un tajā pašā logā labošanai atveras produkta skripts (jaunai bankai — jauns skripts kopā ar produktu).
+2. MI atver bankas lapu, uzraksta skriptu un to notestē.
+3. Ja tests izdodas — tālāk kā parasti: **„Testēt lietotnē”** un **„Apstiprināt un nosūtīt uz VM”** (5. nodaļa).
+4. Ja lapu atvērt nevar — skripta logā 1. solī spied **„Ievadīt likmes manuāli”**, un manuālā ievade atveras atkal.
+
 ---
 
 ## 8. Banku produkti un rezultātu tabulas
