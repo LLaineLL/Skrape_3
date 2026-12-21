@@ -1,6 +1,6 @@
 # Tehniskais apraksts — banku likmju skrāpētājs
 
-**Versija:** 2026-12-21 (izstrādes posma beigas; MCP serveris uzstādīts VM)
+**Versija:** 2026-12-21 (izstrādes posma beigas; MCP serveris uzstādīts VM; uzstādīšanas instrukcija `README.md`; lietotāja ceļvedis lietotnē)
 
 Šis dokuments apraksta, kā sistēma ir uzbūvēta, kur un kā tiek glabāti dati, kā lietotni palaist un izvietot, un kādi ir tās ierobežojumi. Sadaļas 1–4 ir pārskats. Uzstādīšanas un izvietošanas instrukcijas soli pa solim ir failā `README.md` (sadaļās 5–6 — kopsavilkums). Prasību pilns apraksts ir failā `AGENTS.md`, datu formāta noteikumi — `DATU_FORMATS.md`, terminu sinonīmi — `SINONIMI.md`.
 
@@ -133,12 +133,14 @@ sequenceDiagram
 | `scrapers/` | `base.py` (sesija, skaitļu, datumu un termiņu parsēšana, Playwright, banku saraksta pārbaude), `models.py` (datu struktūras `Rate`, `BankEntry`, `EntryResult`), `_veidne.py` (skripta paraugs MI), sākotnējie banku skripti `<banka>_<produkts>.py` un palīgfaili `<banka>_common.py` |
 | `runner/` | VM daļa: `run_all.py` (skrāpēšana), `db.py` (datubāze), `store.py` (`likmes-cmd banks/sheets/save/lock`), `locks.py`, `sheets.py`, `export.py` (Excel), `history.py`, `manual.py` (manuālās likmes), `registry.py` (Uzņēmumu reģistrs), `notify.py` (e-pasts), `git_sync.py`, `run_log.py` |
 | `app/` | Shiny lietotne: `app.py`, `auth.py` (parole), `llm.py`, `tools.py` (MI rīki), `script_test.py` un `script_runner.py` (tests apakšprocesā), `code_guard.py` (skripta teksta pārbaude), `vm_*.py` (darbs ar VM failiem, Git, atzīmēm, versiju), `analytics.py`, `anomalies.py`, `excel_data.py`, `excel_grid.py` |
-| `app/tabs/` | Saskarnes sadaļas: `sakums.py`, `izmainas.py`, `skripti*.py`, `lapas.py`, `rinda.py`, `manuali.py`, `parskats.py`, `analitika*.py`, `faili.py`, `iestatijumi.py`, `vm_code.py` |
+| `app/tabs/` | Saskarnes sadaļas: `sakums.py` (arī lietotāja ceļvedis — `LIETOTAJA_PAMACIBA.md` logā, HTML no markdown ar `markdown-it-py`), `izmainas.py`, `skripti*.py`, `lapas.py`, `rinda.py`, `manuali.py`, `parskats.py`, `analitika*.py`, `faili.py`, `iestatijumi.py`, `vm_code.py` |
 | `app/www/` | JavaScript un CSS: koda redaktors (CodeMirror), Excel filtrs, likmju ielīmēšana, stili |
 | `sync/` | `vm.py` (SSH/SFTP), `backup.py` (rezerves kopijas push) |
-| `vm/` | `setup.sh` (VM uzstādīšana), `likmes-cmd`, `likmes-export`, `env.example`, `vm.gitignore` |
+| `vm/` | `setup.sh` (VM uzstādīšana), `setup_mcp.sh` (MCP serveris), `likmes-cmd`, `likmes-export`, `env.example`, `vm.gitignore` |
+| `mcp_server/` | `server.py` — MCP serveris VM (sk. 8. sadaļu) |
 | `config/` | Sākotnējais `banks.csv` un `excel_lapas.csv` (pēc uzstādīšanas galvenā kopija ir VM) |
 | `tests/` | `pytest` testi; `tests/paraugi/` — saglabāti banku lapu HTML paraugi un sagaidāmie rezultāti; `fake_vm.py` — VM imitācija lietotnes testiem |
+| saknē | `README.md` (uzstādīšana soli pa solim, pāreja uz ieviešanas vidi), `LIETOTAJA_PAMACIBA.md` (lietotāja pamācība; tā pati redzama lietotnē), `TEHNISKAIS_APRAKSTS.md`, `AGENTS.md`, `DATU_FORMATS.md`, `SINONIMI.md`, `PREZENTACIJA.html`, `Uzvednes.md` (uzvedņu žurnāls) |
 
 ### 2.4. VM mapes (`VM_APP_DIR`, pēc noklusējuma `/opt/likmes`)
 
@@ -252,7 +254,7 @@ Posit lietotājam (`posit`) caur `sudo` atļauts palaist tikai šo komandu (liet
 
 ## 4. Drošība (īsumā)
 
-- **Lietotnes parole.** Posit Connect Cloud bezmaksas plānā saturs ir publisks, tāpēc lietotne prasa vienu kopīgu paroli. Vides mainīgajā `APP_PASSWORD_HASH` glabājas PBKDF2 jaucējvērtība (600 000 iterāciju), nevis pati parole. Pēc 3 nepareizām parolēm pēc kārtas paroli stundu nevar ievadīt neviens. Kamēr parole nav pareiza, lietotne nesazinās ar VM un MI.
+- **Lietotnes parole.** Posit Connect Cloud bezmaksas plānā saturs ir publisks, tāpēc lietotne prasa vienu kopīgu paroli. Vides mainīgajā `APP_PASSWORD_HASH` glabājas PBKDF2 jaucējvērtība (600 000 iterāciju), nevis pati parole. Pēc 3 nepareizām parolēm pēc kārtas paroli stundu nevar ievadīt neviens. Kamēr parole nav pareiza, lietotne nesazinās ar VM un MI, un arī lietotāja ceļveža saturu („Sākums” → „Atvērt lietotāja ceļvedi”) serveris nosūta tikai pēc pareizas paroles — lapas HTML bez paroles to nesatur.
 - **VM piekļuve.** Pieteikties var tikai ar SSH atslēgu: `setup.sh` izslēdz paroles pieteikšanos un `root` pieteikšanos. Mākoņa ugunsmūrī ir atvērts tikai SSH ports (izņēmums — MCP serveris, sk. zemāk). Lietotne pārbauda VM servera atslēgu (`VM_HOST_KEY`).
 - **Atsevišķi VM lietotāji.** `likmes` veic skrāpēšanu un Git darbības, un tam nav čaulas. `posit` ir lietotnes savienojumam: tas drīkst rakstīt tikai `scrapers/`, `config/`, `runner/` un caur `sudo` palaist tikai `likmes-cmd`. Ārējās sistēmas lietotājs drīkst izpildīt tikai `likmes-export`.
 - **Skripta tests.** Tests notiek atsevišķā apakšprocesā ar laika limitu un pagaidu mapi, bez slepenajiem mainīgajiem. Pirms tam `app/code_guard.py` pārbauda skripta tekstu: atļauti tikai likmju nolasīšanai vajadzīgie moduļi, un aizliegti `open`, `eval`, `exec`, `.environ`, `/proc`, `.env` u.tml.
@@ -315,7 +317,7 @@ Galvenie principi: `setup.sh` var palaist atkārtoti — tas atjaunina kopīgos 
 
 **Neizpildītais (2026-12-21)**
 
-- 6. posms — pārcelšana uz Azure VM, organizācijas Posit Connect, Open WebUI un GitLab — vēl nav veikts.
+- 6. posms — pārcelšana uz Azure VM, organizācijas Posit Connect, Open WebUI un GitLab — vēl nav veikts; instrukcija soli pa solim ir `README.md` 4. nodaļā. Tās daļas, ko nevarēja izmēģināt bez ieviešanas vides (GitLab CI ar `rsconnect`, Azure portāla soļi), jāpārbauda pārejas laikā.
 - Google VM nav iestatīts nedēļas cron grafiks.
 - Ārējās sistēmas lietotājs nav izveidots (sistēma vēl nav izvēlēta).
 
