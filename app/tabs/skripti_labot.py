@@ -118,8 +118,9 @@ def new_script_modal(sheet_choices: dict[str, str], sheets_error: str = "", manu
 
 
 def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reactive.Value,
-                editor_id: str) -> EditApi:
-    """editing — None vai {rel, name, base, original, banks_df, banks, new_row, start}."""
+                editor_id: str, overview: Callable) -> EditApi:
+    """editing — None vai {rel, name, base, original, banks_df, banks, new_row, start};
+    overview — produktu tabula (testa produktu izvēlei apskates režīmā)."""
     last_test = reactive.Value(None)  # {rel, text, source: "mi"/"app", result} vai {rel, text, source, syntax}
     conflict = reactive.Value("")      # abu versiju salīdzinājums, ja VM fails mainījies
     pending = reactive.Value(None)     # MI ierakstītais teksts, kamēr pārlūks vēl nav atsūtījis redaktora saturu
@@ -363,6 +364,81 @@ def edit_server(input, session, ctx: Ctx, current: reactive.Value, editing: reac
                    class_="d-flex gap-2"),
             ui.output_ui("test_out"),
             class_="mt-3")
+
+    # Apskates režīmā (pirms „Labot”) — VM esošās versijas tests lietotnē; nekas netiek mainīts
+    view_result = reactive.Value(None)  # {rel, text, source, result}
+
+    def view_rows() -> pd.DataFrame | None:
+        data, rel = overview(), current()
+        if data is None or not rel:
+            return None
+        return script_edit.test_rows(data["table"], rel.removeprefix("scrapers/")[:-3])
+
+    @render.ui
+    def view_test_panel():
+        rows = view_rows()
+        if editing() or rows is None:
+            return None
+        if rows.empty:
+            return ui.p("Šo skriptu neizmanto neviens produkts — testam vajag produktu.", class_="status-muted mt-2")
+        choices = {str(i): f"{r['banka'] or r['regcode']} · {r['segments']} · {r['produkts']} · {r['skripts']}"
+                   for i, r in rows.iterrows()}
+        return ui.div(
+            ui.div(ui.input_select("view_test_row", "Testa produkts", choices=choices, width="100%"),
+                   ui.input_task_button("view_test", "Testēt lietotnē", label_busy="Testē lietotnē…",
+                                        class_="btn-outline-primary btn-sm mb-3"),
+                   class_="d-flex gap-2 align-items-end"),
+            ui.p("Tests palaiž VM esošo skripta versiju lietotnē (atsevišķā procesā) — nekas netiek saglabāts ne "
+                 "VM, ne vēsturē.", class_="status-muted small mb-1"),
+            ui.output_ui("view_test_out"), class_="mt-2")
+
+    @reactive.extended_task
+    async def view_task(rel, files, script, entry):
+        try:
+            result = await asyncio.to_thread(script_test.run_test, files, script, entry)
+        except Exception as e:  # neparedzēta kļūda nedrīkst apturēt lietotni
+            result = script_test.TestResult(False, pd.DataFrame(), f"Testu neizdevās palaist: {e}")
+        return {"rel": rel, "result": result}
+
+    @reactive.effect
+    @reactive.event(input.view_test)
+    def _view_test():
+        rel, rows = current(), view_rows()
+        if not rel or rows is None or rows.empty:
+            return
+        choice = input.view_test_row()
+        row = rows.loc[int(choice)] if choice and int(choice) in rows.index else rows.iloc[0]
+        try:  # skripts un palīgfaili — tieši no VM (pašreizējā versija)
+            files = script_test.collect_files(ctx.vm, row["skripts"], {})
+        except (VMError, OSError) as e:
+            ui.notification_show(f"Skriptu neizdevās nolasīt no VM: {e}", type="error", duration=10)
+            return
+        view_result.set(None)
+        view_task.invoke(rel, files, row["skripts"], script_edit.entry_from_row(row))
+
+    @reactive.effect
+    def _store_view_result():
+        view_result.set(view_task.result())
+
+    @render.ui
+    def view_test_out():
+        t = view_result()
+        if not t or t["rel"] != current() or view_task.status() == "running":
+            return None
+        view = result_view(t, "Tests lietotnē", "view_test_rates")
+        data = overview()
+        name = t["rel"].removeprefix("scrapers/")[:-3]
+        robot = data is not None and any(k[4] == name for k in data["manual"])
+        hint = (ui.p("Skripts strādā, bet produktam likmes vēl tiek ievadītas manuāli („Traucē robots”). Lai VM to "
+                     "atkal skrāpētu, spied „Labot”, „Testēt lietotnē” un „Apstiprināt un nosūtīt uz VM” — "
+                     "manuālās likmes tiks izņemtas.", class_="info-note mt-2")
+                if robot and t["result"].ok else None)
+        return ui.div(view, hint)
+
+    @render.data_frame
+    def view_test_rates():
+        t = view_result()
+        return render.DataGrid(t["result"].rates, width="100%") if t and t["result"].ok else None
 
     @render.ui
     def fix_ai_button():

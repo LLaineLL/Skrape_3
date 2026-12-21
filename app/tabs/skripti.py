@@ -64,6 +64,7 @@ def dialog_ui():
         ui.nav_panel(SCRIPT_TAB, ui.output_ui("script_usage"), ui.output_ui("file_info"), ui.output_ui("sent_panel"),
                      skripti_labot.edit_buttons(),
                      ui.div(id=module.resolve_id("editor"), class_="code-editor"),
+                     ui.output_ui("view_test_panel"),  # apskates režīmā — VM versijas tests lietotnē
                      ui.output_ui("edit_panel")),
         ui.nav_panel("Skripta vēsture",
                      ui.p("Izvēlies vienu versiju (salīdzināt ar pašreizējo vai atjaunot) vai divas versijas "
@@ -388,7 +389,7 @@ def tab_server(input, output, session, ctx: Ctx):
         return ui.p("Atvērts: ", ui.code(rel), " — tikai apskatei; lai labotu, spied „Labot”.",
                     class_="status-muted")
 
-    api = skripti_labot.edit_server(input, session, ctx, current, editing, editor_id)
+    api = skripti_labot.edit_server(input, session, ctx, current, editing, editor_id, overview)
 
     @reactive.effect
     @reactive.event(input.back_to_form)

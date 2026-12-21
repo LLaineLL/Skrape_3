@@ -189,6 +189,7 @@ Kamēr nav nospiests „Apstiprināt un nosūtīt uz VM”, VM nekas nemainās.
 1. Atver **„Veikt izmaiņas”** → cilne **„Skripti”**.
 2. Virs tabulas sadaļā **„Rādīt:”** spied **„Kļūda (N)”**. Tabulā paliek tikai sarkanās rindas.
 3. Kļūdas tekstu redzi arī cilnē **„Skriptu iedarbināšana virtuālajā mašīnā (VM)”** un skripta logā (5.2, 3. solis).
+4. Lai pārbaudītu, vai skripts strādā tagad, skripta logā (pirms „Labot”) zem koda izvēlies **„Testa produkts”** un spied **„Testēt lietotnē”**. Tiek palaista VM esošā versija; nekas netiek saglabāts ne VM, ne vēsturē. Ja produkts ir „Traucē robots”, bet tests izdodas — spied „Labot”, „Testēt lietotnē” un „Apstiprināt un nosūtīt uz VM”: manuālās likmes tiks izņemtas.
 
 ### 5.2. Labot ar MI
 
