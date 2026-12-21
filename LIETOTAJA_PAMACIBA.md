@@ -1,6 +1,6 @@
 # Lietotāja pamācība — banku likmju skrāpētājs
 
-**Versija:** 2026-12-20
+**Versija:** 2026-12-21
 
 Šī pamācība ir domāta lietotnes lietotājiem. Programmēt nav jāprot. Katrā nodaļā ir viens uzdevums, kas aprakstīts soli pa solim. Nodaļā [10. Ko darīt, ja…](#10-ko-darīt-ja) ir apkopots, kā rīkoties, ja kaut kas neizdodas. Tehniskās lietas (uzstādīšana, serveri, iestatījumi) ir aprakstītas failā `TEHNISKAIS_APRAKSTS.md`.
 
@@ -149,6 +149,28 @@ Analītikā izmanto **tikai izveidotos Excel failus**.
 - **„Izveidot analītiku ar MI”** — MI izveido grafikus un tabulas pēc analītikas noteikumiem. Iepriekšējās kartītes tiek notīrītas.
 - **Čatā** var jautāt papildus, piemēram, „Parādi 12 mēnešu likmju vēsturi Latvijas mājsaimniecībām”.
 - **„Notīrīt visu”** izdzēš visas MI kartītes. Vienu kartīti var aizvērt ar tās pogu.
+
+### 4.3. Likmju analīze Claude pārlūkā (MCP savienotājs)
+
+Likmju izmaiņas var analizēt arī **Claude pārlūkā** (claude.ai), neatverot lietotni. Claude pieslēdzas VM ar savienotāju **„Banku likmes”**, un tas var tikai lasīt **veiksmīgos Excel failus**: rezultātu tabulas, likmju vēsturi, divu failu salīdzinājumu un anomālijas (pēc tiem pašiem noteikumiem kā 4.2). Skriptus, banku produktus vai iestatījumus caur savienotāju mainīt nevar.
+
+**Savienotāja pievienošana (vienreiz):**
+
+1. Uzturētājs tev iedod **savienotāja adresi** (`https://…/mcp`). **Adrese ir slepena kā parole**: nesūti to citiem, neliec to ekrānšāviņos un neieraksti dokumentos.
+2. Claude pārlūkā atver **Settings → Plugins → „Find and add more plugins” → „Add custom connector”**.
+3. Laukā **Server URL** ielīmē adresi. Nosaukumu („Banku likmes”) un pieteikšanās veidu („No sign-in”) Claude aizpilda pats. Spied **„Add”**.
+
+**Lietošana:**
+
+1. Atver jaunu sarunu un pārliecinies, ka savienotājs ir ieslēgts (poga **„+”** zem ievades lauka → „Banku likmes”).
+2. Jautā, piemēram:
+   - „Kādi likmju faili ir pieejami?”
+   - „Salīdzini pēdējo failu ar iepriekšējo un pasaki, vai ir anomālijas.”
+   - „Kā mainījušās 12 mēnešu noguldījumu likmes pēdējos 2 mēnešos?”
+   - „Kurai bankai ir augstākā krājkonta likme?”
+3. Ja Claude prasa atļauju izmantot rīku, spied **„Allow”**.
+
+Dati ir tikai no izveidotajiem Excel failiem. Ja skrāpēšana nav izdevusies visām bankām, jaunākais fails ir iepriekšējais veiksmīgais (tāpat kā lietotnē).
 
 ---
 
@@ -406,6 +428,8 @@ Izvēlnē atver **„Mainīt iestatījumus”**.
 | MI saka, ka **lapu atvērt nevar** | Robotu aizsardzība vai lapa ielādē likmes ar JavaScript. | Iedod HTML (5.2) vai ekrānšāviņu (7.3). |
 | MI atbild par **citu skriptu** vai jaucas | Saruna ir gara vai par citu tēmu. | Spied **„Jauna saruna”** un sāc no jauna. |
 | MI noteikumu izmaiņas **nedarbojas** | Noteikumi tiek nolasīti sarunas sākumā. | Pārlādē lapu (F5). |
+| Claude pārlūkā savienotājs **„Banku likmes” nedarbojas** (kļūda vai nav rīku) | VM izslēgta, adrese mainīta (jauns žetons vai jauna VM) vai savienotājs sarunā izslēgts. | Pārbaudi, vai savienotājs ieslēgts (4.3). Ja joprojām neiet, ziņo uzturētājam, lai saņemtu jaunu adresi. |
+| Savienotāja adrese **nonākusi svešās rokās** | Adresi kāds redzējis (ekrānšāviņš, e-pasts). | Uzreiz ziņo uzturētājam: adrese tiks nomainīta, un vecā vairs nedarbosies. Pēc tam savienotāju pievieno no jauna. |
 
 ### Pieteikšanās un savienojums
 
@@ -426,6 +450,7 @@ Ziņo uzturētājam, ja:
 - vairākas nedēļas pēc kārtas nav e-pasta vai jauna kopsavilkuma;
 - parole nav iestatīta vai jāmaina;
 - rezerves kopijas kļūda atkārtojas;
-- „Atjaunināt VM kodu” neizdodas vai poga nav redzama, bet paziņojums par vecu versiju paliek.
+- „Atjaunināt VM kodu” neizdodas vai poga nav redzama, bet paziņojums par vecu versiju paliek;
+- vajag Claude savienotāja adresi, tā nedarbojas vai nonākusi svešās rokās.
 
 Ziņojumā norādi, ko darīji, kādu tekstu redzēji (vislabāk ar ekrānšāviņu) un kad tas notika. Tehniskā informācija uzturētājam ir failā `TEHNISKAIS_APRAKSTS.md`.
