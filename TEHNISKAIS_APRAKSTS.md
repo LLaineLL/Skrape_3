@@ -281,7 +281,9 @@ Pilnas instrukcijas ir **[README.md](README.md)** (tas ir galvenais avots; šeit
 | Jauna uzstādīšana no nulles, VM atjaunošana no rezerves repozitorija | [5. nodaļa](README.md#5-ceļš-b-jauna-uzstādīšana-no-nulles) |
 | Ārējās sistēmas lietotājs (`setup.sh --export-user`) | [7. nodaļa](README.md#7-ārējās-sistēmas-lietotājs-neobligāti) |
 | Vides mainīgie (Posit Connect / lokālais `.env`, VM `.env`) | [8. nodaļa](README.md#8-vides-mainīgie) |
-| VM koda atjaunināšana, žurnāli, atslēgu maiņa | [9. nodaļa](README.md#9-uzturēšana) |
+| VM koda atjaunināšana, žurnāli, e-pasta saņēmēju maiņa (`EMAIL_TO` VM `.env`), atslēgu maiņa | [9. nodaļa](README.md#9-uzturēšana) |
+
+**Statiska VM IP adrese.** Lietotne VM atrod pēc `VM_HOST`, un MCP servera nosaukums ir veidots no IP adreses, tāpēc VM publiskajai IP adresei jābūt statiskai. Dinamiska adrese var mainīties, kad VM aptur un ieslēdz; tad lietotne nevar sazināties ar VM, līdz `VM_HOST` (un MCP savienotājs) tiek nomainīts. Google Cloud: **VPC network → IP addresses** → VM ārējās adreses rindā **⋮ → Promote to static IP address** (pašreizējo adresi uzzina ar `curl -s https://api.ipify.org` VM). Azure: [README.md 4.2. 4. solis](README.md#42-azure-vm-izveide).
 
 Galvenie principi: `setup.sh` var palaist atkārtoti — tas atjaunina kopīgos moduļus (`base.py`, `models.py`, `runner/`), `likmes-cmd` un `likmes-export`, bet nepārraksta VM esošos banku skriptus, `config/` failus un `.env`. Kopīgos moduļus nosūta arī lietotnes poga „Atjaunināt VM kodu”. Izstrādes vidē lietotne Posit Connect Cloud tiek publicēta automātiski pēc katra `git push` uz GitHub `main`.
 

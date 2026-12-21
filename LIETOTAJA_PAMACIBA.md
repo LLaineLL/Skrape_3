@@ -451,6 +451,7 @@ Ziņo uzturētājam, ja:
 - parole nav iestatīta vai jāmaina;
 - rezerves kopijas kļūda atkārtojas;
 - „Atjaunināt VM kodu” neizdodas vai poga nav redzama, bet paziņojums par vecu versiju paliek;
-- vajag Claude savienotāja adresi, tā nedarbojas vai nonākusi svešās rokās.
+- vajag Claude savienotāja adresi, tā nedarbojas vai nonākusi svešās rokās;
+- jāpievieno, jānomaina vai jāizņem **e-pasta saņēmējs** (adreses, uz kurām VM sūta kopsavilkumu): lietotnē tās mainīt nevar, tās iestata uzturētājs VM.
 
 Ziņojumā norādi, ko darīji, kādu tekstu redzēji (vislabāk ar ekrānšāviņu) un kad tas notika. Tehniskā informācija uzturētājam ir failos `README.md` (uzstādīšana) un `TEHNISKAIS_APRAKSTS.md`.

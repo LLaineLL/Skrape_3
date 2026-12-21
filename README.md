@@ -159,7 +159,7 @@ Azure portālā (<https://portal.azure.com>):
    - *Authentication type* — **SSH public key**; *Username* — piem., `azureuser`; *SSH public key source* — „Generate new key pair” (lejupielādē `.pem` failu un glabā drošā vietā) vai „Use existing public key”;
    - *Public inbound ports* — **Allow selected ports**, *Select inbound ports* — **SSH (22)** (vēlāk to ierobežo 6. punktā).
 3. Cilne **Disks** — *OS disk type* **Standard SSD**, izmērs pēc noklusējuma (30 GiB) pietiek.
-4. Cilne **Networking** — *Public IP* → **Create new**, *Assignment* **Static** (adrese pēc pārstartēšanas nemainās).
+4. Cilne **Networking** — *Public IP* → **Create new**, *Assignment* **Static**. **IP adresei jābūt statiskai**: lietotne VM atrod pēc adreses `VM_HOST`, un mainīga (dinamiska) adrese var mainīties, kad VM aptur un ieslēdz. Tad lietotne vairs nevar sazināties ar VM, līdz Posit mainīgajā `VM_HOST` ievada jauno adresi (un, ja ieslēgts MCP serveris, mainās arī tā adrese). Ja VM jau izveidota ar dinamisku adresi: VM lapā **Networking → Network settings** → publiskās IP adreses nosaukums → **Configuration → Assignment: Static → Save**.
 5. **Review + create → Create**. Kad gatavs, VM lapā pieraksti **Public IP address** — tā būs `VM_HOST`.
 6. **Ugunsmūris (NSG):** VM lapā **Networking → Network settings** → noteikums `SSH` (ports 22) → **Source: IP Addresses**, *Source IP addresses* — **Posit Connect servera izejošā IP adrese** un tavas (administratora) IP adrese, atdalītas ar komatu → **Save**. Citus ienākošos portus neatver.
 7. Pārbaudi pieslēgšanos no sava datora:
@@ -445,6 +445,11 @@ Paraugs — [vm/env.example](vm/env.example). `setup.sh` failu izveido (tiesība
 - **Pakotņu drošība.** Pirms katras publicēšanas `pip-audit -r requirements.txt` (CI to dara).
 - **Žurnāli VM:** `logs/run_all.log` (skrāpēšana), `logs/cron.log` (grafiks), `logs/visu_banku_skrapesana.jsonl` (visu banku skrāpēšanas ieraksti). `logs/*.log` reizi mēnesī groza logrotate.
 - **Rezerves kopija.** Rezerves repozitorijā ir tikai `scrapers/` un `config/`. Vēsturi (`data/`) un Excel failus (`output/`) ieteicams regulāri kopēt atsevišķi (piem., Azure Backup VM diskam).
+- **E-pasta saņēmēju pievienošana vai maiņa.** Saņēmējus nevar mainīt lietotnē — tie ir VM failā `.env`:
+  1. Pieslēdzies VM: `ssh -i <ceļš uz .pem> azureuser@<VM_HOST>`.
+  2. Atver failu: `sudo -u likmes nano /opt/likmes/.env`.
+  3. Rindā `EMAIL_TO` ieraksti visas adreses, atdalītas ar komatu, bez atstarpēm, piem., `EMAIL_TO=pirma@organizacija.lv,otra@organizacija.lv`. Saglabā: Ctrl+O, Enter, Ctrl+X.
+  4. Izmaiņa darbojas no nākamās skrāpēšanas (pārstartēt neko nevajag). Lai pārbaudītu uzreiz: `sudo -u likmes /usr/local/bin/likmes-cmd run --skripts <kāds skripts>` — e-pastam jāpienāk visiem saņēmējiem.
 - **Paroles maiņa:** `python app/auth.py` → jauna `APP_PASSWORD_HASH` vērtība Posit Connect.
 - **Atslēgu maiņa:** jauns atslēgu pāris → VM `setup.sh --posit-key "<jaunā publiskā>"` (vecā rindu izdzēš no `/home/posit/.ssh/authorized_keys`) → Posit `VM_SSH_KEY`. Rezerves kopijai — jauns deploy key GitLab un `BACKUP_SSH_KEY`.
 
@@ -458,6 +463,7 @@ Paraugs — [vm/env.example](vm/env.example). `setup.sh` failu izveido (tiesība
 | Kļūda par VM servera atslēgu / „host key” | `VM_HOST_KEY` neatbilst VM | VM `cat /etc/ssh/ssh_host_ed25519_key.pub`, ievadi visu rindu |
 | „Authentication failed” savienojumā ar VM | nepareiza `VM_SSH_KEY` vai publiskā atslēga nav VM | atkārto `setup.sh --posit-key "…"` ar `likmes_posit.pub`; pārbaudi base64 |
 | Savienojums ar VM „timed out” | NSG neatļauj Posit Connect IP | 4.2. 6. solis — pievieno pareizo izejošo IP |
+| Lietotne pēkšņi nevar sazināties ar VM (agrāk varēja), bieži pēc VM apturēšanas un ieslēgšanas | mainījusies VM publiskā IP adrese (tā nav statiska) | Azure portālā nolasi jauno adresi un ievadi to Posit mainīgajā `VM_HOST`; padari adresi statisku (4.2. 4. solis). Ja ieslēgts MCP serveris — `setup_mcp.sh` ar jauno nosaukumu un savienotājs no jauna (6. nodaļa) |
 | Pirmais „Testēt lietotnē” ilgst minūtes | Posit lejupielādē Chromium | pagaidi; pēc pārstartēšanas tas atkārtojas |
 | „Rezerves kopiju neizdevās nosūtīt” | deploy key bez rakstīšanas tiesībām, nepareiza `BACKUP_REPO_URL` vai bloķēts ports 22 uz GitLab | 4.1 3. solis (atzīme „Grant write permissions”); pēc labošanas — „Mainīt iestatījumus” → „Nosūtīt rezerves kopiju” |
 | E-pasts nepienāk | nepareizi SMTP dati vai ports | `tail logs/run_all.log`; ports 587 vai 465. Ja Microsoft 365 neatļauj SMTP ar paroli — jāmaina sūtīšanas veids `runner/notify.py` (piem., Microsoft Graph API) |
