@@ -1,6 +1,6 @@
 # Uzvedņu žurnāls — banku likmju skrāpētājs
 
-**Sagatavots:** 2026-12-20
+**Sagatavots:** 2026-12-20; papildināts 2026-12-21 (prezentācija, MCP serveris)
 
 Žurnālā apkopots, kā projekts tapa sadarbībā ar MI asistentu (Claude Code): kuras uzvednes bija būtiskākās, kādas lielākās kļūdas pieļāva MI un ko no tā var mācīties. Uzvedņu citāti ir saīsināti un ar izlabotām pārrakstīšanās kļūdām. Privātā informācija (IP adreses, servera ID, ceļi datorā, vārdi) ir izņemta.
 
@@ -32,6 +32,7 @@
 | no tām jautājumi („Kā…?”, „Vai…?”, „Kāpēc…?”) | ~55 |
 | Git commit | 97 |
 | Intensīvākās dienas | 2026-12-16 (108 uzvednes, 17 commit) un 2026-12-20 (109 uzvednes, 43 commit) |
+| Papildinājums 2026-12-21 (tā pati 19. saruna) | ~40 uzvednes, 14 commit (kopā ~111): prezentācija, MCP serveris, uzstādīšana VM |
 
 Uzvednes pa dienām (Rīgas laiks): 11-20 — 12, 11-23 — 20, 11-25 — 9, 11-27 — 3, 11-30 — 2, 12-02 — 2, 12-04 — 11, 12-05 — 16, 12-07 — 11, 12-08 — 20, 12-09 — 40, 12-10 — 14, 12-11 — 3, 12-14 — 2, 12-16 — 108, 12-17 — 5, 12-18 — 14, 12-19 — 7, 12-20 — 109.
 
@@ -57,8 +58,10 @@ Posmi atbilst `AGENTS.md` 6. sadaļai.
 | 12-16 | **Jaunas iespējas un drošība**: manuālās likmes („Traucē robots”), parole, drošības pārbaudes, ārējā sistēma, publicēšana Posit Connect Cloud | „bankas … ar aizsargu pret robotiem”; „lai svešinieki nevar … tērēt manus MI API tokenus” | `83d2a18` … `2ac3410` (17 commit) |
 | 12-18 … 12-20 | **Lietojamība**: vienota sadaļa „Veikt izmaiņas”, divu soļu ceļš līdz VM, terminoloģija, „Sākums”, kompakta saskarne | „Svarīgi veidot šo lietotni intuitīvu lietotājam”; „rinda … pēc būtības ir produkts” | `75c94ff` … `3473c13` (37 commit) |
 | 12-20 | **Dokumentācija** | „izstrādi beidzam un izveidojam visu nepieciešamo dokumentāciju” | `94ec24b` … `55ecd9e` |
+| 12-21 | **Prezentācija** (10 slaidi, HTML) | „prezentāciju HTML failā, kurā ir 6 līdz 12 slaidi” | `93889a1` … `11663c7` |
+| 12-21 | **7. MCP serveris** VM (tikai lasīšana) un uzstādīšana Google VM | „vai varam izveidot vienkāršu MCP serveri … lai Claude pārlūkā lietotājs var … iegūt analītiku par likmju izmaiņām?” | `fe9cfb5`, dokumentācija `4e277d9` … `466a326` |
 
-6. posms (pārcelšana uz Azure, organizācijas Posit Connect, Open WebUI, GitLab) un 7. posms (MCP serveris) nav veikti.
+6. posms (pārcelšana uz Azure, organizācijas Posit Connect, Open WebUI, GitLab) nav veikts.
 
 ---
 
@@ -189,6 +192,13 @@ Lēmums: „Der viena parole, pēc kārtas drīkst trīs nepareizas paroles ieva
 
 **Rezultāts:** `94ec24b`, `55ecd9e` un šis žurnāls.
 
+**22. MCP serveris Claude pārlūkā** — 2026-12-21
+> „Tagad pastāsti, vai varam izveidot vienkāršu MCP serveri, kurā ir visu veiksmīgo rezultātu failu saturs, lai Claude pārlūkā lietotājs var piesaistīt rīku un iegūt analītiku par likmju izmaiņām?”
+> „Noskaidro, vai Posit Connect Cloud atbalsta MCP serveri.”
+> „MCP veidojam uz VM, veicam izmaiņas drošības uzstādījumos ar paskaidrojumu, ka tas ir nepieciešams MCP servera nodrošināšanai.”
+
+**Kāpēc būtiska:** Uzvedņu virkne vispirms noskaidroja iespējas („vai varam”, „noskaidro”) un tikai tad deva uzdevumu. Posit Connect Cloud MCP serverus neatbalsta, tāpēc lietotāja apzināti izvēlējās VM un pieprasīja drošības izņēmumu (ports 443) dokumentēt ar pamatojumu. Atšķirībā no 8. uzvednes (2026-12-10) MCP te nav lietotnes analītikai, bet ārējam MI klientam, tāpēc tā laika lēmums paliek spēkā. **Rezultāts:** `fe9cfb5` (`mcp_server/server.py`, `vm/setup_mcp.sh`, 5 tikai lasīšanas rīki, Caddy + slepens žetons), pēc tam uzstādīšana Google VM soli pa solim ar ekrānšāviņiem un savienotājs „Banku likmes” claude.ai.
+
 ---
 
 ## 4. MI lielākās kļūdas
@@ -268,6 +278,11 @@ Vairākas kļūdas atklāja lietotāja, nevis testi:
 - **Neprecīzs apraksts pamācībā:** pirmajā versijā bija rakstīts, ka produktu var „saglabāt kā jaunu” ar „Apskatīt/labot produktu”, bet šī iespēja bija izņemta 2026-12-18. MI to atklāja pats, pārbaudot kodu, pirms nodeva darbu.
 - **Mācība:** apgalvojumi par rīkiem un saskarni jāpārbauda pirms nodošanas, nevis pēc.
 
+### 4.12. MCP servera uzstādīšanas instrukcijās (2026-12-21)
+- **Piemēra adrese komandās:** MI komandās lika izdomātu IP adresi (piem., `34-1-2-3.sslip.io`), kas lietotājai bija jāaizstāj ar savu. Rezultātā `setup_mcp.sh` vienreiz tika palaists ar nepareizu nosaukumu („Veicu nepareizu … jo komandā nenorādīju korektu IP”), un vēlāk bija jājautā „man ir jāievada cita IP?”. Labojums: komanda, kas nosaukumu nolasa no `/etc/likmes-mcp.env` pati, un skripta atkārtota palaišana (žetons paliek).
+- **Slepenā adrese ekrānšāviņā:** MI brīdināja nerādīt adresi termināļa izvadē, bet nepabrīdināja, ka claude.ai logā „Add custom connector” tā redzama pilnībā. Ekrānšāviņš nonāca sarunā, tāpēc žetons tika nomainīts (`setup_mcp.sh --new-token`) pirms savienotāja pievienošanas.
+- **Mācība:** instrukcijās dot komandas, kurās nekas nav jāaizstāj ar roku; brīdināt par slepeniem datiem katrā solī, kurā tie parādās uz ekrāna, nevis tikai pirmajā.
+
 ---
 
 ## 5. Secinājumi un ieteikumi uzvednēm
@@ -293,3 +308,4 @@ Vairākas kļūdas atklāja lietotāja, nevis testi:
 - Kļūdai pievieno: ko darīji → ko gaidīji → ko redzēji (teksts vai attēls).
 - Saskarnes izmaiņām norādi precīzus nosaukumus un tekstus.
 - Lūdz MI pateikt, kas nav pārbaudīts, un pārbaudi to pati.
+- Servera uzstādīšanā dari pa vienam solim un pēc katra parādi rezultātu (ekrānšāviņu), bet aizsedz paroles, žetonus un slepenas adreses.
